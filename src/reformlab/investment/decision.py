@@ -11,14 +11,14 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from math import inf
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 
 from reformlab.investment.situations import Situations
 from reformlab.rules.numbers import ONE, ZERO, Condition, Number, wrong
 from reformlab.templates.purchase_aid import BUYERS
-from reformlab.text import Refusal, Text, Written, in_both, said
+from reformlab.text import Refusal, Text, Written, in_both, number, said
 
 # What each documented value is for. Only ``chosen`` calibrates the logit model: it sets its constants.
 ROLES = {
@@ -46,30 +46,55 @@ ROLES = {
     ),
     "later": Text("What comes after the last year observed", "Ce qui suit la dernière année observée"),
 }
-# What the numbers of a choice must be, and how to say it
-_SHARE = (0, 1, Text("between 0 and 1, that is 100 %", "entre 0 et 1, soit 100 %"))
-_POSITIVE = (0, inf, Text("0 or more", "0 ou plus"))
+
+
+class Limit(NamedTuple):
+    """What a number of a choice must be, and how to say it. ``percent``: 1 is said 100 %."""
+
+    low: float
+    high: float
+    must_be: Text
+    percent: bool = False
+
+
+_SHARE = Limit(0, 1, Text("between 0 and 100%", "entre 0 et 100 %"), percent=True)
+_POSITIVE = Limit(0, inf, Text("0 or more", "0 ou plus"))
 LIMITS = {
     "rate": _SHARE,
     "share": _SHARE,
-    "sensitivity": (-inf, 0, Text("0 or less", "0 ou moins")),
-    "years": (1, inf, Text("1 or more", "1 ou plus")),
-    **dict.fromkeys(
-        ("price", "tax", "aid", "sales_if_10_percent_cheaper", "interest", "bill_weight", "aid_weight"),
-        _POSITIVE,
-    ),
+    "sensitivity": Limit(-inf, 0, Text("0 or less", "0 ou moins")),
+    "years": Limit(1, inf, Text("1 or more", "1 ou plus")),
+    **dict.fromkeys(("sales_if_10_percent_cheaper", "interest"), _POSITIVE._replace(percent=True)),
+    **dict.fromkeys(("price", "tax", "aid", "bill_weight", "aid_weight"), _POSITIVE),
 }
 BARRIERS = ("bills", "aid")  # what some households ignore
 CHANGED_BY_A_POLICY = ("cost", "barrier")  # the others say what households own and like, whatever the policy
 
 
-def refusal(decision: Written, why: Text, fix: Text) -> Refusal:
-    """Return the refusal of a decision, for the person who wrote it."""
+def refusal(decision: Written, why: Text, fix: Text, where: str = "") -> Refusal:
+    """Return the refusal of a decision, for the person who wrote it. ``where``: see ``Refusal``."""
     name = in_both(decision)
     what = Text(
-        f"The decision '{name.en}' cannot be used", f"La décision « {name.fr} » ne peut pas être utilisée"
+        f"The decision '{name.en}' cannot be used" if decision else "This decision cannot be used",
+        f"La décision « {name.fr} » ne peut pas être utilisée"
+        if decision
+        else "Cette décision ne peut pas être utilisée",
     )
-    return Refusal(what, why, fix)
+    refused = Refusal(what, why, fix)
+    refused.where = where
+    return refused
+
+
+def check_limits(name: Written, key: str, numbers: np.ndarray) -> None:
+    """Refuse numbers that mean nothing, such as a share of 150 %. ``name`` is how the reader knows them."""
+    low, high, must_be, percent = LIMITS[key]
+    for out in numbers[~((numbers >= low) & (numbers <= high))][:1]:
+        is_, called = number(out * 100 if percent else out, "g"), in_both(name)
+        raise wrong(
+            f"'{called.en}' is {is_.en}{'%' if percent else ''}, and must be {must_be.en}",
+            f"« {called.fr} » vaut {is_.fr}{' %' if percent else ''}, et doit être {must_be.fr}",
+            Text("Correct this number", "Corrigez ce nombre"),
+        )
 
 
 @dataclass(frozen=True)
@@ -278,7 +303,7 @@ class Decision:
         columns: Columns that the choices read.
         for_classes: Columns that its classes are made from.
         fills: Columns that it adds to the population.
-        written: The content of the file.
+        written: The content of the file, with each id.
     """
 
     id: str

@@ -53,7 +53,7 @@ function startsOf(templates: Template[], policies: Policy[]): Start[] {
 }
 
 export function PoliciesStageScreen() {
-  const { templates, decisions, populations, scenario, savedScenarios, changeScenario, setScenario, replacePolicies, navigateTo, detail } = useAppState();
+  const { templates, decisions, populations, scenario, savedScenarios, changeScenario, setScenario, replace, navigateTo, detail } = useAppState();
   const { policies, populationId, settings } = scenario;
   const [dialog, setDialog] = useState<"save" | "open" | null>(null);
   const [opening, setOpening] = useState(false);
@@ -163,7 +163,7 @@ export function PoliciesStageScreen() {
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-700">{t.policies.ofScenario}</h2>
             {policies.length > 0 ? (
-              <span className="truncate text-xs text-slate-600">{whereSaved(scenario, savedScenarios).text}</span>
+              <span className="truncate text-xs text-slate-600">{whereSaved(scenario, savedScenarios)}</span>
             ) : null}
           </div>
           {policies.length === 0 ? (
@@ -201,7 +201,7 @@ export function PoliciesStageScreen() {
           onClose={() => { setDialog(null); }}
           onOpen={(name) => {
             setDialog(null);
-            replacePolicies(() => void openSet(name));
+            replace(() => void openSet(name), ["policies"]);
           }}
         />
       ) : null}

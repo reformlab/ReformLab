@@ -63,10 +63,13 @@ its name. Only 0, 1 and conversions of units go without a source.
 from __future__ import annotations
 
 import json
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
+from math import isclose
 from pathlib import Path
 from typing import Any
+
+import numpy as np
 
 from reformlab.investment.decision import (
     BARRIERS,
@@ -81,21 +84,22 @@ from reformlab.investment.decision import (
     Shown,
     State,
     Way,
+    check_limits,
     refusal,
 )
 from reformlab.orchestrator.panel import meaning
-from reformlab.rules.numbers import ONE, YEAR, ZERO, Condition, wrong
-from reformlab.rules.reader import Reader, once, one_of, twice
+from reformlab.rules.numbers import ONE, YEAR, ZERO, Condition, Number, wrong
+from reformlab.rules.reader import LIST, OBJECT, Reader, of_shape, once, one_of, twice
 from reformlab.templates.purchase_aid import PAYERS, STATE, adds_to_an_option, rules_added
-from reformlab.text import Refusal, Text, Written, in_both, listed, read_written, said
+from reformlab.text import Refusal, Text, Written, in_both, listed, number, read_written, said
 
 DECISIONS_FOLDER = "decisions"
 EXAMPLES = Path(__file__).parent / "examples"
 ORDER = "order"  # name of the file that gives the order of the others
 _OF_A_CHANGE = ("value", "by", "percent_of")  # what a policy can say of the value that it changes
 _SEE_THE_FORMAT = Text(
-    "Correct it: the example solar_panels.json shows the format",
-    "Corrigez-la : l'exemple solar_panels.json montre le format",
+    "Correct it: the example of solar panels, solar_panels, shows the format",
+    "Corrigez-la : l'exemple des panneaux solaires, solar_panels, montre le format",
 )
 
 
@@ -182,23 +186,56 @@ def decisions_taken(
 
 
 def read_decision(data: Mapping[str, Any]) -> Decision:
-    """Read a decision written as JSON.
+    """Read a decision written as JSON, and try each of its variants.
 
     Raises:
         Refusal: If something is missing, unknown or impossible. It says what to correct.
     """
+    decision = _read(data)
+    _check_ranges(decision)
+    for variant in decision.variants:
+        with_variant(decision, variant)
+    return decision
+
+
+def _read(data: Mapping[str, Any]) -> Decision:
     reader = _Reader(data)
 
-    def problem(why: Text) -> Refusal:
+    def problem(why: Text, fix: Text | None = None) -> Refusal:
         """Name the decision, and the place in the file."""
-        refused = refusal(reader.name, why, _SEE_THE_FORMAT)
-        refused.where = ".".join(map(str, reader.place))
-        return refused
+        return refusal(reader.name, why, fix or _SEE_THE_FORMAT, ".".join(map(str, reader.place)))
 
     try:
         return reader.in_words(reader.decision)
     except ValueError as exc:
-        raise problem(said(exc)) from exc
+        raise problem(said(exc), *exc.args[1:]) from exc
+
+
+def _check_ranges(decision: Decision) -> None:
+    """Refuse a lowest value above the value itself, or a highest one below: ``_low`` and ``_high``."""
+    ends = {variant.get("name"): variant["set"] for variant in decision.variants}
+    for i, entry in enumerate(decision.values):
+        name, value, label = entry["name"], entry["value"], entry["label"]
+        low, high = (ends.get(f"{name}_{end}", {}).get(name) for end in ("low", "high"))
+        if isinstance(value, dict | list):
+            continue  # one number for each group, and so for its range
+        if isinstance(low, int | float) and low > value:
+            why = Text(
+                f"The lowest value of '{label.en}', {number(low, 'g').en}, is above {number(value, 'g').en}",
+                f"La valeur la plus basse de « {label.fr} », {number(low, 'g').fr}, dépasse "
+                f"{number(value, 'g').fr}",
+            )
+        elif isinstance(high, int | float) and high < value:
+            why = Text(
+                f"The highest value of '{label.en}', {number(high, 'g').en}, is below "
+                f"{number(value, 'g').en}",
+                f"La valeur la plus haute de « {label.fr} », {number(high, 'g').fr}, est inférieure à "
+                f"{number(value, 'g').fr}",
+            )
+        else:
+            continue
+        fix = Text("Correct its range, or the value", "Corrigez sa fourchette, ou la valeur")
+        raise refusal(decision.name, why, fix, f"values.{i}")
 
 
 def with_variant(decision: Decision, variant: Mapping[str, Any]) -> Decision:
@@ -296,7 +333,7 @@ def _with_rules(decision: Decision, more: Mapping[str, Sequence[Mapping[str, Any
 def _with_values(decision: Decision, changed: Mapping[str, Mapping[str, Any]], name: Written) -> Decision:
     values = [{**entry, **changed.get(entry["name"], {})} for entry in decision.written["values"]]
     both = in_both(name)
-    return read_decision(
+    return _read(
         {**decision.written, "id": decision.id, "values": values, "name": {"en": both.en, "fr": both.fr}}
     )
 
@@ -387,17 +424,23 @@ class _Reader(Reader):
         *("values", "variants", "assumptions", "check", "by_group", "words"),
     )
 
+    SHAPES = {
+        **Reader.SHAPES,
+        **dict.fromkeys(("options", "ways", "barriers", "assumptions"), LIST),
+        **dict.fromkeys(("only_if", "start", "sets", "energy", "uses", "prices"), OBJECT),
+        **dict.fromkeys(("shown", "words", "owned", "states"), OBJECT),
+    }
+
     def decision(self) -> Decision:
-        self.name = read_written(self.data["name"], "name")
+        self.name = self._name(self.data)
         data = self._known(self.data, (*self.WAY, *self.OWN))
         for i, entry in enumerate(data.get("values", ())):
             with self._at("values", i):
+                of_shape(OBJECT, entry)
                 self.values[entry["name"]] = self._documented(entry, "label", "unit", "source")
                 one_of("role", entry["role"], ROLES)
         once("values", [entry["name"] for entry in data.get("values", ())])
-        variants = tuple(self._documented(entry, "label", "source") for entry in data.get("variants", ()))
-        for name in (name for variant in variants for name in {**variant["set"]}):
-            one_of("set", name, self.values)
+        variants = tuple(self._each_of(self._variant, data, "variants")) if "variants" in data else ()
         owned = self._owned(data["owned"]) if "owned" in data else None
         only_way = {key: data[key] for key in self.WAY if key in data}
         ways = tuple(self._each_of(self._way, data, "ways") if "ways" in data else [self._way(only_way)])
@@ -424,7 +467,7 @@ class _Reader(Reader):
             columns=frozenset(self.columns),
             for_classes=frozenset(),
             fills=frozenset({*start, *data.get("classes", ()), *({owned.column} if owned else ())}),
-            written=self.data,
+            written=self._completed(),
         )
         self.columns = set()
         read = replace(read, classes=self._each(self._classes, data.get("classes", {})))
@@ -433,6 +476,13 @@ class _Reader(Reader):
         for name in sorted(self.values.keys() - self.used):
             raise wrong(f"Nothing uses the value '{name}'", f"Rien n'utilise la valeur « {name} »")
         return read
+
+    def _completed(self) -> dict[str, Any]:
+        """Return what was written, with what the format can go without: the ids, and the list of values."""
+        written = {"id": self._id(self.data), "values": [], **self.data}
+        if "options" in written:
+            written["options"] = [{"id": self._id(option), **option} for option in written["options"]]
+        return written
 
     def _check_costs(self, decision: Decision) -> None:
         """Refuse an energy without a price, which would be free."""
@@ -453,6 +503,9 @@ class _Reader(Reader):
                 f"It must say how a cost changes the choice: either {one} or {other}",
                 f"Elle doit dire comment un coût change le choix : soit {one}, soit {other}",
             )
+        for i, option in enumerate(data["options"]):
+            with self._at("options", i):
+                of_shape(OBJECT, option)
         by_the_year = [option for option in data["options"] if option.keys() & {"bill", "energy", "uses"}]
         if by_the_year and not {"interest", "years"} <= data.keys():
             raise wrong(
@@ -465,14 +518,49 @@ class _Reader(Reader):
         self.columns.update({group} - {""})
         options = tuple(self._each_of(self._option, data, "options"))
         once("options", [option.id for option in options])
+        self._check_options(data["options"], options)
         return Way(
             id=self._id(data),
-            name=read_written(data["name"]),
+            name=self._name(data),
             options=options,
             group=group,
             observed_in=self._if_given(self._year, data, "observed_in"),
-            **{key: number for key in self.NUMBERS if (number := self._if_given(self._number, data, key))},
+            **{key: given for key in self.NUMBERS if (given := self._if_given(self._within(key), data, key))},
         )
+
+    def _check_options(self, written: Sequence[Mapping[str, Any]], options: Sequence[Option]) -> None:
+        """Refuse two options with one name, and shares of more than everybody.
+
+        Shares that depend on the population in other ways are checked with it.
+        """
+        names = [in_both(option.name) for option in options]
+        for i, name in enumerate(names):
+            if any(name.en == other.en or name.fr == other.fr for other in names[:i]):
+                self.place += ["options", i, "name"]
+                raise wrong(
+                    f"Two options are called '{name.en}'",
+                    f"Deux options s'appellent « {name.fr} »",
+                    Text("Give each one its own name", "Donnez à chacune son propre nom"),
+                )
+        given = [option["share"] for option in written if "share" in option]
+        shares = [option.share for option in options if option.share]
+        groups = [share.value for share in shares if isinstance(share.value, Mapping)]
+        if any(not isinstance(name, str) for name in given) or len({share.by for share in shares} - {""}) > 1:
+            return
+        for group in groups[0] if groups else [""]:
+            values = (one.value.get(group) if isinstance(one.value, Mapping) else one.value for one in shares)
+            total = sum(one for one in values if isinstance(one, float))
+            everyone = len(given) == len(options)
+            if isclose(total, 1, abs_tol=1e-6) or (total < 1 and not everyone):
+                continue
+            adds_up = number(total * 100, "g")
+            expected = Text("100%", "100 %") if everyone else Text("100% at most", "100 % au plus")
+            self.place = self._place_of(given[-1])
+            raise wrong(
+                f"The shares of its options add up to {adds_up.en}%, and must add up to {expected.en}",
+                f"Les parts de ses options font {adds_up.fr} % en tout, et doivent faire {expected.fr}",
+                Text("Correct one of them", "Corrigez l'une d'elles"),
+            )
 
     def _option(self, data: Mapping[str, Any]) -> Option:
         self._known(data, self.OPTION)
@@ -482,16 +570,16 @@ class _Reader(Reader):
         self.columns.update(sets, energy, uses or ())
         return Option(
             id=self._id(data),
-            name=read_written(data["name"]),
-            share=self._if_given(self._number, data, "share"),
+            name=self._name(data),
+            share=self._if_given(self._within("share"), data, "share"),
             by_year=self._if_given(self._by_year, data, "by_year"),
             energy=energy,
             uses=uses,
             sets=sets,
             only_if=self._if_given(self._condition, data, "only_if") or Condition({}),
-            price=self._if_given(self._number, data, "price") or ZERO,
+            price=self._if_given(self._within("price"), data, "price") or ZERO,
             hurdle=self._if_given(self._number, data, "hurdle") or ZERO,
-            tax=Paid(self._if_given(self._number, data, "tax") or ZERO),
+            tax=Paid(self._if_given(self._within("tax"), data, "tax") or ZERO),
             aid=self._if_given(self._aid, data, "aid") or {},
             bill=self._if_given(self._number, data, "bill") or ZERO,
         )
@@ -502,9 +590,9 @@ class _Reader(Reader):
         for part in parts:
             one_of("paid_by", self._known(part, ("paid_by", "amount", "share"))["paid_by"], PAYERS)
         once("aid", [part["paid_by"] for part in parts])
-        shares = [self._if_given(self._number, part, "share") or ONE for part in parts]
+        shares = [self._if_given(self._within("share"), part, "share") or ONE for part in parts]
         return {
-            part["paid_by"]: Paid(self._number(part["amount"]), share)
+            part["paid_by"]: Paid(self._within("aid")(part["amount"]), share)
             for part, share in zip(parts, shares, strict=True)
         }
 
@@ -512,7 +600,7 @@ class _Reader(Reader):
         self._known(data, ("name", "who", "share", "ignores"))
         one_of("ignores", data["ignores"], BARRIERS)
         who = self._condition(data.get("who", {}))
-        return Barrier(read_written(data["name"]), who, self._number(data["share"]), data["ignores"])
+        return Barrier(self._name(data), who, self._within("share")(data["share"]), data["ignores"])
 
     def _shown(self, data: Mapping[str, Any]) -> Shown:
         self._known(data, ("name", "who"))
@@ -544,6 +632,37 @@ class _Reader(Reader):
             burns=tuple(data.get("burns", ())),
         )
 
+    def _name(self, data: Mapping[str, Any]) -> Written:
+        given = data["name"]
+        with self._at("name"):
+            words = given.values() if isinstance(given, Mapping) else [given]
+            if not any(str(word).strip() for word in words):
+                raise wrong("The name is empty", "Le nom est vide", Text("Give it one", "Donnez-en un"))
+            return read_written(given, "name")
+
+    def _variant(self, entry: Mapping[str, Any]) -> dict[str, Any]:
+        of_shape(OBJECT, entry)
+        of_shape(OBJECT, entry["set"], "set")
+        for name in {**entry["set"]}:
+            one_of("set", name, self.values)
+        return self._documented(entry, "label", "source")
+
+    def _within(self, key: str) -> Callable[[Any], Number]:
+        """Return what reads a number that has limits. The population checks those computed from others."""
+
+        def read(data: Any) -> Number:
+            found = self._number(data)
+            if not isinstance(data, Mapping):
+                values = found.value.values() if isinstance(found.value, Mapping) else [found.value]
+                reading, label = self.place, key
+                if isinstance(data, str):
+                    self.place, label = self._place_of(data), self.values[data]["label"]
+                check_limits(label, key, np.array([one for one in values if isinstance(one, float)]))
+                self.place = reading
+            return found
+
+        return read
+
     def _by_year(self, data: Mapping[str, Any]) -> ShareByYear:
         self._known(data, ("value", "then"))
         observed, name = self._value(data["value"]), data["value"]
@@ -563,8 +682,8 @@ class _Reader(Reader):
                 "année suivante « in »",
             )
         change, target = (self._if_given(self._number, then, key) for key in ("change", "share"))
-        for number in (change, target):
-            if number and not isinstance(number.value, float):
+        for given in (change, target):
+            if given and not isinstance(given.value, float):
                 raise wrong("'then' is one number for all", "« then » est un nombre, le même pour tous")
         if change and change.value <= -1:  # type: ignore[operator]
             raise wrong("'change' must be above -100 %", "« change » doit dépasser -100 %")

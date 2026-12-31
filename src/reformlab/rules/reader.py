@@ -33,8 +33,10 @@ from math import isfinite
 from typing import Any
 
 from reformlab.rules.numbers import TENTH, Condition, Limits, Number, wrong
-from reformlab.text import Text, Written, in_both, listed, read_written, said
+from reformlab.text import Text, Written, in_both, listed, read_written
 
+LIST = Text("a list, between [ ]", "une liste, entre [ ]")
+OBJECT = Text("an object, between { }", "un objet, entre { }")
 _WITHOUT_A_SOURCE = {0, 1, 0.001, 0.01, 0.1, 10, 100, 1000}
 
 
@@ -47,9 +49,13 @@ class Reader:
         *("value", "by", "column", "times", "of", "plus", "minus"),
         *("at_least", "at_most"),
     )
+    SHAPES: Mapping[str, Text] = {  # what each word holds, when it is not a word or a number
+        **dict.fromkeys(("values", "variants"), LIST),
+        **dict.fromkeys(("who", "classes", "set"), OBJECT),
+    }
 
     def __init__(self, data: Mapping[str, Any]) -> None:
-        self.name: Written = "?"
+        self.name: Written = ""
         self.data = data
         self.place: list[str | int] = []  # of what is being read, such as options, 1, price
         self.values: dict[str, dict[str, Any]] = {}
@@ -61,12 +67,12 @@ class Reader:
         try:
             return read()
         except KeyError as exc:
-            raise wrong(f"It does not say {exc}", f"Il manque {exc}") from exc
+            raise wrong(f"It does not say {exc}", f"Il manque « {exc.args[0]} »") from exc
         except (TypeError, AttributeError, IndexError) as exc:
-            words = said(exc)
+            if isinstance(exc.args[0], Text):  # a text in one language has its own words, not those of Python
+                raise ValueError(exc.args[0]) from exc
             raise wrong(
-                f"A part does not have the form expected: {words.en}",
-                f"Une partie n'a pas la forme prévue : {words.fr}",
+                "A part does not have the form expected", "Une partie n'a pas la forme prévue"
             ) from exc
 
     @contextmanager
@@ -189,7 +195,7 @@ class Reader:
         """Look up a documented value. A list has one number for each tenth of households."""
         one_of("value", name, self.values)
         self.used.add(name)
-        reading, self.place = self.place, ["values", [*self.values].index(name), "value"]
+        reading, self.place = self.place, self._place_of(name)
         entry = self.values[name]
         # A policy that turns a share of the price into euros says ``percent_of: null``: the unit stays in %
         in_percent = entry["percent_of"] if "percent_of" in entry else entry["unit"].en.startswith("%")
@@ -206,6 +212,9 @@ class Reader:
         if isinstance(value, dict):
             return {key: float(amount) / unit for key, amount in value.items()}
         return float(value) / unit
+
+    def _place_of(self, name: str) -> list[str | int]:
+        return ["values", [*self.values].index(name), "value"]
 
     def _condition(self, data: Mapping[str, Any]) -> Condition:
         accepted: dict[str, tuple[str | float, ...] | Limits] = {}
@@ -249,12 +258,16 @@ class Reader:
             texts = (*texts, "assumption")
         for key in texts:
             if not str(entry.get(key, "")).strip():
-                raise wrong(f"'{entry['name']}' has no '{key}'", f"« {entry['name']} » n'a pas de « {key} »")
+                name = entry.get("name", "?")
+                raise wrong(f"'{name}' has no '{key}'", f"« {name} » n'a pas de « {key} »")
         return {**entry, **{key: in_both(read_written(entry[key], key)) for key in texts}}
 
     def _known(self, data: Mapping[str, Any], keys: Collection[str]) -> Mapping[str, Any]:
         """Refuse a word that the format does not have: it would be ignored without a warning."""
+        of_shape(OBJECT, data)
         for word in data:
+            if word in self.SHAPES:
+                of_shape(self.SHAPES[word], data[word], word)
             if word not in keys:
                 raise wrong(
                     f"The format has no '{word}' here, only {listed(list(keys)).en}",
@@ -307,6 +320,13 @@ def _check_order(low: Number | None, high: Number | None, or_equal: bool, name: 
         f"No number can be above {lowest:g} and below {highest:g}{where.en}",
         f"Aucun nombre ne dépasse {lowest:g} en restant sous {highest:g}{where.fr}",
     )
+
+
+def of_shape(shape: Text, given: Any, word: str = "") -> None:
+    """Refuse a list where an object is expected, or the reverse. ``word``: what holds it."""
+    if not isinstance(given, list if shape is LIST else Mapping):
+        called = Text(f"'{word}'", f"« {word} »") if word else Text("What is here", "Ce qui est écrit ici")
+        raise wrong(f"{called.en} must be {shape.en}", f"{called.fr} doit être {shape.fr}")
 
 
 def twice(names: Iterable[str]) -> list[str]:

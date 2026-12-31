@@ -4,6 +4,7 @@
 
 import type { ComparisonPoint, Keep, Policy, WrittenDecision } from "@/api/types";
 import type { Written } from "@/language";
+import type { Form } from "@/utils/written-decision";
 
 export type StageKey = "policies" | "population" | "run" | "results";
 
@@ -40,6 +41,8 @@ export interface Scenario {
   populationId: string;
   /** The decisions that the user wrote, as a file holds them, turned on or not. */
   ownDecisions: WrittenDecision[];
+  /** What the user typed about a decision and did not keep yet, by `formKey`. */
+  drafts?: Record<string, Form>;
   settings: RunSettings;
   /** The run of this scenario as it is now: a change forgets it. */
   lastRunId: string | null;

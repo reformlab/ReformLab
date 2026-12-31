@@ -20,9 +20,9 @@ if TYPE_CHECKING:
 TENTH, YEAR = "income_decile", "year"
 
 
-def wrong(en: str, fr: str) -> ValueError:
+def wrong(en: str, fr: str, fix: Text | None = None) -> ValueError:
     """Return the error of one part of what is read. The refusal that names the whole takes its words."""
-    return ValueError(Text(en, fr))
+    return ValueError(Text(en, fr), *([fix] if fix else []))
 
 
 @dataclass(frozen=True)

@@ -2,10 +2,10 @@
 // Copyright 2026 Lucas Vivier
 /** What households can decide, and the aid that a policy gives for it: who can take part, and each value in words. */
 
-import type { Amount, Decision, InvestmentParameter, Numbers, Payer, Policy, PopulationLibraryItem, Template } from "@/api/types";
-import { both, say, t } from "@/language";
+import type { Amount, Decision, GroupColumnsResponse, InvestmentParameter, Numbers, Payer, Policy, PopulationLibraryItem, Template } from "@/api/types";
+import { both, say, t, type Written } from "@/language";
 import { formatExact, formatRate } from "@/utils/formatters";
-import { takenBefore } from "@/utils/written-decision";
+import { columnsRead, type Draft, isTaken, takenBefore } from "@/utils/written-decision";
 
 export const PURCHASE_AID = "purchase_aid";
 export const PAYERS: readonly Payer[] = ["state", "energy_suppliers"];
@@ -55,7 +55,10 @@ export const eachDecision = (decisions: Decision[], populationId: string): Decis
 export function whyNotDecided(decision: Decision, populationId: string, populations: PopulationLibraryItem[]): string | null {
   if (populationId === "" || decision.populations.includes(populationId)) return null;
   const able = populations.filter(({ id }) => decision.populations.includes(id)).map(({ name }) => say(name));
-  const why = populationId in decision.problems ? say(decision.problems[populationId]) : t.decisions.notDescribed;
+  const problem = populationId in decision.problems ? say(decision.problems[populationId]) : t.decisions.notDescribed;
+  // The server only knows the name of the column that the other decision filled
+  const gone = columnsRead(decision.written as Draft).some((column) => isTaken(column) && problem.includes(column));
+  const why = gone ? t.decisions.followsNothing : problem;
   return t.decisions.cannot(say(decision.name), why, able.join(t.or));
 }
 
@@ -77,6 +80,8 @@ export function whyNotAided(decision: Decision, changes: AidChanges, decisions: 
 /** "Aide : panneaux solaires", from "Panneaux solaires". */
 export const uncapital = (name: string): string => (/^\p{Lu}\p{Ll}/u.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name);
 
+const aidName = (decision: Written) => both(() => t.decisions.aidFor(uncapital(say(decision))));
+
 /**
  * The aid of the server, once for each decision that has a price or an aid to change: this is what the list of policies
  * shows. The values of its example are kept for the decision that they are about.
@@ -89,13 +94,20 @@ export function withAids(templates: Template[], decisions: Decision[], populatio
     return eachDecision(decisions, populationId).map((decision): Template => ({
       ...template,
       id: `aid-${decision.id}`,
-      name: both(() => t.decisions.aidFor(uncapital(say(decision.name)))),
+      name: aidName(decision.name),
       description: both(() => t.decisions.about(uncapital(say(decision.who)), decision.options.map(optionText).join(" / "))),
       default_policy: { rate_schedule: {}, decision: decision.id, changes: start(decision.id)?.default_policy.changes ?? {} },
       decision,
     }));
   });
 }
+
+/** The same aid for a copy of its decision, which can have lost some options. */
+export const aidOf = (policy: Policy, { id, name, values }: Draft): Policy => {
+  const known = new Set(values.map((value) => value.name));
+  const changes = Object.fromEntries(Object.entries((policy.parameters.changes ?? {}) as AidChanges).filter(([changed]) => known.has(changed)));
+  return { ...policy, name: aidName(name), parameters: { ...policy.parameters, decision: id, changes } };
+};
 
 /** "Voiture neuve, électrique", or the name alone when there is one market. */
 export const optionText = ({ way, name }: Decision["options"][number]): string => (way ? `${say(way)}, ${say(name)}` : say(name));
@@ -120,6 +132,13 @@ export function withAmount(changes: AidChanges, parameter: InvestmentParameter, 
   return { ...others, [parameter.name]: plain ? amount.value : amount };
 }
 
+/** The same groups, each with another number. */
+export const mapped = (value: Numbers, change: (number: number | null, key: string) => number | null): Numbers => {
+  if (value === null || typeof value === "number") return change(value, "");
+  if (Array.isArray(value)) return value.map((number, i) => change(number, String(i)));
+  return Object.fromEntries(Object.entries(value).map(([key, number]) => [key, change(number, key)]));
+};
+
 const numbersIn = (value: Numbers): (number | null)[] =>
   (value !== null && typeof value === "object" ? Object.values(value) : [value]);
 
@@ -143,14 +162,26 @@ function numberText(number: number | null, parameter: InvestmentParameter, perce
 }
 
 /** An amount in words: for all, by tenth, or for each group. */
-export function amountText(parameter: InvestmentParameter, { value, percent_of = null }: Amount, { parameters, words }: Pick<Decision, "parameters" | "words">): string {
+export function amountText(parameter: InvestmentParameter, { value, by, percent_of = null }: Amount, decision: Decision): string {
+  const { parameters } = decision;
   const whole = parameters.find(({ name }) => name === percent_of);
   const text = (number: number | null) => numberText(number, parameter, percent_of);
   const written = Array.isArray(value) ? t.investment.byTenth(value.map(text).join(" · "))
     : value !== null && typeof value === "object"
-      ? Object.entries(value).map(([group, number]) => `${wordOf(group, words)}${t.colon}${text(number)}`).join(" · ")
+      ? Object.entries(value).map(([group, number]) => `${wordOf(group, wordsBy(by, decision))}${t.colon}${text(number)}`).join(" · ")
       : text(value);
   return whole ? t.decisions.shareOf(written, say(whole.label)) : written;
+}
+
+/** The words for the groups of an amount: those of a column of the populations, or of the decision. */
+export const wordsBy = (by: string | undefined, decision: Decision | undefined): Decision["words"] =>
+  decision?.columns[by ?? ""] ?? decision?.words ?? {};
+
+/** Whether an amount is given by groups that this population does not have. Those that the decision makes are its own. */
+export function hasOtherGroups({ value, by }: Amount, { classes }: Decision, { columns }: GroupColumnsResponse): boolean {
+  if (!by || by in classes || value === null || typeof value !== "object") return false;
+  const found = columns.find(({ name }) => name === by);
+  return !found || found.values.some((one) => !(String(one) in value));
 }
 
 export const wordOf = (name: string, words: Decision["words"]): string => (name in words ? say(words[name]) : name);
