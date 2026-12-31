@@ -161,6 +161,29 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
   expect(run().policies[0].extra_params.changes).toMatchObject({ [option.aid as string]: 200 });
 });
 
+it("two populations describe the same decision: the aid is for the one that says what the options cost", async () => {
+  await openApp("#policies");
+  await click("Aid for a purchase");
+  await click("Add Aid: car");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await click(/^Step 2/);
+  const deciles = within(screen.getByRole("article", { name: /by standard of living/ }));
+  const why = "“Car” is not possible with this population. It does not say there what this policy changes. Possible with: French households from published tables, 2019.";
+  expect(deciles.getByText(why)).toBeInTheDocument();
+  expect(within(screen.getByRole("article", { name: /from published tables/ })).queryByText(/is not possible/)).not.toBeInTheDocument();
+  expect(deciles.getByRole("button", { name: "Choose" })).toBeDisabled();
+
+  // The other way round: the population first
+  await click(/^Step 1/);
+  await click("Remove Aid: car");
+  await click(/^Step 2/);
+  await userEvent.click(within(screen.getByRole("article", { name: /by standard of living/ })).getByRole("button", { name: "Choose" }));
+  await click(/^Step 1/);
+  await click("Aid for a purchase");
+  expect(main()).toHaveTextContent(why);
+  expect(button("Add Aid: car")).toBeDisabled();
+});
+
 it("step 1 opens the window to write a decision, once", async () => {
   await openApp("#policies");
   await click("Aid for a purchase");

@@ -393,6 +393,7 @@ export const fr: Texts = {
     between: (options) => `Entre : ${options}`,
     notDescribed: "Elle est écrite pour une autre",
     cannot: (name, why, able) => `« ${name} » n'est pas possible avec cette population. ${why}.${able ? ` Possible avec : ${able}.` : ""}`,
+    otherAmounts: "Elle n'y dit pas ce que cette politique change",
     noCost: "Cette décision ne donne ni prix ni aide : une politique ne peut donc rien y changer. Copiez-la à l'étape 3 pour lui en donner.",
     other: "Un autre achat, ou d'autres travaux ?",
     writeOne: "Écrivez la décision à l'étape 3",

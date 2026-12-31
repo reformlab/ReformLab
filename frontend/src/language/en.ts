@@ -415,6 +415,7 @@ export const en = {
     notDescribed: "It is written for another one",
     cannot: (name: string, why: string, able: string) =>
       `“${name}” is not possible with this population. ${why}.${able ? ` Possible with: ${able}.` : ""}`,
+    otherAmounts: "It does not say there what this policy changes",
     noCost: "This decision gives neither price nor aid, so a policy cannot change it. Copy it in step 3 to give it some.",
     other: "Another purchase, or other works?",
     writeOne: "Write the decision in step 3",

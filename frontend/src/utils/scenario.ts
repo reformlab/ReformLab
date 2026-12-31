@@ -6,7 +6,7 @@ import type { Decision, GroupColumnsResponse, Policy, PopulationLibraryItem, Run
 import { example } from "@/data/example";
 import { both, say, t, type Written } from "@/language";
 import type { RunSettings, Scenario } from "@/types/workspace";
-import { decidedIn, findDecision, isAid, whyNotDecided } from "@/utils/decisions";
+import { type AidChanges, decidedIn, decisionOf, findDecision, isAid, whyNotAided, whyNotDecided } from "@/utils/decisions";
 import {
   changesOf, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
 } from "@/utils/policies";
@@ -165,7 +165,12 @@ export function whyNotThisPopulation(
 ): string | null {
   const population = populations.find(({ id }) => id === populationId);
   if (!population) return null;
-  return whyNotOn(population, policies) ?? whyNotTaken(decidedIn(policies, [], decisions), populationId, populations, decisions);
+  return whyNotOn(population, policies)
+    ?? whyNotTaken(decidedIn(policies, [], decisions), populationId, populations, decisions)
+    ?? policies.filter(isAid).map((policy) => {
+      const decision = findDecision(decisionOf(policy), decisions, populationId);
+      return decision ? whyNotAided(decision, changesOf(policy) as AidChanges, decisions, populations) : null;
+    }).find((why) => why !== null) ?? null;
 }
 
 /** Why households of this population cannot take one of these decisions, or null. */

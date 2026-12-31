@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from reformlab.investment import load_example
+from reformlab.investment import InvestmentRun, load_example
 
 _HOMES, _TYPES = "made-up-homes", "fr-types-2019"
 _AID = {"small_aid": 1000, "large_aid": 1000}
@@ -240,6 +240,15 @@ def test_the_decisions_and_who_can_take_them(api: TestClient) -> None:
     assert car["populations"] == ["fr-deciles-2017"] and car["options"][0]["way"]["en"] == "New car"
 
 
+def test_every_group_of_a_value_is_said_in_words(api: TestClient) -> None:
+    """A value can depend on a class of the decision, or on a column of the population: both have a name."""
+    decisions = api.get("/api/decisions").json()["decisions"]
+    values = [(one, value) for one in decisions for value in one["parameters"] if value["by"]]
+    assert {value["by"] for _, value in values} >= {"aid_income", "dwelling"}
+    for decision, value in values:
+        assert {value["by"], *value["value"]} <= {*decision["words"]}, value["name"]
+
+
 def test_a_decision_is_checked_while_it_is_written(api: TestClient) -> None:
     mine = load_example("solar_panels") | {"id": "mine", "who": {"panels": ["large"], "roof": ["flat"]}}
     checked = api.post("/api/decisions", json={"written": mine}).json()
@@ -261,7 +270,11 @@ def test_a_decision_is_checked_while_it_is_written(api: TestClient) -> None:
     assert refused.json()["where"] == "options.1.price" and "has no source" in refused.json()["why"]["en"]
 
 
-def test_what_each_option_costs_today_and_with_the_policy(api: TestClient) -> None:
+def test_what_each_option_costs_today_and_with_the_policy(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The screen asks while the user types: the range, one calculation for each documented value, is not made
+    monkeypatch.delattr(InvestmentRun, "_variants")
     request = _request(_HOMES, _aid(small_aid={"value": 10, "percent_of": "small_price"}))
     nothing, small, large = api.post("/api/runs/options", json=request).json()
     assert small["deciders"] == 2000  # those who live in one of the 20 kinds of houses, of 100 households

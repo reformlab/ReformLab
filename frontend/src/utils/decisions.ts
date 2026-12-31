@@ -37,10 +37,14 @@ export function decidedIn(policies: Policy[], turnedOn: string[], decisions: Dec
   }))];
 }
 
-/** The decision with this id: of the population chosen, else an example or the user's own, else of another population. */
+/**
+ * The decision with this id: of the population chosen, else an example or the user's own, else of another population.
+ * Two populations can describe the same one: the one that says what the options cost comes first.
+ */
 export function findDecision(id: string, decisions: Decision[], populationId: string): Decision | undefined {
   const named = decisions.filter((decision) => decision.id === id);
-  return named.find(({ population }) => population === populationId) ?? named.find(({ population }) => population === null) ?? named[0];
+  return named.find(({ population }) => population === populationId) ?? named.find(({ population }) => population === null)
+    ?? named.find((decision) => changeable(decision).length > 0) ?? named[0];
 }
 
 /** One decision for each id. */
@@ -57,6 +61,18 @@ export function whyNotDecided(decision: Decision, populationId: string, populati
 
 /** What a policy can change in what the options cost: a decision without any cannot be aided. */
 export const changeable = ({ parameters }: Decision): InvestmentParameter[] => parameters.filter(({ can_change }) => can_change);
+
+/** Why a policy cannot change these values of a decision, or null. With the populations that describe them, if any does. */
+export function whyNotAided(decision: Decision, changes: AidChanges, decisions: Decision[], populations: PopulationLibraryItem[]): string | null {
+  const hasThem = (one: Decision) => {
+    const names = changeable(one).map(({ name }) => name);
+    return names.length > 0 && Object.keys(changes).every((name) => names.includes(name));
+  };
+  if (hasThem(decision)) return null;
+  const able = decisions.filter((one) => one.id === decision.id && hasThem(one)).flatMap((one) => one.populations);
+  const names = populations.filter(({ id }) => able.includes(id)).map(({ name }) => say(name));
+  return names.length > 0 ? t.decisions.cannot(say(decision.name), t.decisions.otherAmounts, names.join(t.or)) : t.decisions.noCost;
+}
 
 /** "Aide : panneaux solaires", from "Panneaux solaires". */
 export const uncapital = (name: string): string => (/^\p{Lu}\p{Ll}/u.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name);

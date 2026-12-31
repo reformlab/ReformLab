@@ -701,6 +701,7 @@
     }
   ],
   "words": {
+    "aid_income": {"en": "income", "fr": "revenu"},
     "under_ceiling": {"en": "income under the ceiling", "fr": "revenu sous le plafond"},
     "above_ceiling": {"en": "income above the ceiling", "fr": "revenu au-dessus du plafond"}
   }
