@@ -9,6 +9,7 @@ import published from "@/__tests__/fixtures/published-tables.json";
 import type { TableColumn } from "@/api/types";
 import { setLanguage } from "@/language";
 import { textOfTable } from "../pasted-html";
+import { numberOf } from "../read-table";
 import { newReading, propose, type Reading } from "../table-reading";
 import { emptyPopulation } from "../written-population";
 
@@ -54,6 +55,21 @@ describe.each([["with its cells", copied], ["as text only", asText]] as const)("
 
   it("knows a sum that does not call itself a total", () => {
     expect(leftOut(paste("LOG T8"))).toEqual(["Résidences principales construites avant 2021: total"]);
+  });
+
+  it("reads one part of a table made of several, whose % are each about one case", () => {
+    const table = paste("fioul");
+    expect(table.parts.map(({ words }) => words)).toEqual([
+      "Type de logement", "Période de construction du logement", "Statut d’occupation", expect.stringContaining("Âge du ménage"), "Ancienneté du ménage dans le logement",
+    ]);
+    expect(linesOf(table)).toEqual(["Type de logement |  | Part", "Appartement | oui | 3", "Appartement | non | 97", "Maison | oui | 13", "Maison | non | 87"]);
+    expect([table.toName, table.empty, table.roles]).toEqual([[1], [], ["new", "new", "share"]]);
+  });
+
+  it("counts homes by fuel: gas is then a case, and not the mean of an energy", () => {
+    const table = paste("combustibles");
+    expect([table.year, table.counted]).toEqual(["2022", 1000]);
+    expect(linesOf(table).slice(1)).toEqual(["Électricité | 5 153", "Fioul | 399", "Gaz | 5 626", "Autre | 1 898"]);
   });
 
   it("reads thousands, and the last year", () => {
@@ -114,4 +130,38 @@ it("tells thousands of euros from thousands of households", () => {
   expect([amounts.times, amounts.counted]).toEqual([1000, 1]);
   const households = proposed("Ménages (en milliers)\nRevenu mensuel\tNombre\nmoins de 2 000 €\t1000\n2 000 € ou plus\t3000");
   expect([households.times, households.counted]).toEqual([12, 1000]);
+});
+
+it("reads the part, or the column of %, that the user chooses", () => {
+  expect(linesOf(copied("fioul", { part: 2 }))[3]).toBe("Propriétaire | oui | 12");
+  expect(linesOf(copied("fioul", { oneCase: false })).slice(1)).toEqual(["Appartement | 3", "Maison | 13"]);
+  const text = "Ménages\tRépartition de l'ensemble (en %)\tPart des vulnérables (en %)\nSeuls\t40,9\t30\nAutres\t59,1\t9";
+  expect(proposed(text)).toMatchObject({ figure: 1, oneCase: false, roles: ["new", "count", "skip"] }); // it makes 100
+  expect(linesOf(proposed(text, { oneCase: true, figure: 2 }))).toEqual([
+    "Ménages |  | Part des vulnérables (en %)", "Seuls | oui | 30", "Seuls | non | 70", "Autres | oui | 9", "Autres | non | 91",
+  ]);
+  expect(proposed("Ménages\tÉcart (en %)\nSeuls\t-14,7\nAutres\t3").canBeOneCase).toBe(false);
+});
+
+it("keeps in one table the headings that are cases of the lines below", () => {
+  expect(proposed("Âge\tMénages\nHommes\t\nJeunes\t10\nVieux\t20\nFemmes\t\nJeunes\t30\nVieux\t40")).toMatchObject({ parts: [], empty: [{ words: "Hommes" }, { words: "Femmes" }] });
+});
+
+it("compares a total with all its lines, when its other words are empty", () => {
+  const table = copied("aides");
+  expect(leftOut(table)).toEqual(["Ensemble des ménages vulnérables: total"]);
+  expect(table.sorted.wrongTotal).toBeNull(); // 4,813,000 for 4,815,000: they are rounded
+  expect(table.roles.slice(3)).toEqual(table.roles.slice(3).map(() => "skip"));
+});
+
+it("reads the figures of a table in English on a screen in French", () => {
+  const table = proposed("Income of household\tNumber (thousands) [65]\tMean number of earners\nUnder $5,000\t3,941\t0.14\n$5,000 to $9,999\t1,513\t0.32\nTotal\t5,454\t0.19");
+  expect(table.cells.map((row) => numberOf(row[1]))).toEqual([null, 3941, 1513]);
+  expect([table.cells[0][1], table.counted, table.sorted.wrongTotal]).toEqual(["Number (thousands)", 1000, null]);
+  expect(proposed("Cas\tPart\nUn\t12,345\nDeux\t87,655").cells[1][1]).toBe("12,345"); // three decimals, in French
+});
+
+it("doubts numbers of households with decimals", () => {
+  expect(proposed("Région\t2016\t2026\nFlandre\t2,33\t2,28\nWallonie\t2,29\t2,22").notWhole).toBe(true);
+  expect(proposed("Région\t2016\t2026\nFlandre\t34,2%\t33,6%\nWallonie\t36,0%\t38,0%")).toMatchObject({ notWhole: false, oneCase: true });
 });

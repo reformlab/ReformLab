@@ -50,7 +50,7 @@ export function TableReader({ inputs, columns, file, onKeep, onClose }: TableRea
   ));
 
   const proposed = useMemo(() => propose(reading, inputs, columns, file ?? undefined), [reading, inputs, columns, file]);
-  const { cells, lines, roles, toName, versions, year, about, crossed, canCross, times, counted, noHeadings, lacksName } = proposed;
+  const { cells, lines, roles, toName, parts, versions, year, about, crossed, canCross, oneCase, canBeOneCase, figure, times, counted, noHeadings, lacksName } = proposed;
   const table: TableRead = { ...(file === null ? {} : { file }), cells, roles, source, aside, times, counted, year: about, pasted: { reading, lines } };
   const does = roles.length > 0 ? summary(table, inputs, columns) : null;
   const figures = roles.findIndex(isFigure);
@@ -60,7 +60,7 @@ export function TableReader({ inputs, columns, file, onKeep, onClose }: TableRea
   const change = (next: Partial<Reading>) => { setReading({ ...reading, ...next }); };
   const changeText = (text: string) => { setNotRead(false); setReading(newReading(text)); };
   // Other columns are read: what was said of them does not hold any more
-  const readAgain = (next: Partial<Reading>) => { change({ roles: {}, names: {}, ...next }); };
+  const readAgain = (next: Partial<Reading>) => { change({ roles: {}, names: {}, oneCase: undefined, figure: undefined, ...next }); };
   function choose(place: number, role: Role) {
     // One column holds the figures: the one before is not read any more
     const others = isFigure(role) ? Object.fromEntries(roles.flatMap((other, i) => (i !== place && isFigure(other) ? [[i, "skip" as Role]] : []))) : {};
@@ -109,7 +109,16 @@ export function TableReader({ inputs, columns, file, onKeep, onClose }: TableRea
           <>
             <section aria-label={t.maker.table.columns} className="space-y-2">
               <h3 className="text-sm font-semibold text-slate-900">{t.maker.table.columns}</h3>
+              {parts.length > 0 ? <p className="text-slate-600">{t.maker.table.otherParts}</p> : null}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                {parts.length > 0 ? (
+                  <label className="flex items-center gap-1.5">
+                    {t.maker.table.part}
+                    <Select className="h-7 w-auto max-w-full text-xs" value={reading.part ?? 0} onChange={(event) => { readAgain({ part: Number(event.target.value) }); }}>
+                      {parts.map(({ words }, i) => <option key={i} value={i}>{words}</option>)}
+                    </Select>
+                  </label>
+                ) : null}
                 {versions.years.length > 1 ? (
                   <label className="flex items-center gap-1.5">
                     {t.maker.table.year}
@@ -132,6 +141,11 @@ export function TableReader({ inputs, columns, file, onKeep, onClose }: TableRea
                     <Checkbox checked={crossed} onChange={(event) => { readAgain({ crossed: event.target.checked }); }} /> {t.maker.table.crossed}
                   </label>
                 ) : null}
+                {canBeOneCase ? (
+                  <label className="flex items-center gap-1.5">
+                    <Checkbox checked={oneCase} onChange={(event) => { readAgain({ oneCase: event.target.checked, figure }); }} /> {t.maker.table.oneCase}
+                  </label>
+                ) : null}
               </div>
               {cells.length > 1 ? (
                 <div className="max-h-72 overflow-auto">
@@ -142,7 +156,7 @@ export function TableReader({ inputs, columns, file, onKeep, onClose }: TableRea
                         {cells[0].map((heading, i) => (
                           <th key={i} className="space-y-1 pb-1 pr-3 text-left font-medium text-slate-900">
                             {toName.includes(i) ? (
-                              <Input aria-label={t.maker.table.nameOf(i + 1)} aria-invalid={heading === ""} placeholder={t.maker.table.nameIt} value={reading.names[i] ?? ""}
+                              <Input aria-label={t.maker.table.nameOf(i + 1)} aria-invalid={heading === ""} placeholder={oneCase ? t.maker.table.nameCase : t.maker.table.nameIt} value={reading.names[i] ?? ""}
                                 className={cn("h-7 w-56 text-xs", heading === "" && roles[i] !== "skip" && "border-red-400")}
                                 onChange={(event) => { change({ names: { ...reading.names, [i]: event.target.value } }); }} />
                             ) : <span className="block">{heading}</span>}
@@ -258,10 +272,11 @@ function LeftOut({ proposed: { sorted: { leftOut } }, onRead }: { proposed: Tabl
 }
 
 /** What makes a population wrong without any refusal: the user alone knows whether it is so. */
-function Doubts({ proposed: { sorted: { wrongTotal, wrongWhole }, otherTotal, otherWords, empty, loose } }: { proposed: TableProposed }) {
+function Doubts({ proposed: { sorted: { wrongTotal, wrongWhole }, notWhole, otherTotal, otherWords, empty, loose } }: { proposed: TableProposed }) {
   const doubts = [
     ...(wrongTotal ? [t.maker.table.wrongTotal(wrongTotal.words, formatExact(wrongTotal.said), formatExact(wrongTotal.sum))] : []),
     ...(wrongWhole === null ? [] : [t.maker.table.wrongWhole(formatExact(wrongWhole))]),
+    ...(notWhole ? [t.maker.table.notWhole] : []),
     ...(otherTotal ? [t.maker.table.otherTotal(formatExact(otherTotal.counted), formatExact(otherTotal.households))] : []),
     ...otherWords.map(({ column, words }) => t.maker.table.otherWords(column, words.join(", "))),
     ...(empty.length > 0 ? [t.maker.table.empty(empty.map(({ words }) => words).join(", "))] : []),

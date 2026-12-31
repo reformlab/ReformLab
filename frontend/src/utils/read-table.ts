@@ -26,8 +26,8 @@ export interface PublishedTable {
 }
 
 const NOTHING = /^(aucune?|sans|none|no|z[ée]ro)\b/i;
-/** Without the sign of a note: "internet¹". "50 m²" stays. */
-const plain = (cell: string): string => cell.replace(/[\s\u00a0\u202f]+/g, " ").trim().replace(/(?<!\bk?m)[¹²³⁰⁴-⁹]+$/, "");
+/** Without the sign of a note: "internet¹", "income [35]". "50 m²" stays. */
+const plain = (cell: string): string => cell.replace(/[\s\u00a0\u202f]+/g, " ").trim().replace(/( ?\[\w{1,3}\])+$/, "").replace(/(?<!\bk?m)[¹²³⁰⁴-⁹]+$/, "");
 const filled = ({ cells }: Line): number => cells.filter(Boolean).length;
 
 /** The lines of a text. A cell between quotes can hold the separator, and a new line. */
@@ -58,6 +58,15 @@ const isYear = (cell: string): boolean => /^(19|20)\d\d ?(\([a-z]\)|\*+)?$/i.tes
 /** "nd", "///" or "…": the figure is not published. */
 export const isMissing = (cell: string): boolean => /^(n\.?d\.?|n\.?a\.?|n\.?s\.?|[csx:–-]|\/{2,3}|\.{2,3}|…)$/i.test(cell);
 const isFigureCell = (cell: string): boolean => numberOf(cell) !== null || isMissing(cell);
+
+const IN_THOUSANDS = /^[€$£]?-?[1-9]\d{0,2}(,\d{3})+$/;
+/** "3,941" is above a thousand in a table that writes "2.88": the screen can be in French, and the table in English. */
+function withSpaces(rows: Line[]): Line[] {
+  const cells = rows.flatMap((row) => row.cells);
+  const hasDecimals = (mark: string) => cells.some((cell) => new RegExp(`^[€$£]?[\\d ]+\\${mark}\\d+ ?%?$`).test(cell) && !IN_THOUSANDS.test(cell));
+  if (!cells.some((cell) => IN_THOUSANDS.test(cell)) || hasDecimals(",") || !(hasDecimals(".") || cells.some((cell) => /^[$£]\d/.test(cell)))) return rows;
+  return rows.map((row) => ({ ...row, cells: row.cells.map((cell) => (IN_THOUSANDS.test(cell) ? cell.replaceAll(",", " ") : cell)) }));
+}
 
 /** Whether a line with numbers holds headings: years, or "1, 2, 3 or more". Not the figures of the first line. */
 function hasNumbersForHeadings(rows: Line[], i: number): boolean {
@@ -94,7 +103,7 @@ function headingsAbove(above: Line[], width: number): { headings: string[]; loos
 export function readTable(text: string): PublishedTable {
   const clean = text.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");
   const by = ["\t", ";", ","].find((sign) => clean.includes(sign)) ?? ",";
-  const rows = parse(clean, by).filter((row) => filled(row) > 0);
+  const rows = withSpaces(parse(clean, by).filter((row) => filled(row) > 0));
   const hasFigure = ({ cells }: Line) => cells.slice(1).some(isFigureCell);
   const found = rows.findIndex((row, i) => hasFigure(row) && !hasNumbersForHeadings(rows, i));
   // Without any figure, all of it is headings and words: the page says so
@@ -121,7 +130,8 @@ export function readTable(text: string): PublishedTable {
     const isShort = before && missing > 0 && keysIn(before) - keysIn(row) === missing;
     const cells = isShort ? [...Array<string>(missing).fill(""), ...row.cells] : [...row.cells, ...Array<string>(missing).fill("")];
     const isWord = (place: number) => before !== undefined && place < keysIn(before) && headings[place]?.toLowerCase() !== "from";
-    lines.push({ ...row, cells: cells.map((cell, place) => (cell === "" && isWord(place) && keysIn({ ...row, cells }) > 1 ? before!.cells[place] : cell)) });
+    const start = cells.findIndex(Boolean); // after a word, an empty cell is about all: "All homes", then nothing
+    lines.push({ ...row, cells: cells.map((cell, place) => (place < start && isWord(place) && keysIn({ ...row, cells }) > 1 ? before!.cells[place] : cell)) });
   });
   const used = headings.map((_, i) => lines.some(({ cells }) => cells[i]));
   const keep = (cells: string[]) => cells.filter((_, i) => used[i]);
