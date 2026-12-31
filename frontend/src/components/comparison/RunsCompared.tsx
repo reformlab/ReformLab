@@ -20,12 +20,13 @@ import {
 } from "@/components/simulation/effects";
 import { Computed } from "@/components/simulation/Computed";
 import { RunViews } from "@/components/simulation/RunViews";
+import { FIRST_CHOICE } from "@/components/simulation/views";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { say, t, textsOf } from "@/language";
 import { reasonOf } from "@/utils/errors";
 import { formatRate, formatTotal } from "@/utils/formatters";
-import { escapeCsvField, saveFile } from "@/utils/save-file";
+import { saveCsv } from "@/utils/save-file";
 
 export interface ComparedRun {
   id: string;
@@ -94,24 +95,17 @@ function startOf({ effects: { metadata } }: LoadedRun): string {
 }
 
 /** The names of the columns are for programs: they stay the same in both languages. */
-function exportCsv(runs: LoadedRun[], years: number[]) {
-  const lines = [["run", "policies", "run_id", "compared_with", "year", "line", "value", "low", "high"].join(",")];
-  for (const run of runs) {
-    for (const year of years) {
-      for (const { label, column } of linesFor(runs)) {
-        const range = rangeOf(run.sensitivity, column, year);
-        lines.push([run.label, run.computed, run.id, startOf(run), year, label, valueOf(run, column, year), range?.[0], range?.[1]].map(escapeCsvField).join(","));
-      }
-    }
-  }
-  saveFile(new Blob(["\ufeff", lines.join("\n")], { type: "text/csv" }), "comparison.csv");
-}
+const csvLines = (runs: LoadedRun[], years: number[]) => runs.flatMap((run) => years.flatMap((year) => linesFor(runs).map(({ label, column }) => {
+  const [low, high] = rangeOf(run.sensitivity, column, year) ?? [null, null];
+  return { run: run.label, policies: run.computed, run_id: run.id, compared_with: startOf(run), year, line: label, value: valueOf(run, column, year), low, high };
+})));
 
 export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const [effects, setEffects] = useState<Record<string, EffectsResponse>>({});
   const [ranges, setRanges] = useState<Record<string, KnownRange>>({});
   const [problem, setProblem] = useState<{ id: string; error: unknown } | null>(null);
   const [chosenYear, setChosenYear] = useState<number | null>(null);
+  const looking = useState(FIRST_CHOICE);
 
   const ids = runs.map(({ id }) => id).join(" ");
   useEffect(() => {
@@ -164,6 +158,11 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const words = textsOf(reference.effects.metadata.unit).comparison;
   const purchases = new Set(loaded.map((run) => run.effects.metadata.investment_decisions));
   const waiting = loaded.some((run) => !(run.id in ranges));
+  const lines = linesFor(loaded);
+  /** What helps the poorest costs the State: both are read together, before the chart. */
+  const brief = lines.filter(({ column }) => column === "mean_effect_d1" || column === "budget" || column === "cost").reverse();
+  const figure = (run: LoadedRun, column: RangeColumn, format: Line["format"]) =>
+    ({ value: valueOf(run, column, year), format, range: rangeText(rangeOf(run.sensitivity, column, year), format) });
   /** What tells a run apart comes first: a long list shows it, and folds the values that all the runs share. */
   const ownFirst = ({ values }: LoadedRun) => {
     const [own, shared] = [false, true].map((is) => values.filter((value) => loaded.every((run) => run.values.includes(value)) === is));
@@ -206,7 +205,27 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{wordsOf(reference.effects.metadata).uneven}</p>
       )}
 
+      {brief.length > 1 ? (
+        <table className="text-right text-xs tabular-nums">
+          <thead className="align-bottom text-slate-500">
+            <tr>
+              <th className="text-left font-medium">{year}</th>
+              {brief.map(({ column, label }) => <th key={column} className="pl-3 font-medium">{label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {loaded.map((run) => (
+              <tr key={run.id} className="border-t border-slate-100 align-top">
+                <td className="py-1 text-left text-slate-900">{run.label}</td>
+                {brief.map(({ column, format }) => <Cell key={column} {...figure(run, column, format)} />)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+
       <RunViews
+        looking={looking}
         runs={loaded.map(({ id, label, effects }) => ({ id, label, metadata: effects.metadata }))}
         years={years}
         year={year}
@@ -216,7 +235,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
 
       <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
         <h3 className="text-base font-semibold text-slate-900">{t.comparison.table}</h3>
-        <Button variant="outline" size="sm" disabled={waiting} onClick={() => { exportCsv(loaded, years); }}>
+        <Button variant="outline" size="sm" disabled={waiting} onClick={() => { saveCsv(csvLines(loaded, years), "comparison"); }}>
           <Download className="h-3.5 w-3.5" aria-hidden />{t.comparison.export}
         </Button>
       </div>
@@ -224,7 +243,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
         <table className="w-full text-right text-xs tabular-nums">
           <thead className="align-bottom text-slate-500">
             <tr>
-              <th className="text-left font-medium">{year}</th>
+              <th className="min-w-36 text-left font-medium">{year}</th>
               {loaded.map((run) => (
                 <th key={run.id} className="pl-3 font-medium">
                   {run.label}
@@ -237,12 +256,10 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
             </tr>
           </thead>
           <tbody>
-            {linesFor(loaded).map(({ label, column, format }) => (
+            {lines.map(({ label, column, format }) => (
               <tr key={column} className="border-t border-slate-100 align-top">
                 <td className="py-1 text-left text-slate-700">{label}</td>
-                {loaded.map((run) => (
-                  <Cell key={run.id} value={valueOf(run, column, year)} format={format} range={rangeText(rangeOf(run.sensitivity, column, year), format)} />
-                ))}
+                {loaded.map((run) => <Cell key={run.id} {...figure(run, column, format)} />)}
                 {others.map((run) => {
                   const [value, before] = [valueOf(run, column, year), valueOf(reference, column, year)];
                   return (

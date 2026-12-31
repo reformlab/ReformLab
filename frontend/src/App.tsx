@@ -50,7 +50,7 @@ function useFolded(panel: "left" | "right"): [boolean, () => void] {
 }
 
 function Workspace() {
-  const { stage, detail } = useAppState();
+  const { stage } = useAppState();
   const Screen = stage ? SCREENS[stage] : WelcomeScreen;
   const narrow = useNarrow();
   const [leftFolded, toggleLeft] = useFolded("left");
@@ -69,7 +69,7 @@ function Workspace() {
             <StageNav layout={leftFolded ? "compact" : "full"} />
           </LeftPanel>
         }
-        mainPanel={<MainContent><Safe of={`${stage} ${detail}`}><Screen /></Safe></MainContent>}
+        mainPanel={<MainContent><Safe><Screen /></Safe></MainContent>}
         rightPanel={
           <RightPanel collapsed={rightFolded} onToggle={toggleRight}>
             <HelpPanel />

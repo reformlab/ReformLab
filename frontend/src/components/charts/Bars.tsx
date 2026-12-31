@@ -2,12 +2,12 @@
 // Copyright 2026 Lucas Vivier
 /** Bars: alone, side by side, on each other, or both. */
 
-import { Bar, Cell, ErrorBar, LabelList } from "recharts";
+import { Bar, Cell, LabelList } from "recharts";
 
 import { t } from "@/language";
 import { brand } from "@/lib/brand-tokens";
 import { Groups, Tip } from "./Groups";
-import { type ChartOf, groupsOf, type Layout, marksOf, shadeOf, usePlace, widthOf } from "./layout";
+import { type ChartOf, groupsOf, LANE, type Layout, marksOf, shadeOf, usePlace, widthOf } from "./layout";
 import { type Color, type Column, COLORS, type Line } from "./table";
 
 /** One bar of each group, or a piece of one. */
@@ -55,9 +55,9 @@ export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
   const rows = groupsOf(lines, by).map(({ name, lines: group }) => {
     const row: Row = { name, tone: tones?.of(group[0]).fill ?? null };
     for (const one of series) {
-      const [amount, range] = [one.amount(group), one.range(group)];
+      const amount = one.amount(group);
       row[one.key] = stacked ? amount ?? 0 : amount;
-      row[`${one.key} range`] = range && amount !== null ? [amount - range[0], range[1] - amount] : null;
+      row[`${one.key} range`] = one.range(group);
     }
     for (const stack of stacks) row[`${stack} total`] = totalOf(group, stack);
     return row;
@@ -68,7 +68,8 @@ export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
   const totals = rows.flatMap((row) => stacks.map((stack) => values[0].text(row[`${stack} total`] as number)));
   const written = new Set(totals).size > 1;
   const pieces = series.length > stacks.length;
-  const texts = rows.flatMap((row) => (stacked ? [] : series.map((one) => one.text(row[one.key] as number | null))));
+  // What stands at the end of the bars
+  const texts = stacked ? (written ? totals : []) : rows.flatMap((row) => series.map((one) => one.text(row[one.key] as number | null)));
 
   return (
     <Groups
@@ -90,7 +91,7 @@ export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
             const amount = row[key] as number | null;
             return {
               name,
-              text: amount === null ? "—" : `${text(amount)}${range ? ` (${t.to(text(amount - range[0]), text(amount + range[1]))})` : ""}`,
+              text: amount === null ? "—" : `${text(amount)}${range ? ` (${t.to(text(range[0]), text(range[1]))})` : ""}`,
               color: tones ? { ...color, fill: row.tone as string } : color,
               pale,
             };
@@ -111,15 +112,16 @@ export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
             {...(stacked ? { stackId: one.stack, stroke: "white" } : { radius: layout.lying ? [0, round, round, 0] : [round, round, 0, 0] })}
           >
             {tones ? rows.map((row) => <Cell key={row.name} fill={row.tone as string} />) : null}
-            {rows.some((row) => row[`${one.key} range`]) ? <ErrorBar dataKey={`${one.key} range`} width={5} strokeWidth={1.5} stroke={brand.slate800} isAnimationActive={false} /> : null}
-            {pieces ? <LabelList content={<Inside at={(i) => (rows[i][one.key] === rows[i][`${one.stack} total`] && written ? "" : one.text(rows[i][one.key] as number))} ink={one.pale ? "#0f172a" : one.color.ink} />} /> : null}
+            {pieces ? <LabelList content={<Inside at={(i) => {
+              // The library can ask for a row of the lines before
+              const amount = rows[i]?.[one.key] as number | undefined;
+              return amount === undefined || (amount === rows[i][`${one.stack} total`] && written) ? "" : one.text(amount);
+            }} ink={one.pale ? "#0f172a" : one.color.ink} />} /> : null}
             {!stacked || (last && written) ? (
               <LabelList
                 content={<AtTheEnd layout={layout} at={(i) => {
-                  const amount = rows[i]?.[stacked ? `${one.stack} total` : one.key] as number | null;
-                  const range = rows[i]?.[`${one.key} range`] as [number, number] | null;
-                  if (amount === null || amount === undefined) return null;
-                  return { amount, end: amount < 0 ? amount - (range?.[0] ?? 0) : amount + (range?.[1] ?? 0), text: one.text(amount) };
+                  const amount = rows[i]?.[stacked ? `${one.stack} total` : one.key] as number | null | undefined;
+                  return amount == null ? null : { amount, text: one.text(amount), range: stacked ? null : rows[i][`${one.key} range`] as [number, number] | null };
                 }} />}
               />
             ) : null}
@@ -139,24 +141,35 @@ function Inside({ x = 0, y = 0, width = 0, height = 0, index = 0, at, ink }: Lab
   return <text x={x + width / 2} y={y + height / 2} dy="0.35em" textAnchor="middle" fill={ink} {...LABEL}>{written}</text>;
 }
 
-/** A figure at the end of a bar, or beyond its range when there is no room next to it. */
+/** A figure at the end of a bar. A range, when there is one, is a line along an edge of the bar: both are read. */
 function AtTheEnd({ x = 0, y = 0, width = 0, height = 0, index = 0, layout, at }: LabelProps & {
   layout: Layout;
-  at: (index: number) => { amount: number; end: number; text: string } | null;
+  at: (index: number) => { amount: number; text: string; range: [number, number] | null } | null;
 }) {
-  const place = usePlace(layout.lying);
-  const label = at(index);
-  if (!place || !label || !layout.labels) return null;
-  const side = label.end < 0 ? -1 : 1;
-  const end = place(label.end);
-  const middle = x + width / 2;
-  if (layout.aside && label.end !== label.amount) {
-    // Not on the line of zero
-    const [zero, level] = [place(0), place(label.amount)];
-    const clear = label.amount < 0 ? Math.max(level, zero + 8) : Math.min(level, zero - 8);
-    return <text x={middle + layout.thickness / 2 + 4} y={clear} dy="0.35em" fill={brand.slate800} {...LABEL}>{label.text}</text>;
-  }
-  return layout.lying
-    ? <text x={end + side * 5} y={y + height / 2} dy="0.35em" textAnchor={side < 0 ? "end" : "start"} fill={brand.slate800} {...LABEL}>{label.text}</text>
-    : <text x={middle} y={end - side * 5} dy={side < 0 ? "0.7em" : 0} textAnchor="middle" fill={brand.slate800} {...LABEL}>{label.text}</text>;
+  const place = usePlace(layout);
+  const one = at(index);
+  if (!place || !one) return null;
+  const { amount, text, range } = one;
+  const { lying } = layout;
+  const beyond = place(amount) + (lying === (amount < 0) ? -5 : 5);
+  const lane = range ? LANE[lying ? "lying" : "upright"] : 0;
+  // Without a figure beside it, the range is in the middle
+  const middle = layout.labels ? lane / 2 : width / 2;
+  const words = lying
+    ? { x: beyond, y: y + (height - lane) / 2, dy: "0.35em", textAnchor: amount < 0 ? "end" as const : "start" as const }
+    : { x: range ? x + lane : x + width / 2, y: beyond, dy: amount < 0 ? "0.7em" : 0, textAnchor: range ? "start" as const : "middle" as const };
+  return (
+    <>
+      {range ? <Range ends={[place(range[0]), place(range[1])]} at={lying ? y + height - lane / 2 : x + middle} lying={lying} /> : null}
+      {layout.labels ? <text {...words} fill={brand.slate800} {...LABEL}>{text}</text> : null}
+    </>
+  );
+}
+
+/** A line between both ends, each with a mark across it. */
+function Range({ ends: [low, high], at, lying }: { ends: [number, number]; at: number; lying: boolean }) {
+  const line = (from: [number, number], to: [number, number]) =>
+    (lying ? `M${from[0]} ${from[1]}L${to[0]} ${to[1]}` : `M${from[1]} ${from[0]}L${to[1]} ${to[0]}`);
+  const marks = [low, high].map((end) => line([end, at - 3], [end, at + 3])).join("");
+  return <path data-range d={line([low, at], [high, at]) + marks} fill="none" stroke={brand.slate800} strokeWidth={1.5} />;
 }

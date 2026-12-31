@@ -659,15 +659,15 @@ export const en = {
     winners: (under: string) => `Share of households whose income falls, stays the same or rises, compared with their income ${under}.`,
     losers: (under: string) => `Share of households whose income falls, compared with their income ${under}. The table of figures also gives those who gain.`,
     spread:
-      "Change in income, in euros per household and year. The line covers 80% of the households of the group: 10% are below it and 10% above. " +
-      "The box covers the middle half, and the thick line inside is the median.",
+      "Change in income, in euros per household and year. The line covers at least 80% of the households of the group: at most 10% are below it, " +
+      "and at most 10% above. The box covers the middle half, and the thick line inside is the median.",
     distribution: "Share of households, by what they gain or lose in a year.",
     points: (from: string) =>
       `Each point is a row of the population, and its area follows the number of households that it stands for. Above zero, income rises; from left to right, ${from}.`,
     from: { standard_of_living: "the standard of living rises", income: "incomes rise", income_per_part: "the income per part rises" } as Record<TenthsBy, string>,
-    budget: (under: string, taxed: boolean, weighted: boolean) =>
-      `Totals of each year. The change in the budget is compared with the situation ${under}: above zero, the State gains.` +
-      (taxed ? " The State already receives a tax in that situation: only this change tells what the policies bring in or cost." : "") +
+    budget: (under: string, weighted: boolean) =>
+      `Totals of each year. The change in the budget is compared with the situation ${under}: above zero, the State gains. ` +
+      "The other bars add up to it. What the State gives back, or already received in that situation, is below zero." +
       (weighted ? "" : " The population has no weights: these are the totals of its rows, not of a country."),
 
     whom: (year: number | null, by: string | null, then: string | null) => {
@@ -681,8 +681,14 @@ export const en = {
     sampled: (drawn: string, rows: string) => `${drawn} rows of ${rows}, taken at regular steps from the lowest to the highest.`,
     outside: (share: string) => `The most extreme, ${share} of all, are out of the frame.`,
     noGroupRange: "There is no range by group: it is computed by tenth only.",
+    fewRows: (most: number, few: number, all: number) =>
+      `Groups of fewer than ${most} rows of the population: ${few} of ${all}. Their figures are fragile, and the table tells which ones they are.`,
+    furtherApart: (column: string, lowest: string, highest: string) =>
+      `Households are further apart by "${column}" than by tenth: from ${lowest} to ${highest} on average.`,
+    seeIt: "Show it",
     alone: "This population has a single row in each group: it cannot tell how much households of the same group differ.",
 
+    rows: "Rows of the population",
     households: "Number of households",
     ofAll: "Share of households",
     lose: "Income falls",
@@ -692,19 +698,20 @@ export const en = {
     gains: "Gain",
     lowest: "Lowest",
     highest: "Highest",
-    below: (share: string) => `${share} are below`,
+    below: (share: string) => `At most ${share} are below`,
     half: "Median",
     sortedBy: { standard_of_living: "Standard of living, in € per year", income: "Income, in € per year", income_per_part: "Income per part, in € per year" } as Record<TenthsBy, string>,
     amount: "Change in income",
     noChange: "No change",
-    losesMore: (amount: string) => `Loss of more than ${amount}`,
+    losesMore: (amount: string) => `Loss of ${amount} or more`,
     gainsMore: (amount: string) => `Gain of ${amount} or more`,
-    losesUpTo: (amount: string) => `Loss of up to ${amount}`,
-    gainsUpTo: (amount: string) => `Gain of up to ${amount}`,
-    losesBetween: (low: string, high: string) => `Loss of ${low} to ${high}`,
-    gainsBetween: (low: string, high: string) => `Gain of ${low} to ${high}`,
+    losesUpTo: (amount: string) => `Loss of less than ${amount}`,
+    gainsUpTo: (amount: string) => `Gain of less than ${amount}`,
+    losesBetween: (low: string, high: string) => `Loss of ${low} to less than ${high}`,
+    gainsBetween: (low: string, high: string) => `Gain of ${low} to less than ${high}`,
     received: "Paid by households",
     givenBack: "Given back to households",
+    alreadyPaid: (under: string) => `Already paid ${under}`,
     change: "Change in the State budget",
   },
 
