@@ -12,6 +12,9 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
+import pyarrow as pa
+
+from reformlab.data.weights import household_tenths, household_weights
 
 TENTH = "income_decile"
 
@@ -78,6 +81,16 @@ class Situations:
 
         merged = {name: together(column) for name, column in self.columns.items()}
         return Situations(self.household[first], chance, self.weight[first], merged)
+
+
+def households_of(population: pa.Table, columns: Collection[str]) -> Situations:
+    """Start from a table of households: what these columns hold, and the tenth of each household."""
+    read = {name: _numbers_or_words(population[name].to_numpy()) for name in columns if name != TENTH}
+    return Situations.of({**read, TENTH: household_tenths(population)}, household_weights(population))
+
+
+def _numbers_or_words(column: np.ndarray) -> np.ndarray:
+    return column.astype(str if column.dtype == object else float)
 
 
 def alike(columns: Sequence[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
