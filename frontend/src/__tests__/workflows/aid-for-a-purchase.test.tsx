@@ -166,6 +166,11 @@ it("two populations describe the same decision: the aid is for the one that says
   await click("Aid for a purchase");
   await click("Add Aid: car");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  // Energy suppliers pay for a number of certificates: it is not to be typed as an aid in euros
+  const card = within(screen.getByRole("region", { name: "Policies of this scenario" }));
+  expect(within(card.getByRole("rowgroup", { name: "New car, electric" })).getAllByRole("textbox").map((box) => box.getAttribute("aria-label")))
+    .toEqual(["New car, electric, Aid of the State, income under the ceiling", "New car, electric, Aid of the State, income above the ceiling"]);
+  expect(card.getByRole("row", { name: /^Energy certificates given for a new electric car/, hidden: true })).toHaveTextContent("MWh cumac");
   await click(/^Step 2/);
   const deciles = within(screen.getByRole("article", { name: /by standard of living/ }));
   const why = "“Car” is not possible with this population. It does not say there what this policy changes. Possible with: French households from published tables, 2019.";

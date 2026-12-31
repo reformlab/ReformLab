@@ -310,7 +310,7 @@ function whom(choice: Choice, lines: Line[], metadata: ViewResponse["metadata"],
   return t.views.whom(
     years ? null : choice.year,
     across ? inWords(across) : null,
-    colours ? inWords(colours) : null,
+    colours && choice.look !== "aid" ? inWords(colours) : null, // the note already names those who pay the aid
   );
 }
 
