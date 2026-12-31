@@ -30,7 +30,6 @@ from reformlab.data.weights import (
 from reformlab.indicators.groups import DECILE, amounts, put_together, years
 from reformlab.orchestrator.panel import is_kind
 from reformlab.templates.household_policies import (
-    POLICIES,
     columns_by_law,
     payment_columns,
     state_columns,
@@ -144,8 +143,8 @@ def budget(
 def payments(table: pa.Table, asked: Collection[str] | None = None) -> pa.Table:
     """Return what policies pay to households, in EUR: a line by year, a column by key of ``payment_columns``.
 
-    A tax that gives nothing back pays nobody: it has no column. Neither has a type that the user has not
-    ``asked`` for: see ``state_budget``.
+    A carbon tax that gives nothing back pays nobody: it has no column. Neither has a type that the user has
+    not ``asked`` for: see ``state_budget``.
     """
     of_years = [*years(table)]
     amounts = {
@@ -153,9 +152,7 @@ def payments(table: pa.Table, asked: Collection[str] | None = None) -> pa.Table:
         for key, names in payment_columns(table.column_names).items()
         if asked is None or type_of(key) in asked
     }
-    # A targeted policy either gives or takes: it has the column of what it does
-    taxes = {type_ for type_, about in POLICIES.items() if about.collects and not about.apart}
-    pay = {key: given for key, given in amounts.items() if any(given) or type_of(key) not in taxes}
+    pay = {key: given for key, given in amounts.items() if any(given) or key != "carbon_tax"}
     return pa.table({"year": [year for year, _ in of_years], **pay})
 
 

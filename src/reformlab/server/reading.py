@@ -42,7 +42,7 @@ Answer = dict[str, Any]
 DECILE = "decile"
 EVERYONE = "all"
 # The columns of ``Reading.rows`` that are amounts, with the ends of their ranges
-AID = ("aid_cost", "aid_windfall", "aid_withdrawn")
+AID = ("aid_cost", "aid_windfall", "aid_withdrawn", "purchase_tax")
 _COUNTRY = ("revenue", "spending", "budget", *AID)  # not for one household
 _AMOUNTS = ("mean_income", "mean_effect", "mean_gain", "mean_loss", *_COUNTRY)
 # Sentences of a run that say how it is computed. The other ones say what it leaves out

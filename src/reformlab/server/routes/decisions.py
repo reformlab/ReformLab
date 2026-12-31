@@ -114,7 +114,7 @@ def _described(
     written, parameters = decision.written, parameters_of([decision])
     groups = {word for one in parameters if isinstance(one.value, dict) for word in (one.by, *one.value)}
     known = _words({one.by for one in parameters if one.by}, {}, populations)
-    ways = written.get("ways", [written])
+    ways, keys = written.get("ways", [written]), iter(decision.names_of_options)
     return DecisionItem(
         id=decision.id,
         name=decision.name,
@@ -124,10 +124,13 @@ def _described(
         options=[
             DecisionOption(
                 id=option.id,
+                key=next(keys),
                 way=in_both(way.name) if len(decision.ways) > 1 else None,
                 name=option.name,
                 values={
-                    key: name for key in ("share", "price", "bill") if (name := _value_behind(given.get(key)))
+                    key: name
+                    for key in ("share", "price", "tax", "bill")
+                    if (name := _value_behind(given.get(key)))
                 },
                 aid=_values_of_aid(given.get("aid", [])),
             )

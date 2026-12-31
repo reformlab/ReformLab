@@ -80,7 +80,7 @@ def compute_effects(
     Tenth 0 stands for all households.
     """
     from reformlab.indicators import effects, payments, state_budget
-    from reformlab.investment import STATE, recorded_aid
+    from reformlab.investment import BUYERS, STATE, recorded_aid
     from reformlab.server.routes.views import about_run, not_by, recipe_of
     from reformlab.templates.household_policies import (
         as_columns,
@@ -107,10 +107,14 @@ def compute_effects(
         ) from exc
     aid: dict[str, list[float]] = {}
     for payer, of_year in recorded_aid(result.manifest.assumptions).items():
-        for name in ("cost", "windfall", "withdrawn"):
+        columns = {name: f"aid_{name}" for name in ("cost", "windfall", "withdrawn")}
+        if payer == BUYERS:
+            columns = {"cost": "purchase_tax"}  # what the policies add to the tax that the State receives
+        elif payer != STATE:
+            columns = {name: f"{column}_{payer}" for name, column in columns.items()}
+        for name, column in columns.items():
             for i, end in enumerate(("", "_lowest", "_highest")):
-                column = f"aid_{name}{end}" if payer == STATE else f"aid_{name}_{payer}{end}"
-                aid[column] = [of_year[row["year"]][name][i] for row in rows]
+                aid[column + end] = [of_year[row["year"]][name][i] for row in rows]
     asked = types_asked(metadata.policies)
     state = {row["year"]: row for row in state_budget(groups, asked).to_pylist()}
     moved = [
@@ -287,7 +291,7 @@ def read_choices(
     metadata says what the policies add to the aid of each decision, and what each one more costs.
     """
     from reformlab.governance.replication import recorded_purchases
-    from reformlab.investment import PAYERS, assumptions_of, recorded_investment
+    from reformlab.investment import WHO_PAYS, assumptions_of, recorded_investment
 
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
@@ -319,7 +323,7 @@ def read_choices(
             },
             "changes": recorded["changes"],
             "aid": [row for row in recorded["aid"] if row["decision"]],
-            "payers": PAYERS,
+            "payers": WHO_PAYS,
             "barriers": parameters_of(run.decisions, "barrier"),
             "assumptions": assumptions_of(run.decisions, run.changes),
         },
