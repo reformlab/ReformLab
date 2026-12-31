@@ -108,6 +108,8 @@ it("a decision that the population cannot take is shown with its reason, and wit
 });
 
 it("a user writes a decision from a copy: a value, an option and a condition, then gives it an aid", async () => {
+  const shown: string[] = [];
+  Element.prototype.scrollIntoView = function scroll() { shown.push(this.getAttribute("aria-label") ?? within(this as HTMLElement).getByRole("checkbox").id); };
   await openApp("#population");
   answer({ "GET /api/runs/group-columns?population_id=fr-types-2019": {
     rows: 1680, columns: [{ name: "surface_band", meaning: text("Surface"), values: ["small", "large"], labels: { small: text("under 60 m²"), large: text("60 m² or more") } }],
@@ -140,9 +142,11 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
 
   // A copy takes the place of its original
   expect(await screen.findByRole("checkbox", { name: "Panels or balcony kit" })).toBeChecked();
+  expect(main()).toHaveTextContent("It is kept with the scenario, and turned on.");
   expect(screen.getByRole("checkbox", { name: "Solar panels" })).not.toBeChecked();
   await click("Give an aid: Panels or balcony kit");
   type("Balcony kit, Aid of the State", "200");
+  expect(shown).toEqual(["decision-solar_panels_2", "Aid: panels or balcony kit"]); // on a phone, both are far down
   await click(/^Step 3/);
   answer({ "POST /api/runs": aidAnswers["GET /api/results/run-1"] });
   await click("Run the simulation");
@@ -155,6 +159,16 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
   expect(value(option.price)).toMatchObject({ value: 700, source: "No source: an assumption." });
   expect(value("small_price")).toMatchObject({ value: 8000, source: "Quote of December 2026" });
   expect(run().policies[0].extra_params.changes).toMatchObject({ [option.aid as string]: 200 });
+});
+
+it("step 1 opens the window to write a decision, once", async () => {
+  await openApp("#policies");
+  await click("Aid for a purchase");
+  await click("Write the decision in step 3");
+  expect(await screen.findByRole("dialog")).toHaveAccessibleName("Write a decision");
+  await click("Close");
+  expect(window.location.hash).toBe("#run");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
 it("a refusal of the server appears beside the value that it is about", async () => {

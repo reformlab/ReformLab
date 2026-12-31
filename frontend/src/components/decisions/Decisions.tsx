@@ -6,7 +6,7 @@
  */
 
 import { Copy, Download, Pencil, PenLine } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { Decision, Policy } from "@/api/types";
 import { DecisionEditor } from "@/components/decisions/DecisionEditor";
@@ -17,15 +17,20 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DeleteButton } from "@/components/ui/delete-button";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
-import { type AidChanges, askedFirst, changeable, decidedIn, decisionOf, eachDecision, isAid, optionText, uncapital, whyNotDecided } from "@/utils/decisions";
+import { type AidChanges, askedFirst, changeable, decidedIn, decisionOf, eachDecision, isAid, optionText, uncapital, whyNotDecided, WRITE } from "@/utils/decisions";
 import { changesOf, policyFromTemplate } from "@/utils/policies";
 import { saveFile } from "@/utils/save-file";
 import { type Draft, takenBefore } from "@/utils/written-decision";
 
 export function Decisions() {
-  const { scenario, decisions, populations, changeScenario } = useAppState();
+  const { scenario, decisions, populations, changeScenario, navigateTo, detail } = useAppState();
   const { policies, populationId, settings, ownDecisions } = scenario;
-  const [writing, setWriting] = useState<{ start: { own: Draft } | { copy: Decision } | null } | null>(null);
+  const [writing, setWriting] = useState<{ start: { own: Draft } | { copy: Decision } | null } | null>(detail === WRITE ? { start: null } : null);
+  const [kept, setKept] = useState<string | null>(null);
+  const close = () => {
+    setWriting(null);
+    if (detail === WRITE) navigateTo("run");
+  };
 
   const known = eachDecision(decisions, populationId);
   const taken = decidedIn(policies, settings.decisions, decisions);
@@ -42,7 +47,8 @@ export function Decisions() {
       ownDecisions: others ? ownDecisions.map((own) => (own.id === draft.id ? draft : own)) : [...ownDecisions, draft],
       settings: { ...settings, decisions: [...new Set([...settings.decisions.filter((id) => id !== original), draft.id])] },
     });
-    setWriting(null);
+    setKept(draft.id);
+    close();
   };
 
   return (
@@ -66,6 +72,7 @@ export function Decisions() {
               });
             }}
             taken={taken.includes(decision.id)}
+            kept={decision.id === kept}
             follower={known.find(({ id, written }) => taken.includes(id) && takenBefore(written, all).includes(decision.id))}
             aid={policies.find((policy) => isAid(policy) && decisionOf(policy) === decision.id)}
           />
@@ -76,7 +83,7 @@ export function Decisions() {
         <Button key={own.id} size="sm" variant="outline" onClick={() => { setWriting({ start: { own: own as Draft } }); }}><Pencil className="h-3.5 w-3.5" /> {t.decisions.edit(say(own.name))}</Button>
       ))}
       <Button size="sm" variant="outline" onClick={() => { setWriting({ start: null }); }}><PenLine className="h-3.5 w-3.5" /> {t.decisions.write}</Button>
-      {writing ? <DecisionEditor start={writing.start} onKeep={keep} onClose={() => { setWriting(null); }} /> : null}
+      {writing ? <DecisionEditor start={writing.start} onKeep={keep} onClose={close} /> : null}
     </section>
   );
 }
@@ -88,6 +95,8 @@ interface DecisionLineProps {
   /** Whether the user turned it on, and whether it is on: an aid also does it, and a decision that follows it. */
   on: boolean;
   taken: boolean;
+  /** Whether it was just written. */
+  kept: boolean;
   aid: Policy | undefined;
   follower: Decision | undefined;
   onTurn: (on: boolean) => void;
@@ -95,14 +104,16 @@ interface DecisionLineProps {
   onDelete: () => void;
 }
 
-function DecisionLine({ decision, own, on, taken, aid, follower, onTurn, onWrite, onDelete }: DecisionLineProps) {
+function DecisionLine({ decision, own, on, taken, kept, aid, follower, onTurn, onWrite, onDelete }: DecisionLineProps) {
   const { scenario: { policies, populationId }, templates, populations, changeScenario, navigateTo } = useAppState();
   const start = templates.find((template) => template.decision?.id === decision.id);
   const name = say(decision.name);
   const impossible = whyNotDecided(decision, populationId, populations);
   const box = `decision-${decision.id}`;
+  const line = useRef<HTMLLIElement>(null);
+  useEffect(() => { if (kept) line.current?.scrollIntoView({ block: "center" }); }, [kept]);
   return (
-    <li className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-xs">
+    <li ref={line} className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-xs">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
         <Checkbox id={box} className="mt-0.5" checked={taken} disabled={aid !== undefined || follower !== undefined || (impossible !== null && !on)} aria-describedby={`${box}-text`}
           onChange={(event) => { onTurn(event.target.checked); }} />
@@ -110,16 +121,17 @@ function DecisionLine({ decision, own, on, taken, aid, follower, onTurn, onWrite
           <label htmlFor={box} className="text-sm font-medium text-slate-900">{name}</label>
           <p>{t.decisions.who(uncapital(say(decision.who)))}</p>
           <p>{t.decisions.between(decision.options.map(optionText).join(" / "))}</p>
+          {kept ? <p role="status" className="font-medium text-emerald-700">{t.editor.kept}</p> : null}
           {impossible ? <p className="text-amber-800">{impossible}</p> : null}
           {follower ? <p className="text-slate-900">{t.decisions.followedBy(say(follower.name))}</p> : null}
           {aid ? (
             <p className="text-slate-900">
               {t.decisions.byAnAid}.{" "}
-              <button type="button" className="text-blue-700 underline" onClick={() => { navigateTo("policies"); }}>{t.decisions.changeInStep1}</button>
+              <button type="button" className="text-blue-700 underline" onClick={() => { navigateTo("policies", decision.id); }}>{t.decisions.changeInStep1}</button>
             </p>
           ) : start && changeable(decision).length > 0 ? (
             <button type="button" className="text-blue-700 underline" aria-label={t.decisions.aidIt(name)}
-              onClick={() => { changeScenario({ policies: [...policies, policyFromTemplate(start, policies)] }); navigateTo("policies"); }}>
+              onClick={() => { changeScenario({ policies: [...policies, policyFromTemplate(start, policies)] }); navigateTo("policies", decision.id); }}>
               {t.decisions.addAid}
             </button>
           ) : null}

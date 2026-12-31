@@ -17,6 +17,9 @@ export type AidChanges = Record<string, Numbers | Amount>;
 /** The decision that an aid is for. */
 export const decisionOf = ({ parameters }: Pick<Policy, "parameters">): string => String(parameters.decision ?? "");
 
+/** The end of the address that opens the window to write a decision: "#run/write". */
+export const WRITE = "write";
+
 const asked = (policies: Policy[], turnedOn: string[]): string[] => [...policies.filter(isAid).map(decisionOf), ...turnedOn];
 
 /** Every decision, those of the policies and those turned on in step 3 first: another one that follows them finds them. */

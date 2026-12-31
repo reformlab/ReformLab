@@ -13,7 +13,7 @@ import { PolicyCard } from "@/components/simulation/PolicyCard";
 import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t, type Written } from "@/language";
-import { changeable, isAid, whyNotDecided } from "@/utils/decisions";
+import { changeable, decisionOf, isAid, whyNotDecided, WRITE } from "@/utils/decisions";
 import { toastError } from "@/utils/errors";
 import { capital, isTaxReform, policiesRequest, policyFromTemplate, taxReformWith, whyNotWith, yearsOf } from "@/utils/policies";
 import { yearsText } from "@/utils/runs";
@@ -53,7 +53,7 @@ function startsOf(templates: Template[], policies: Policy[]): Start[] {
 }
 
 export function PoliciesStageScreen() {
-  const { templates, populations, scenario, savedScenarios, changeScenario, setScenario, replacePolicies, navigateTo } = useAppState();
+  const { templates, populations, scenario, savedScenarios, changeScenario, setScenario, replacePolicies, navigateTo, detail } = useAppState();
   const { policies, populationId, settings } = scenario;
   const [dialog, setDialog] = useState<"save" | "open" | null>(null);
   const [opening, setOpening] = useState(false);
@@ -67,6 +67,9 @@ export function PoliciesStageScreen() {
     if (policies.length > count.current) chosen.current?.lastElementChild?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     count.current = policies.length;
   }, [policies.length]);
+  // Step 3 sends here to the aid for a decision
+  const aided = policies.findIndex((policy) => isAid(policy) && decisionOf(policy) === detail);
+  useEffect(() => { chosen.current?.querySelectorAll("article")[aided]?.scrollIntoView({ block: "nearest" }); }, [aided]);
 
   const types = [...new Set(templates.map(({ type }) => type))];
   const kind = picked ?? policies.find(({ policy_type }) => types.includes(policy_type))?.policy_type ?? types[0] ?? "";
@@ -151,7 +154,7 @@ export function PoliciesStageScreen() {
           {isAid({ policy_type: kind }) ? (
             <p className="text-xs text-slate-700">
               {t.decisions.other}{" "}
-              <button type="button" className="text-blue-700 underline" onClick={() => { navigateTo("run"); }}>{t.decisions.writeOne}</button>
+              <button type="button" className="text-blue-700 underline" onClick={() => { navigateTo("run", WRITE); }}>{t.decisions.writeOne}</button>
             </p>
           ) : null}
         </section>

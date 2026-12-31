@@ -75,7 +75,7 @@ export function DecisionTable({ decision, changes, onChange }: DecisionTableProp
         <thead className="text-slate-600">
           <tr>
             <th className="w-[36%] text-left font-medium"><span className="sr-only">{t.decisions.option}</span></th>
-            <th className="w-[20%] px-1 text-right font-medium">{t.decisions.today}</th>
+            <th className="w-[20%] pr-2 text-right font-medium">{t.decisions.today}</th>
             <th className="px-1 text-left font-medium">{t.decisions.withPolicy}</th>
           </tr>
         </thead>
