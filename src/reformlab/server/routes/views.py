@@ -39,7 +39,8 @@ def show_view(
     metadata = metadata_of(body.run_id, store)
     result = result_of(body.run_id, cache, store)
     try:
-        view = result.view(body.view, body.by, body.year, body.bands)
+        asked = {policy["policy_type"] for policy in metadata.policies}
+        view = result.view(body.view, body.by, body.year, body.bands, asked)
     except ValueError as exc:
         raise Refusal(
             Text("This view cannot be drawn", "Cette vue ne peut pas être tracée"),
@@ -93,6 +94,7 @@ def about_run(
     from reformlab.orchestrator.panel import PanelOutput, meaning
     from reformlab.templates.current_law import comparison_point, current_law_rate
     from reformlab.templates.household_policies import POLICIES
+    from reformlab.templates.purchase_aid import AID_RECEIVED, PAYERS
 
     assert result.kept is not None
     recipe = recipe_of(metadata, library)
@@ -127,4 +129,6 @@ def about_run(
         "compared_with": comparison_point(assumptions),
         "current_law_rate": current_law_rate(assumptions),
         "investment_decisions": recorded_investment(assumptions) is not None,
+        # Those whose aid households receive: the view "aid" says who
+        "aid_paid_by": {payer: PAYERS[payer] for payer, names in AID_RECEIVED.items() if names[0] in columns},
     }

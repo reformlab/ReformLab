@@ -16,7 +16,8 @@ def test_the_catalogue_only_has_policies_that_a_run_simulates(runs_api: TestClie
     assert [(item["type"], item["id"]) for item in templates] == sorted(
         (item["type"], item["id"]) for item in templates
     )
-    assert {item["type"] for item in templates} == {"carbon_tax", "energy_voucher", "tax_benefit"}
+    types = {"carbon_tax", "energy_voucher", "purchase_aid", "tax_benefit"}
+    assert {item["type"] for item in templates} == types
 
 
 def test_a_template_comes_with_its_parameters(runs_api: TestClient) -> None:

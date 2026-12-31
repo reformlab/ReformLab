@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** How the effects of a run, and their range, are read and written on screen. */
 
-import type { AboutRun, PaidColumn, Payments, Policy, SensitivityResponse } from "@/api/types";
+import type { AboutRun, EffectsResponse, PaidColumn, Payments, Policy, SensitivityResponse } from "@/api/types";
 import { say, t, textsOf } from "@/language";
 import type { Tenths } from "@/language/en";
 import { formatCurrency, formatPercent, formatRate, formatTotal } from "@/utils/formatters";
@@ -101,6 +101,23 @@ export function rangeText(range: Range | null, format: (value: number) => string
   return t.range(format(range[0]), format(range[1]), "\n");
 }
 
+interface Aid {
+  payer: "state" | "energy_suppliers"; cost: number; lowest: number; highest: number; windfall: number; withdrawn: number;
+}
+
+/** What the policies change in the aid that each payer gives for what households choose, on one line of the effects. */
+export function aidOf(data: EffectsResponse["data"], i: number): Aid[] {
+  const paid = (["state", "energy_suppliers"] as const).map((payer) => {
+    const of = payer === "state" ? "" : (`_${payer}` as const);
+    const [cost, lowest, highest, windfall, withdrawn] = [
+      data[`aid_cost${of}`], data[`aid_cost${of}_lowest`], data[`aid_cost${of}_highest`],
+      data[`aid_windfall${of}`], data[`aid_withdrawn${of}`],
+    ].map((amounts) => amounts?.[i] ?? 0);
+    return { payer, cost, lowest, highest, windfall, withdrawn };
+  });
+  return paid.filter(({ cost, windfall, withdrawn }) => cost !== 0 || windfall !== 0 || withdrawn !== 0);
+}
+
 /** The value of each variant of the inputs, for one year. */
 function byVariant(sensitivity: SensitivityResponse, column: RangeColumn, year: number): Map<string, number> {
   const { data } = sensitivity;
@@ -112,7 +129,11 @@ function byVariant(sensitivity: SensitivityResponse, column: RangeColumn, year: 
 const ends = (values: number[]): Range | null => (values.length > 0 ? [Math.min(...values), Math.max(...values)] : null);
 
 export function rangeOf(sensitivity: SensitivityResponse | null, column: RangeColumn, year: number): Range | null {
-  return sensitivity ? ends([...byVariant(sensitivity, column, year).values()]) : null;
+  if (!sensitivity) return null;
+  // Without a tax among its policies, a run has no revenue, and without an aid no cost of it: this is not 0
+  const amounts = column === "cost" ? [] : (sensitivity.data[column] as (number | null)[] | undefined);
+  if (!amounts || amounts.includes(null)) return null;
+  return ends([...byVariant(sensitivity, column, year).values()]);
 }
 
 /** The documented inputs that give each end of a range: several when they give the same amount. */

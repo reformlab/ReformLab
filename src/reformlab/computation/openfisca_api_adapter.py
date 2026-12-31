@@ -40,7 +40,7 @@ from reformlab.computation.tax_households import (
 from reformlab.computation.types import ComputationResult, PopulationData
 from reformlab.data.weights import TAX_PARTS, unit_of
 from reformlab.population.table import check_table
-from reformlab.templates.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.current_law import CURRENT_LAW_INCOME, given_by_law
 from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
 from reformlab.templates.tax_benefit import INCOME_YEAR
@@ -52,7 +52,6 @@ _SHORTER_THAN_A_YEAR = ("month", "week", "weekday", "day")
 # answers each request in its own thread: computed there, two ranges asked together held 2.6 GB, not 1.6
 _ONE_AT_A_TIME = ThreadPoolExecutor(1, "openfisca")
 CANNOT_BE_COMPUTED = Text("A policy cannot be computed", "Une politique ne peut pas être calculée")
-KEEP_CARBON_TAXES = Text("Keep only carbon taxes", "Ne gardez que des taxes carbone")
 
 
 class OpenFiscaApiAdapter:
@@ -210,6 +209,7 @@ class OpenFiscaApiAdapter:
                     "income_tax": tax,
                     "disposable_income": pc.subtract(income, tax),
                     CURRENT_LAW_INCOME: pc.subtract(income, today["income_tax"]),
+                    given_by_law("tax_benefit"): pc.negate(today["income_tax"]),
                 }
             ),
             adapter_version=self._version,

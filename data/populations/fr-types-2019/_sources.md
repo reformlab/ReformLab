@@ -148,7 +148,7 @@ Rien n'est tiré au hasard. L'écart à chaque tableau est dans la recette. Le p
 - Les déciles de l'INSEE comptent des personnes. L'INSEE n'en publie pas pour les logés gratuitement, 2 % des ménages.
 - Le gaz de cuisson ou d'eau chaude d'un logement chauffé autrement est compté dans les logements chauffés au gaz.
 - Les 562 000 logements d'étudiants seuls ne sont pas comptés dans le recensement : ils sont sur la déclaration de leurs parents.
-- Ni deux-roues, ni outre-mer. Pas de décisions d'investissement : il n'y a pas de dossier `decisions/`.
+- Ni deux-roues, ni outre-mer. Une décision d'investissement, l'achat d'une voiture (`decisions/car.json`), qui donne elle-même ses sources. `fr-households-2019` en a une autre, le chauffage des maisons au gaz.
 - Facteurs d'émission suisses (S5), à remplacer par la Base Carbone.
 
 ## Sources

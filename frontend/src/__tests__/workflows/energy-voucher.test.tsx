@@ -105,11 +105,11 @@ it("what a tax gives back is not in the cost of the vouchers", async () => {
   await waitFor(() => { expect(figure("Cost of the vouchers")).toMatch(/^Cost of the vouchers€755 M\s*from €644 M\s+to €809 M$/); });
   expect(figure("Carbon tax given back to households")).toMatch(/€10\.8 bnfrom €10\.\d bn\s+to €11\.\d bn$/);
   expect(figure("Paid to households")).toMatch(/€11\.5 bnfrom €11\.\d bn\s+to €12\.\d bn$/);
-  // One bar for each flow, and they add up: 10.8 - 10.8 - 0.8 - 4.0 = -4.8
+  // One bar for each flow, and they add up: 10.8 - 10.8 - 0.8 - 4.8 + 0.8 = -4.8
   await look("State budget");
   expect(await bars()).toEqual([
     ["Paid by households", "+€10.8 bn"], ["Carbon tax given back to households", "-€10.8 bn"], ["Cost of the vouchers", "-€755 M"],
-    ["Replaced: the carbon tax already in fuel prices and the energy voucher of 2025", "-€4.0 bn"], ["Change in the State budget", "-€4.8 bn"],
+    ["Replaced: the carbon tax already in fuel prices", "-€4.8 bn"], ["Replaced: the energy voucher of 2025", "+€755 M"], ["Change in the State budget", "-€4.8 bn"],
   ]);
   expect(figures()[0]).toEqual(expect.arrayContaining(["-€809 M", "-€644 M"]));
   unmount();

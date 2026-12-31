@@ -8,6 +8,7 @@ reads, builds the households, compares them with published figures, and makes th
 results.
 
 The result is not in the repository, nor the tables: they follow a survey and a census line by line.
+The choice of a heating system, in ``fr-households-2019/decisions``, goes with it.
 
 Run: ``uv run python examples/populations/fr_households_2019.py FOLDER FILES``
 
@@ -72,6 +73,7 @@ def main(folder: Path, files: Path) -> None:
     built = build(description)
     checks = checks_of(built.table, files)
     types.write_all(folder, inputs, built, checks, SAYS_LITTLE, "E F S3 S5 S6 S7 S9 S10 S12")
+    shutil.copytree(DESCRIPTION.parent / "decisions", folder / "decisions", dirs_exist_ok=True)
 
 
 if __name__ == "__main__":

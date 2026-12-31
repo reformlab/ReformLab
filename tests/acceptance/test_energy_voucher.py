@@ -151,8 +151,11 @@ def test_what_each_policy_pays_to_households_is_told_apart(api: TestClient, tabl
         bars = {name: amount for name, (amount,) in chart["data"].items() if name != "year"}
         assert {name: -bars[name] for name in named} == pytest.approx(payments)
         change = bars.pop("change")
-        assert (change, bars["replaced"]) == (data["budget"][0], 0)
+        assert change == data["budget"][0] and chart["metadata"]["law"] == []
         assert sum(bars.values()) == pytest.approx(change, abs=0.01)
+
+
+_TAX_TODAY, _VOUCHER_TODAY = {"replaced_carbon_tax": -4.79}, {"replaced_energy_voucher": 0.76}
 
 
 def test_the_chart_of_the_state_budget_sets_a_tax_and_a_voucher_against_those_of_today(
@@ -162,10 +165,10 @@ def test_the_chart_of_the_state_budget_sets_a_tax_and_a_voucher_against_those_of
     given = _tax(100) | _PAID_BACK
     for policies, expected in (
         ((given, _voucher()), {"received": 10.75, "paid_carbon_tax": -10.75, "paid_energy_voucher": -0.76,
-                               "replaced": -4.04, "change": -4.79}),
-        ((given,), {"received": 10.75, "paid_carbon_tax": -10.75, "replaced": -4.79, "change": -4.79}),
-        ((_voucher(),), {"received": 0, "paid_energy_voucher": -0.76, "replaced": 0.76, "change": 0}),
-        ((_voucher(2),), {"received": 0, "paid_energy_voucher": -1.51, "replaced": 0.76, "change": -0.76}),
+                               **_TAX_TODAY, **_VOUCHER_TODAY, "change": -4.79}),
+        ((given,), {"received": 10.75, "paid_carbon_tax": -10.75, **_TAX_TODAY, "change": -4.79}),
+        ((_voucher(),), {"received": 0, "paid_energy_voucher": -0.76, **_VOUCHER_TODAY, "change": 0}),
+        ((_voucher(2),), {"received": 0, "paid_energy_voucher": -1.51, **_VOUCHER_TODAY, "change": -0.76}),
     ):  # fmt: skip
         data = _view(api, _run(api, "fr-types-2019", *policies), "budget")["data"]
         bars = {name: amount / 1e9 for name, (amount,) in data.items() if name != "year"}

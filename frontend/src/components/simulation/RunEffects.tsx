@@ -6,6 +6,7 @@ import { Fragment, useEffect, useState } from "react";
 import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
 import {
+  aidOf,
   endsOf,
   paymentsText,
   type RangeColumn,
@@ -168,7 +169,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
         {figures.map(({ label, column: name, value, format }, i) => (
           <Figure
-            key={name}
+            key={label}
             label={label}
             value={format(value)}
             about={i === 0 && !sensitivity && !noRange ? words.loadingRange : rangeText(rangeOf(sensitivity, name, year), format)}
@@ -187,6 +188,15 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
           />
         )) : null}
       </div>
+
+      {aidOf(data, first).map(({ payer, cost, lowest, highest, windfall, withdrawn }) => (
+        <p key={payer} className="text-xs text-slate-700">
+          {words.aid(payer, year, signedTotal(cost), t.range(signedTotal(lowest), signedTotal(highest)))}
+          {windfall ? ` ${words.windfall(formatTotal(windfall))}` : null}
+          {withdrawn ? ` ${words.withdrawn(formatTotal(withdrawn))}` : null}
+          {windfall || withdrawn ? ` ${words.changedMind}` : null}
+        </p>
+      ))}
 
       {official ? (
         <p className="text-xs text-slate-700">
@@ -277,7 +287,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
                     {say(sensitivity.data.label[i])} <span className="text-slate-500">(<Source text={say(sensitivity.data.source[i])} />)</span>
                   </span>
                   <span className="shrink-0 tabular-nums">{
-                    tax ? formatTotal(sensitivity.data.revenue[i])
+                    tax ? formatTotal(sensitivity.data.revenue[i] ?? 0)
                       : reform ? formatTotal(-sensitivity.data.budget[i])
                         : voucher ? formatCount(sensitivity.data.entitled_households[i] ?? 0) : signedTotal(sensitivity.data.budget[i])
                   }</span>

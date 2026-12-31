@@ -5,12 +5,12 @@
 import { OTHER_VALUES, type ViewRequest, type ViewResponse } from "@/api/views";
 import type { ChartProps } from "@/components/charts/Chart";
 import {
-  COLORS, type Column, GAIN, type Line, linesOf, LOSS, type Measure, OTHERS, type Parts, partsOf, SAME, type Value,
+  COLORS, type Column, GAIN, type Line, linesOf, LOSS, type Measure, type Parts, partsOf, SAME, type Value,
 } from "@/components/charts/table";
 import { type Range, type RangeColumn, signed, signedShare, signedTotal, together as aboutAll, wordsOf } from "@/components/simulation/effects";
 import { say, t, textsOf } from "@/language";
-import { formatCurrency, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
-import { listText, underText } from "@/utils/policies";
+import { formatCurrency, formatMark, formatNumber, formatPercent } from "@/utils/formatters";
+import { underText } from "@/utils/policies";
 import { labelOf } from "@/utils/population";
 import { columnLabel } from "@/utils/results-kept";
 
@@ -75,6 +75,10 @@ export function columnOf(name: string, { group_columns, unit }: ViewResponse["me
   };
 }
 
+/** The columns that at least one run has, each once. */
+const allOf = <One extends { column: string }>(lists: (One[] | undefined)[]): One[] =>
+  [...new Map(lists.flatMap((list) => list ?? []).map((one) => [one.column, one])).values()];
+
 /** What to draw for a choice. Several runs share a chart when the colours are free, else each has its own. */
 export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Omit<ChartProps, "source"> {
   const { look, year } = choice;
@@ -82,9 +86,13 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
   const metadata = { ...answers[0].view.metadata, ...aboutAll(answers.map(({ view }) => view.metadata)) };
   const [several, words] = [answers.length > 1, textsOf(metadata.unit).views];
   const under = underText(metadata.compared_with, metadata.policy_names);
-  const replaced = metadata.compared_with === "none" ? 0 : metadata.law_names.length;
-  // One bar for what each type of policy pays
-  const paid = [...new Map(answers.flatMap(({ view }) => view.metadata.payments ?? []).map((one) => [one.column, one])).values()];
+  // One bar for what each type of policy pays, and one for what comes from each law
+  const paid = allOf(answers.map(({ view }) => view.metadata.payments));
+  const law = allOf(answers.map(({ view }) => view.metadata.law));
+  const paidColor = (type: string) => {
+    const rank = paid.findIndex(({ column }) => column === `paid_${type}`);
+    return PAID[(rank < 0 ? paid.length : rank) % PAID.length];
+  };
   // The range is known by tenth, for all, and for the State
   const ranged = look === "budget" || (look === "effect" && [by, then].every((name) => name === undefined || name === YEAR || name === TENTH));
 
@@ -192,7 +200,11 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
       },
     }),
     budget: () => ({
-      note: words.budget(under, metadata.weighted, replaced > 1) + (several && replaced > 1 ? ` ${t.effects.eachReplaces}` : ""),
+      note: [
+        words.budget(under, metadata.weighted),
+        ...(several && law.length > 1 ? [t.effects.eachReplaces] : []),
+        ...(lines.some((line) => law.some(({ column }) => column.startsWith("moved_") && line[column])) ? [words.newChoices] : []),
+      ].join(" "),
       drawing: {
         form: "bars",
         by: columnOf(YEAR, metadata),
@@ -201,12 +213,15 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
         // Those that are always possible keep their colour when another is not there
         values: [
           { key: "received", name: words.received, color: COLORS[0] },
-          ...paid.map(({ column, name }, i) => ({ key: column, name: say(name), color: PAID[i % PAID.length] })),
-          { key: "replaced", name: words.replaced(listText(metadata.law_names.map(say))), color: OTHERS },
+          ...paid.map(({ column, name }) => ({ key: column, name: say(name), color: paidColor(column.replace("paid_", "")) })),
+          // Pale: a tax in the colour of what households pay, and an aid in its own
+          ...law.map(({ column, name, tax }) => ({
+            key: column, name: say(name), pale: true, color: tax ? COLORS[0] : paidColor(column.replace(/^[a-z]+_/, "")),
+          })),
           { key: "change", name: words.change, color: COLORS[2] },
         ]
           .filter(({ key }) => key === "change" || lines.some((line) => (line[key] ?? 0) !== 0))
-          .map(({ key, name, color }) => ({ key, name, color, text: total, tick: (value: number) => formatTotal(value, 0), ...range(key, total) })),
+          .map((bar) => ({ ...bar, text: total, tick: formatMark, ...range(bar.key, total) })),
       },
     }),
   };

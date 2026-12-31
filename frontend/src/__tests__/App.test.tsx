@@ -94,7 +94,7 @@ describe("step 3", () => {
 
   it("sends every choice it offers", async () => {
     answer({
-      "GET /api/populations/fr-types-2019/investment-decisions": { available: true, why: null, first_year: 2020, parameters: [], assumptions: [] },
+      "GET /api/decisions": { decisions: [{ population: "fr-types-2019", first_year: 2020, parameters: [], words: {}, assumptions: [] }] },
       "GET /api/runs/group-columns?population_id=fr-types-2019": { rows: 100, columns: [{ name: "dwelling", meaning: text("House or flat"), values: ["flat", "house"], labels: {} }] },
     });
     await openRun();
@@ -109,7 +109,7 @@ describe("step 3", () => {
     expect(sentTo("POST /api/runs")).toEqual([{
       ...exampleRun,
       portfolio_name: { en: expect.stringMatching(/^Carbon tax in force today/), fr: expect.stringMatching(/^Taxe carbone en vigueur/) },
-      start_year: 2027, end_year: 2029, compare_with: "none", investment_decisions: true, keep: "groups", group_by: ["dwelling"],
+      start_year: 2027, end_year: 2029, compare_with: "none", decisions: ["car", "heating"], keep: "groups", group_by: ["dwelling"],
     }]);
   });
 
