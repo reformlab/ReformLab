@@ -162,7 +162,8 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
   fireEvent.change(kit.getByLabelText("Share who choose it each year today"), { target: { value: "0.5" } });
   fireEvent.change(kit.getByLabelText("Price"), { target: { value: "700" } });
   for (let left = kit.queryAllByRole("button", { name: /^No source/ }); left.length > 0; left = kit.queryAllByRole("button", { name: /^No source/ })) await userEvent.click(left[0]);
-  await userEvent.selectOptions(kit.getByLabelText("Add a condition: Balcony kit"), "Surface");
+  await userEvent.click(kit.getByText("Add a condition"));
+  await userEvent.click(kit.getByRole("button", { name: "Surface" }));
   expect(kit.getByRole("alert")).toHaveTextContent("Tick at least one value.");
   await userEvent.click(kit.getByLabelText("under 60 m²"));
   await waitFor(() => { expect(editor.getByRole("status")).toHaveTextContent(/^This decision can be used with: French households from published tables/); });

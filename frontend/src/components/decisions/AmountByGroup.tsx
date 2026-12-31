@@ -68,7 +68,7 @@ export function AmountByGroup({ label, value, by, columns, unit, sign, signed, o
 
   if (value === null || typeof value === "number") {
     return (
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
         {input(value, label, (next) => { onChange(next, by); })}
         {unit}
         {forWhom}
@@ -76,7 +76,7 @@ export function AmountByGroup({ label, value, by, columns, unit, sign, signed, o
     );
   }
   return (
-    <div className="space-y-1">
+    <div className="min-w-0 space-y-1">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-1">
         {Object.entries(value).map(([key, number], i) => {
           const group = Array.isArray(value) ? t.decisions.tenth(i + 1) : titleOf(key);

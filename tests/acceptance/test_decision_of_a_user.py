@@ -223,7 +223,11 @@ def test_nobody_burns_less_than_nothing(api: TestClient) -> None:
 
 
 def test_a_mistake_of_the_policy_is_not_blamed_on_a_variant(api: TestClient) -> None:
-    for aid, why in {-500: "'aid' is -500", 9500: "is 9,500 EUR, more than its price, 9,000 EUR"}.items():
+    whys = {
+        -500: "'Aid for 3 kWp' is -500, and must be 0 or more",
+        9500: "is 9,500 EUR, more than its price, 9,000 EUR",
+    }
+    for aid, why in whys.items():
         policies = [_aid("solar_panels", small_aid=aid)]
         problem = _post(api, _HOMES, decisions=[_solar_panels()], policies=policies).json()
         assert problem["what"]["en"] == "The decision 'Solar panels' cannot be used"
@@ -381,4 +385,4 @@ def test_a_variant_that_is_impossible_is_named(api: TestClient) -> None:
     assert problem["what"]["en"] == (
         "The decision 'Solar panels, Buyers of solar panels react half as much' cannot be used"
     )
-    assert "'sales_if_10_percent_cheaper' is -0.05" in problem["why"]["en"]
+    assert "sold in addition when they cost 10 % less' is -5%, and must be 0 or more" in problem["why"]["en"]
