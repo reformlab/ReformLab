@@ -13,6 +13,7 @@ from reformlab.templates.schema import (
     CarbonTaxParameters,
     EnergyVoucherParameters,
     PolicyParameters,
+    PurchaseAidParameters,
     TaxBenefitParameters,
 )
 
@@ -37,6 +38,11 @@ _SHIPPED: dict[str, tuple[str, type[PolicyParameters], dict[str, Any]]] = {
         "carbon_tax",
         CarbonTaxParameters,
         {"redistribution_type": "progressive_dividend"},
+    ),
+    "aid-solar-panels": (
+        "purchase_aid",
+        PurchaseAidParameters,
+        {"decision": "solar_panels", "changes": {"small_aid": 1000, "large_aid": 1000}},
     ),
     "energy-voucher-france": (
         "energy_voucher",

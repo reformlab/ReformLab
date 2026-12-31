@@ -18,20 +18,21 @@ interface InvestmentDecisionsProps {
   onChange: (enabled: boolean) => void;
 }
 
-function valueText({ value }: InvestmentParameter): string {
+function valueText({ value }: InvestmentParameter, words: Description["words"]): string {
   if (typeof value === "number") return formatExact(value);
   if (Array.isArray(value)) return t.investment.byTenth(value.map(formatExact).join(" · "));
-  return Object.entries(value).map(([year, share]) => `${year}${t.colon}${formatExact(share)}`).join(" · ");
+  const named = (key: string) => (key in words ? say(words[key]) : key); // A year stays as it is
+  return Object.entries(value).map(([key, amount]) => `${named(key)}${t.colon}${formatExact(amount)}`).join(" · ");
 }
 
-function Parameter({ parameter }: { parameter: InvestmentParameter }) {
+export function Parameter({ parameter, words = {} }: { parameter: InvestmentParameter; words?: Description["words"] }) {
   const { label, unit, source, assumption, tested_range: tested } = parameter;
   return (
     <li className="space-y-0.5 border-t border-slate-100 py-2">
       <p className="font-medium text-slate-700">
         {say(label)} {assumption ? <Badge variant="warning" className="text-xs">{t.investment.assumption}</Badge> : null}
       </p>
-      <p className="tabular-nums text-slate-900">{valueText(parameter)} <span className="text-slate-500">({say(unit)})</span></p>
+      <p className="tabular-nums text-slate-900">{valueText(parameter, words)} <span className="text-slate-500">({say(unit)})</span></p>
       {tested ? <p className="tabular-nums text-slate-700">{t.investment.tested(formatExact(tested[0]), formatExact(tested[1]))}</p> : null}
       {assumption && !tested ? <p className="text-slate-700">{t.investment.notTested}</p> : null}
       {assumption ? <p className="text-slate-700">{say(assumption)}</p> : null}
@@ -80,7 +81,7 @@ export function InvestmentDecisions({ description, hasPopulation, startYear, ena
               <ul>
                 {description.parameters
                   .filter((parameter) => say(parameter.role) === role)
-                  .map((parameter) => <Parameter key={parameter.name} parameter={parameter} />)}
+                  .map((parameter) => <Parameter key={parameter.name} parameter={parameter} words={description.words} />)}
               </ul>
             </section>
           ))}

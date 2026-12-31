@@ -22,19 +22,20 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 8 | Un écran clair pour une administration | Fait |
 | 8 bis | L'écran en français et en anglais, avec un bouton | Fait |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Fait |
-| 10 | Chèque énergie, seul ou avec une taxe carbone | Accepté par le juge. Reste : deux barres au lieu d'une pour ce que les politiques remplacent (taxe et chèque actuels), dans le budget de l'État |
-| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur accepté, avec l'aide à un achat comme politique et qui la reçoit ; écran en cours |
-| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide et `fr-types-2019` refaite (200 000 ménages) acceptées. En cours : la France détaillée, script seulement. Reste : la fabriquer depuis l'écran |
+| 10 | Chèque énergie, seul ou avec une taxe carbone | Fait, avec une barre par loi remplacée dans le budget de l'État |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur fait, avec l'aide à un achat comme politique et qui la reçoit. En cours : l'écran, où l'ancienne case reste en attendant |
+| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide et `fr-types-2019` refaite (200 000 ménages) : fait. En cours : la France détaillée, script seulement. Reste : la fabriquer depuis l'écran |
 | 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : sept vues, acceptées par le juge |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
-| 11 | Aide à l'achat d'une voiture | Acceptée par le juge ; attend le 10 bis pour être intégrée |
-| 11 bis | Malus automobile | Bloqué : le service de l'Agence européenne pour l'environnement était en panne les 30 et 31 décembre 2026. À réessayer |
-| 12 | Aide au chauffage. L'État ne paie plus les pompes à chaleur par MaPrimeRénov' depuis le 10 décembre 2026 : les certificats des fournisseurs d'énergie les remplacent | Juge écrit, calcul en cours |
+| 11 | Aide à l'achat d'une voiture | Acceptée par le juge, puis recalculée sur la nouvelle population : 143 M€ par an pour l'État au lieu de 122, pour 3 000 € sous le plafond. À relire, puis à intégrer |
+| 11 bis | Malus automobile | À modéliser sans attendre les données (décision 13), par le lot 18. Pour des chiffres français : le service de l'Agence européenne pour l'environnement était en panne les 30 et 31 décembre 2026. À réessayer |
+| 12 | Aide au chauffage. L'État ne paie plus les pompes à chaleur par MaPrimeRénov' depuis le 10 décembre 2026 : les certificats des fournisseurs d'énergie les remplacent | Conçu (`design/lot-12.md`), pas codé. Dans l'essai, trois contrôles sur cinq échouent, dont le nombre de pompes, 57 % trop bas. À refaire sur la France détaillée avant de l'ouvrir. Brouillon : branche `claude/wip-lot-12` |
 | 13 | Une population avec personnes, familles et foyers fiscaux | Table des familles refusée au premier tour pour un chiffre de l'INSEE mal lu (la table est saine), en correction ; sa publication est à décider par Lucas |
 | 14 | Prestations familiales | Juge et tolérances fixés avant le calcul (`design/lot-13.md`), à coder après le 13 |
 | 15 | Aides au logement | Étudié (`design/lot-15.md`) : à tenter quand la population a tous les ménages, le statut du logement et assez de ménages pauvres |
 | 16 | RSA, puis prime d'activité | Étudié (`design/lot-15.md`) : les données ouvertes ne suffisent pas pour un total. À la place, le lot 17 |
-| 17 | Familles types : l'utilisateur décrit une famille et lit ses droits avant et après une réforme, pour toutes les prestations d'OpenFisca. Aucune population à fabriquer | À concevoir, puis à coder |
+| 17 | Familles types : l'utilisateur décrit une famille et lit ses droits avant et après une réforme, pour toutes les prestations d'OpenFisca. Aucune population à fabriquer | Conçu (`design/lot-17.md`), en cours : le calcul, puis l'écran |
+| 18 | **Aide ciblée générale** : qui, combien, quand, sur n'importe quelle colonne ; à recevoir ou à payer, chaque année ou à l'achat. Remplace subvention, remise, bonus-malus, malus et aide à la précarité, encore refusés | **Prioritaire**, en cours |
 
 Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
@@ -58,6 +59,12 @@ Prises le 30 décembre 2026. Elles ne sont plus à redemander.
     - **Données synthétiques** : le plus important est que les chaînes de fabrication marchent. À partir de tableaux agrégés et de quelques données, reconstituer des ménages un par un, cohérents.
     - **Limites des données** : l'outil donne des ordres de grandeur, et c'est assumé. Dire les limites une fois, à un endroit, avec une fourchette à côté du résultat. Ne pas les répéter partout. Chercher d'abord ce que les données publiques permettent déjà, et partir de la littérature.
     - **Graphiques** : nuages de points, barres groupées et empilées, distributions, tout ce qui aide à analyser.
+13. **Pouvoir tout modéliser** (Lucas, 31 décembre 2026 : « pouvoir simuler des subventions ciblées qui fonctionnent, et pas forcément d'avoir les données disponibles pour toutes les politiques »). Le mécanisme passe avant les données :
+    - une politique se définit par qui la reçoit, combien et quand, sur n'importe quelle colonne de la population ;
+    - l'absence de données ouvertes, ou un écart avec un chiffre officiel, **ne ferme plus une politique**. Elle tourne, et l'écart connu est écrit une fois à côté du résultat ;
+    - ne sont refusés que les calculs impossibles : une colonne absente, des règles qui se contredisent, un nombre qui n'a pas de sens. Le refus dit quoi ajouter ;
+    - remplace la règle fixée au lot 13 (« une prestation hors tolérance reste refusée ») et l'attente de données pour les lots 11 bis et 12.
+14. **Les années s'enchaînent** (Lucas, 31 décembre 2026) : les ménages investissent, la population change en N+1, on doit le voir, puis on recommence en N+2. L'utilisateur choisit le pas (tous les ans, tous les 5 ans…). La mémoire est un critère à part entière : plusieurs décisions, 200 000 ménages et des dizaines d'années doivent tenir sur un petit serveur. État ce jour-là : l'enchaînement annuel marche ; il manque le choix du pas, ce que possède chaque ménage chaque année dans les résultats détaillés (seulement des parts, pour le pays et par dixième), et la mémoire (voitures et panneaux ensemble : plus de 10 Go avec la fourchette, 1,4 Go sans). Revenus et nombre de ménages ne bougent pas d'une année à l'autre : à voir après.
 
 Plus anciennes :
 
@@ -99,9 +106,9 @@ Un travail bloqué : écrire ici pourquoi, puis passer à un autre de la liste.
 
 **Téléchargements.** Le fichier `robots.txt` de l'INSEE ferme aux programmes ses `.xls`, `.xlsx`, `.csv` et `.zip` ; ceux de data.caf.fr et de data.drees.solidarites-sante.gouv.fr ferment `/api/` et `/explore/dataset/*/download` ; celui de static.data.gouv.fr ferme `/resources`, donc aussi les copies que data.gouv.fr sert lui-même (lus le 31 décembre 2026). Des agents en ont téléchargé avant de lire cette règle. Depuis, aucun agent n'en prend de nouveau : utiliser les copies déjà là, avec leur date et leur empreinte. Le contrôle hebdomadaire des sources lit ces règles et s'y tient. **À décider par Lucas** : `examples/populations/fr_foyers_2019.py`, `census_2020_tax_households.py`, `design/lot-13/judge.py` et `design/lot-15/judge.py` (option `--download`) peuvent-ils garder ces téléchargements, quand une personne les lance à la main ? Et une personne peut-elle télécharger la *Base tous salariés* 2019 de l'INSEE (55 Mo, un `.zip`) ? Elle donnerait les mois sans salaire qu'il faut pour le RSA.
 
-Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini. Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui ne servent plus restent, à supprimer par Lucas sur GitHub : d'abord `claude/wip-decisions-code`, puis `claude/wip-openfisca`, `claude/wip-decisions`, `claude/wip-corrections-8bis`, `claude/wip-synthetic`. Aucun fichier de données tiré de `fr-households-2019`, même en moyennes, ne part dans le dépôt : ni commit, ni sauvegarde. Ne pas en ouvrir de pull request vers `master`.
+Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini. Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui ne servent plus se suppriment depuis l'ordinateur de Lucas, comme le dit `design/clean-branches.md`. Aucun fichier de données tiré de `fr-households-2019`, même en moyennes, ne part dans le dépôt : ni commit, ni sauvegarde. Ne pas en ouvrir de pull request vers `master`.
 
-**À décider par Lucas : publier `fr-families-2019` ?** Chaque ligne suit une famille du fichier du recensement que l'INSEE publie sous Licence Ouverte 2.0, sans aucun lieu, avec l'âge des parents par tranche de 5 ans, et avec un revenu fabriqué. D'après le juge, 12 777 lignes sur 100 000 ne correspondent qu'à une seule famille de ce fichier, qui donne aussi le lieu : le risque est qu'on prenne le revenu inventé pour le vrai. La licence semble le permettre, mais `fr-households-2019`, semblable, n'est pas publiée. En attendant : script seulement, et la table reste hors du dépôt. **Erreur** : la sauvegarde automatique l'a envoyée le 31 décembre à 02:24 dans `claude/wip-lot-13`, branche publique. Elle n'y est plus depuis 04:30, mais reste dans l'historique de la branche : si la réponse est non, supprimer cette branche.
+**`fr-families-2019` n'est pas publiée : script seulement** (Lucas, 31 décembre 2026). Chaque ligne suit une famille du fichier du recensement de l'INSEE, avec un revenu fabriqué ; d'après le juge, 12 777 lignes sur 100 000 ne correspondent qu'à une seule famille de ce fichier, et on pourrait prendre le revenu inventé pour le vrai. Même règle que `fr-households-2019` : aucune table, ni extrait, ni moyenne, dans un commit ou une sauvegarde. La sauvegarde automatique l'avait envoyée par erreur le 31 décembre à 02:24 dans la branche publique `claude/wip-lot-13` : Lucas l'a supprimée le jour même. La table reste dans les premiers commits de la branche locale du lot 13. **Ce lot s'intègre donc en un seul commit** (`git merge --squash`), jamais avec son historique ; ses sauvegardes vont dans `claude/wip-families`.
 
 ### Le juge
 
@@ -218,7 +225,7 @@ But donné par Lucas le 30 décembre 2026 : l'outil ne dépend pas des données 
 
 - **Table d'un utilisateur.** Le bouton « Upload » envoie le fichier au serveur, qui le garde ou dit quoi corriger, ligne par ligne. Colonnes, unités et refus sont dans `population/table.py` ; la page publique `your-own-table.mdx` les explique. Rien n'est converti. Preuve : `tests/acceptance/test_own_table.py`.
 - **Une recette par population** (`recipe.json`) : empreinte et date de chaque source, étapes, hypothèses, comparaison avec des chiffres publiés, ratés compris. L'écran la montre et le manifeste en copie les hypothèses et l'empreinte.
-- **Deux populations nouvelles**, faites par des scripts (`examples/populations/`) avec les méthodes de `population/synthesis.py` : `fr-types-2019`, 1 680 types tirés de tableaux publiés, dans le dépôt ; `fr-households-2019`, 485 602 lignes tirées de l'enquête mobilité et du recensement, hors du dépôt. Total payé à 8 % sous l'estimation officielle. **Hors tolérance** : le logement (-10,2 %) et les dixièmes 9 et 10 (-18 à -25 %), non expliqués en entier.
+- **Deux populations nouvelles**, faites par des scripts (`examples/populations/`) avec les méthodes de `population/synthesis.py` : `fr-types-2019`, tirée de tableaux publiés, dans le dépôt (1 680 types au lot 6, 200 000 ménages depuis le lot 10 ter) ; `fr-households-2019`, 485 602 lignes tirées de l'enquête mobilité et du recensement, hors du dépôt. Total payé à 8 % sous l'estimation officielle. **Hors tolérance** : le logement (-10,2 %) et les dixièmes 9 et 10 (-18 à -25 %), non expliqués en entier.
 - **Fourchette** : `sensitivity.json`, écrit par les mêmes scripts. Un facteur s'applique à tous ou par dixième.
 - **Logements ramenés à 2019** : le recensement lu décrit 2021 à 2025, et le fioul reculait vite. Un facteur par énergie de chauffage, tiré du SDES, corrige le nombre de logements avant de les répartir.
 - **Résultats complets ou groupés** : `keep` et `group_by`, à l'écran, en Python et par l'API. Les effets se lisent par dixième ou par une colonne de la population. Preuve : `tests/acceptance/test_groups.py`. Pour 485 602 ménages et 10 ans : 100 à 120 Mo si on garde tout, moins de 0,2 Mo par groupes, 5 à 9 secondes dans les deux cas. La fourchette de cette simulation prend jusqu'à 35 secondes ; le serveur répond aux autres pendant ce temps.
@@ -338,7 +345,7 @@ Code, dans cet ordre :
 Choix faits en l'absence de Lucas, à revoir s'il le souhaite :
 
 - La population faite de tableaux seuls remplace `fr-types-2019` dans le dépôt : aucune ligne n'y vient d'une enquête, comme aujourd'hui.
-- Le lien de 0,2 change des résultats publiés : la taxe carbone du premier dixième passe d'environ 102 à 92 € par ménage, celle du dernier de 197 à 211 €. « Budget de famille 2017 » montre que ce lien existe. Le changement a sa propre demande, avec les chiffres avant et après.
+- Le lien de 0,2 change des résultats publiés : la taxe carbone du premier dixième passe de 101 à 91 € par ménage, celle du dernier de 194 à 207 €. Il se règle dans `inputs/description.yaml`. « Budget de famille 2017 » montre que ce lien existe. Le coût des chèques d'aujourd'hui passe de 765 à 755 M€.
 
 **Fini quand** : une nouvelle population se fait avec une description et des tableaux, sans nouveau code de méthode ; les tableaux donnés sont retrouvés, les règles de cohérence sont vérifiées ménage par ménage, et la recette dit ce qui est observé, estimé ou supposé ; un contrôle lance régulièrement les chaînes et signale une source qui a changé.
 
@@ -370,7 +377,7 @@ Brancher un assistant sur l'outil : lister les populations et les politiques, la
 
 - Statique : consommation et revenus de l'année de la population pour toutes les années simulées, sauf la variante « réaction des ménages ».
 - La fourchette montre l'effet de données différentes, une à la fois. Ce n'est pas un intervalle de confiance.
-- `fr-deciles-2017` a dix ménages moyens : aucune différence à l'intérieur d'un dixième, donc pas de gagnants et de perdants au sein d'un même dixième. Les populations de 2019 en montrent, mais tous les ménages d'un dixième y ont le même niveau de vie.
+- `fr-deciles-2017` a dix ménages moyens : aucune différence à l'intérieur d'un dixième, donc pas de gagnants et de perdants au sein d'un même dixième. Les populations de 2019 en montrent.
 - Hors TVA.
 - Réforme de l'impôt : revenus de 2019, sans crédits d'impôt, par foyer fiscal et non par ménage.
 - Une population qui décrit des personnes et des familles, et non une ligne par ménage, ne calcule que la loi en vigueur.

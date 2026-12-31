@@ -7,6 +7,7 @@
 ``spread``        what a tenth, a quarter, a half... of the households of each group stay below
 ``distribution``  households by amount that they gain or lose
 ``points``        one line per household, 2,000 at most: its standard of living and its effect
+``aid``           who receives the aid for what households choose: one line for each group and payer
 ``budget``        what the State gains each year, and the amounts that add up to it
 ================  ==============================================================================
 
@@ -17,7 +18,7 @@ is the income with the policy minus the income without it, in EUR per year. Shar
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -40,11 +41,13 @@ from reformlab.indicators.groups import (
     group_columns,
     group_households,
     income_without,
+    put_together,
     years,
 )
 from reformlab.indicators.tables import payments, state_budget
 from reformlab.interfaces.errors import GroupingRefused
-from reformlab.templates.household_policies import name_payments
+from reformlab.templates.household_policies import name_laws, name_payments
+from reformlab.templates.purchase_aid import AID_RECEIVED
 from reformlab.text import Text, listed
 
 if TYPE_CHECKING:
@@ -81,13 +84,15 @@ def view_of(
     by: Sequence[str] = (),
     year: int | None = None,
     bands: Bands | None = None,
+    asked: Collection[str] | None = None,
 ) -> View:
     """Return a view of a run by at most two groups, for one year: the first one if none is given.
 
     By ``year``, or for the ``budget``, it has every year. The second group of ``means`` and
     ``spread``, and the only one of ``distribution`` and ``points``, gives the colours: the values
     that few households have are put together. ``bands`` gives the amounts of ``distribution``: two runs
-    can only be compared with the same ones. Default: round ones.
+    can only be compared with the same ones. Default: round ones. ``asked`` is for the ``budget``: the types
+    of policy that the user asked for, see ``state_budget``.
 
     Raises:
         GroupingRefused: If the view cannot be read by these groups.
@@ -97,7 +102,9 @@ def view_of(
     draw, most_groups, needs_households = _VIEWS[name]
     if name == "distribution":
         draw = partial(_distribution, bands=bands)
-    by = tuple(by) or ((YEAR,) if name in ("means", "spread") else ())
+    if name == "budget":
+        draw = partial(_budget, asked=asked)
+    by = tuple(by) or ((YEAR,) if name in ("means", "spread", "aid") else ())
     _check_groups(result, name, by, most_groups)
     whole = _table_of(result)
     if YEAR in by or name == "budget":
@@ -110,7 +117,7 @@ def view_of(
         about["rows"] = table.num_rows
     else:
         table = _only(result.by_group(*(column for column in by if column != YEAR)), year)
-    if 0 < len(by) == most_groups:
+    if 0 < len(by) == most_groups and name != "aid":  # there, the colours are those who pay
         table, colours = _with_few_colours(table, by[-1], whole)
         about |= colours
     if name == "means" and by == (DECILE,) and result.panel_output is not None:
@@ -120,7 +127,7 @@ def view_of(
 
 
 def _check_groups(result: SimulationResult, name: str, by: Sequence[str], most: int) -> None:
-    possible = [YEAR, DECILE] if name in ("means", "spread") else []
+    possible = [YEAR, DECILE] if name in ("means", "spread", "aid") else []
     possible += group_columns(_table_of(result).schema)
     if len(by) > most or len(set(by)) < len(by) or not set(by) <= set(possible):
         given = listed(by)
@@ -182,12 +189,11 @@ def _means(groups: pa.Table, by: Sequence[str]) -> View:
     households, effect = numbers(table, "households"), numbers(table, "mean_effect")
     winners, losers = (100 * numbers(table, name) / households for name in ("winners", "losers"))
     before = numbers(table, "mean_income")
-    share = np.divide(100 * effect, before, out=np.full(len(effect), np.nan), where=before > 0)
     figures = {
         "households": households.round().astype(np.int64),
         "mean_income": before,
         "mean_effect": effect,
-        "share_of_income": pa.array(share, from_pandas=True),
+        "share_of_income": _over(100 * effect, before),
         "households_losing": numbers(table, "losers").round().astype(np.int64),
         "losers": losers,
         "unchanged": (100 - winners - losers).round(9) + 0.0,  # never -0
@@ -337,16 +343,64 @@ def _points(households: pa.Table, by: Sequence[str]) -> View:
     return View(_table(drawn.select(["household_id", YEAR, *by]), figures), about)
 
 
-def _budget(groups: pa.Table, by: Sequence[str]) -> View:
-    return View(state_budget(groups), {"payments": name_payments(payments(groups).column_names[1:])})
+def _aid(groups: pa.Table, by: Sequence[str]) -> View:
+    """Say what each group receives from each payer, in EUR, and how many of its households do.
+
+    With the policies, under today's law, and the change. ``share``: the part of the aid of the year that
+    goes to the group, in %. It is apart from the effect on incomes: see ``AID_RECEIVED``.
+    """
+    table = put_together(groups, *by)
+    paid = {payer: names for payer, names in AID_RECEIVED.items() if names[0] in table.column_names}
+    if not paid:
+        raise ValueError(
+            Text(
+                "In this run, households receive no aid for what they choose",
+                "Dans cette simulation, les ménages ne reçoivent aucune aide pour ce qu'ils choisissent",
+            )
+        )
+    lines = []
+    for payer, names in paid.items():
+        aid, by_law, aided, aided_by_law = (numbers(table, name) for name in names)
+        figures = {
+            "paid_by": [payer] * table.num_rows,
+            "households": numbers(table, "households").round().astype(np.int64),
+            "aid": aid,
+            "aid_by_law": by_law,
+            "aid_change": aid - by_law,
+            "aided": aided,
+            "aided_by_law": aided_by_law,
+            "aided_change": aided - aided_by_law,
+            "mean_aid": _over(aid, aided),
+        }
+        if YEAR not in by:
+            figures["share"] = _over(100 * aid, np.full(len(aid), aid.sum()))
+        lines.append(_table(table.select([*by, "rows"]), figures))
+    no_range = Text(
+        "These are central values: the range is only known for the whole aid.",
+        "Ce sont des valeurs centrales : la fourchette n'est connue que pour l'ensemble de l'aide.",
+    )
+    return View(pa.concat_tables(lines), {"few_rows": FEW_ROWS, "no_range": no_range})
+
+
+def _over(amounts: np.ndarray, counts: np.ndarray) -> pa.Array:
+    """Divide, without a value where nobody is counted."""
+    none = np.full(len(amounts), np.nan)
+    return pa.array(np.divide(amounts, counts, out=none, where=counts > 0), from_pandas=True)
+
+
+def _budget(groups: pa.Table, by: Sequence[str], asked: Collection[str] | None) -> View:
+    table = state_budget(groups, asked)
+    paid = payments(groups, asked).column_names[1:]
+    return View(table, {"payments": name_payments(paid), "law": name_laws(table.column_names)})
 
 
 # How each view is made, how many groups it takes, and what it is called if it needs every household
-_VIEWS: dict[str, tuple[Callable[[pa.Table, Sequence[str]], View], int, Text | None]] = {
+_VIEWS: dict[str, tuple[Callable[..., View], int, Text | None]] = {
     "means": (_means, 2, None),
     "spread": (_spread, 2, Text("The spread within a group", "La dispersion dans un groupe")),
     "distribution": (_distribution, 1, Text("The number by amount", "La répartition des montants")),
     "points": (_points, 1, Text("One point per row", "Un point par ligne")),
+    "aid": (_aid, 1, None),
     "budget": (_budget, 0, None),
 }
 

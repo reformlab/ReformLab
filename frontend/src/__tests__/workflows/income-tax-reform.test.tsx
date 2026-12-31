@@ -154,7 +154,7 @@ it("what the server would refuse is said before the click: with another policy, 
   expect(screen.getByText(/^A reform of the income tax is simulated alone/)).toBeInTheDocument();
   await click(/^Step 2/);
   expect(choose(/tax households/)).toBeDisabled();
-  await userEvent.click(choose(/1,680 types/));
+  await userEvent.click(choose(/from published tables/));
 
   await click(/^Step 1/);
   await click(`Remove ${TAX}`);
