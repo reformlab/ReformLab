@@ -3,9 +3,9 @@
 """Decisions of households over the years: a car, a heating system, or anything that someone describes.
 
 ``reader.py`` reads a decision, written as a JSON file, and ``decision.py`` holds it. ``model.py`` says how
-likely each option is, and what households own after some years; ``situations.py`` holds these households.
-``run.py`` puts them in a simulation, under its policies and under the law, and ``aid.py`` counts what the
-difference costs.
+likely each option is, and what households own after some years. ``run.py`` puts them in a simulation, under
+its policies and under the law, and ``aid.py`` counts what the difference costs. Its numbers and its
+conditions are those of ``rules/``.
 """
 
 from reformlab.investment.aid import (

@@ -60,24 +60,17 @@ source and its assumption. Only 0, 1 and conversions of units go without a sourc
 from __future__ import annotations
 
 import json
-from collections import Counter
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
-from math import isfinite
 from pathlib import Path
 from typing import Any
 
 from reformlab.investment.decision import (
     BARRIERS,
-    ONE,
     ROLES,
-    ZERO,
     Aid,
     Barrier,
-    Condition,
     Decision,
-    Number,
     Option,
     Owned,
     ShareByYear,
@@ -85,10 +78,10 @@ from reformlab.investment.decision import (
     State,
     Way,
     refusal,
-    wrong,
 )
-from reformlab.investment.situations import TENTH
 from reformlab.orchestrator.panel import meaning
+from reformlab.rules.numbers import ONE, ZERO, Condition, wrong
+from reformlab.rules.reader import Reader, once, one_of, twice
 from reformlab.templates.purchase_aid import PAYERS, STATE
 from reformlab.text import Refusal, Text, Written, in_both, listed, read_written, said
 
@@ -96,7 +89,6 @@ DECISIONS_FOLDER = "decisions"
 EXAMPLES = Path(__file__).parent / "examples"
 ORDER = "order"  # name of the file that gives the order of the others
 _OF_A_CHANGE = ("value", "by", "percent_of")  # what a policy can say of the value that it changes
-_WITHOUT_A_SOURCE = {0, 1, 0.001, 0.01, 0.1, 10, 100, 1000}
 _SEE_THE_FORMAT = Text(
     "Correct it: the example solar_panels.json shows the format",
     "Corrigez-la : l'exemple solar_panels.json montre le format",
@@ -290,9 +282,9 @@ def check_together(decisions: Sequence[Decision], changed: Collection[str], colu
             reads a column, or gives a thing, that nobody knows.
     """
     ids = [decision.id for decision in decisions]
-    for twice in _twice(ids) + _twice([share for decision in decisions for share in decision.shown]):
+    for name in twice(ids) + twice([share for decision in decisions for share in decision.shown]):
         why = Text("Its name is used twice", "Son nom est utilisé deux fois")
-        raise refusal(twice, why, Text("Give each one its own 'id'", "Donnez à chacun son propre « id »"))
+        raise refusal(name, why, Text("Give each one its own 'id'", "Donnez à chacun son propre « id »"))
     for absent in sorted(set(changed) - set(ids)):
         why = Text(
             "A policy changes it, but it is not there", "Une politique la change, mais elle est absente"
@@ -322,10 +314,6 @@ def _choose(names: Sequence[str]) -> Text:
     return Text(f"Choose among {listed(names).en}", f"Choisissez parmi {listed(names).fr}")
 
 
-def _twice(names: Iterable[str]) -> list[str]:
-    return [name for name, count in Counter(names).items() if count > 1]
-
-
 def _no_column(decision: Decision, missing: list[str], after: Sequence[Decision]) -> Exception:
     """Say that a decision reads columns which are nowhere, or which only a later decision fills."""
     named = {name: meaning(name) for name in missing}
@@ -351,7 +339,7 @@ def _no_column(decision: Decision, missing: list[str], after: Sequence[Decision]
     )
 
 
-class _Reader:
+class _Reader(Reader):
     """Reads one decision, looks up the documented values that it names, and notes the columns it needs."""
 
     REACTION = ("sales_if_10_percent_cheaper", "sensitivity")
@@ -364,36 +352,21 @@ class _Reader:
         *("values", "variants", "assumptions", "check", "by_group", "words"),
     )
 
-    def __init__(self, data: Mapping[str, Any]) -> None:
-        self.name: Written = "?"
-        self.data = data
-        self.place: list[str | int] = []  # of what is being read, such as options, 1, price
-        self.values: dict[str, dict[str, Any]] = {}
-        self.used: set[str] = set()
-        self.columns: set[str] = set()
-
-    @contextmanager
-    def _at(self, *place: str | int) -> Iterator[None]:
-        """Say where the reader is. An error leaves it there."""
-        self.place += place
-        yield
-        del self.place[-len(place) :]
-
     def decision(self) -> Decision:
         self.name = read_written(self.data["name"], "name")
         data = self._known(self.data, (*self.WAY, *self.OWN))
         for i, entry in enumerate(data.get("values", ())):
             with self._at("values", i):
                 self.values[entry["name"]] = self._documented(entry, "label", "unit", "source")
-                _one_of("role", entry["role"], ROLES)
-        _once("values", [entry["name"] for entry in data.get("values", ())])
+                one_of("role", entry["role"], ROLES)
+        once("values", [entry["name"] for entry in data.get("values", ())])
         variants = tuple(self._documented(entry, "label", "source") for entry in data.get("variants", ()))
         for name in (name for variant in variants for name in {**variant["set"]}):
-            _one_of("set", name, self.values)
+            one_of("set", name, self.values)
         owned = self._owned(data["owned"]) if "owned" in data else None
         only_way = {key: data[key] for key in self.WAY if key in data}
         ways = tuple(self._each_of(self._way, data, "ways") if "ways" in data else [self._way(only_way)])
-        _once("ways", [way.id for way in ways])
+        once("ways", [way.id for way in ways])
         start = data.get("start", {})
         read = Decision(
             id=self._id(data),
@@ -470,7 +443,7 @@ class _Reader:
         group = data.get("group", "")
         self.columns.update({group} - {""})
         options = tuple(self._each_of(self._option, data, "options"))
-        _once("options", [option.id for option in options])
+        once("options", [option.id for option in options])
         return Way(
             id=self._id(data),
             name=read_written(data["name"]),
@@ -505,8 +478,8 @@ class _Reader:
         """Read an aid: a number, or what each payer gives."""
         parts = data if isinstance(data, list) else [{"paid_by": STATE, "amount": data}]
         for part in parts:
-            _one_of("paid_by", self._known(part, ("paid_by", "amount", "share"))["paid_by"], PAYERS)
-        _once("aid", [part["paid_by"] for part in parts])
+            one_of("paid_by", self._known(part, ("paid_by", "amount", "share"))["paid_by"], PAYERS)
+        once("aid", [part["paid_by"] for part in parts])
         shares = [self._if_given(self._number, part, "share") or ONE for part in parts]
         return {
             part["paid_by"]: Aid(self._number(part["amount"]), share)
@@ -515,19 +488,9 @@ class _Reader:
 
     def _barrier(self, data: Mapping[str, Any]) -> Barrier:
         self._known(data, ("name", "who", "share", "ignores"))
-        _one_of("ignores", data["ignores"], BARRIERS)
+        one_of("ignores", data["ignores"], BARRIERS)
         who = self._condition(data.get("who", {}))
         return Barrier(read_written(data["name"]), who, self._number(data["share"]), data["ignores"])
-
-    def _classes(self, data: Sequence[Mapping[str, Any]]) -> tuple[tuple[str, Condition], ...]:
-        """Read the classes that a column holds. The last one takes everybody else."""
-        rules = [self._known(rule, ("name", "who")) for rule in data]
-        if any(("who" in rule) != (rule is not rules[-1]) for rule in rules):
-            raise wrong(
-                "Each class has a 'who', except the last one, which takes all others",
-                "Chaque classe a un « who », sauf la dernière, qui prend tous les autres",
-            )
-        return tuple((self._word(rule["name"]), self._condition(rule.get("who", {}))) for rule in rules)
 
     def _shown(self, data: Mapping[str, Any]) -> Shown:
         self._known(data, ("name", "who"))
@@ -559,81 +522,6 @@ class _Reader:
             burns=tuple(data.get("burns", ())),
         )
 
-    def _number(self, data: Any) -> Number:
-        """Read a number: as it is, by the name of a value or of a column, or computed from others."""
-        if isinstance(data, (int, float)) and not isinstance(data, bool):
-            if data not in _WITHOUT_A_SOURCE:
-                raise wrong(
-                    f"{data} has no source: put it in 'values' with its unit and its source, and write its "
-                    "name here",
-                    f"{data} n'a pas de source : mettez-le dans « values » avec son unité et sa source, et "
-                    "écrivez son nom ici",
-                )
-            return Number(float(data))
-        if isinstance(data, str):
-            data = {"value": data}
-        self._known(data, ("value", "year", "column", "times", "of", "plus", "minus", "at_most"))
-        value, by, column, times = None, "", data.get("column", ""), _several(data, "times")
-        if not column:
-            value = self._value(data["value"])
-            if isinstance(value, dict) and "year" in data:
-                value = value[str(data["year"])]
-            elif isinstance(value, dict):
-                entry = self.values[data["value"]]
-                by = TENTH if isinstance(entry["value"], list) else self._word(entry["by"])
-            times = [*times, *self._whole(data["value"])]
-        self.columns.update({by, column} - {""})
-
-        return Number(
-            value,
-            by,
-            column,
-            times=tuple(map(self._number, times)),
-            of=self._if_given(self._number, data, "of"),
-            plus=tuple(map(self._number, _several(data, "plus"))),
-            minus=tuple(map(self._number, _several(data, "minus"))),
-            at_most=self._if_given(self._number, data, "at_most"),
-        )
-
-    def _whole(self, name: str) -> list[str]:
-        """Return the name of the value that this one is a share of, if it is one."""
-        whole = self.values[name].get("percent_of")
-        if not whole:
-            return []
-        _one_of("percent_of", whole, self.values)
-        if self.values[whole].get("percent_of"):
-            raise wrong(
-                f"'{whole}' is itself a share of another value", f"« {whole} » est déjà une part d'une autre"
-            )
-        return [whole]
-
-    def _value(self, name: str) -> float | dict[str, float]:
-        """Look up a documented value. A list has one number for each tenth of households."""
-        _one_of("value", name, self.values)
-        self.used.add(name)
-        reading, self.place = self.place, ["values", [*self.values].index(name), "value"]
-        entry = self.values[name]
-        # A policy that turns a share of the price into euros says ``percent_of: null``: the unit stays in %
-        in_percent = entry["percent_of"] if "percent_of" in entry else entry["unit"].en.startswith("%")
-        value, unit = entry["value"], 100 if in_percent else 1
-        if isinstance(value, list):
-            value = {str(tenth): amount for tenth, amount in enumerate(value, start=1)}
-            if len(value) != 10:
-                raise wrong(
-                    f"'{name}' has {len(value)} numbers, and there are ten tenths of households",
-                    f"« {name} » a {len(value)} nombres, et il y a dix dixièmes de ménages",
-                )
-        for number in value.values() if isinstance(value, dict) else [value]:
-            if isinstance(number, bool) or not isinstance(number, (int, float)) or not isfinite(number):
-                raise wrong(
-                    f"'{name}' holds {number!r}, which is not a number",
-                    f"« {name} » contient {number!r}, qui n'est pas un nombre",
-                )
-        self.place = reading
-        if isinstance(value, dict):
-            return {key: float(amount) / unit for key, amount in value.items()}
-        return float(value) / unit
-
     def _by_year(self, data: Mapping[str, Any]) -> ShareByYear:
         self._known(data, ("value", "then"))
         observed, name = self._value(data["value"]), data["value"]
@@ -664,92 +552,4 @@ class _Reader:
             target=target.value if target else None,  # type: ignore[arg-type]
             target_year=until or 0,
             as_owned=then.get("as_owned", False),
-        )
-
-    def _condition(self, data: Mapping[str, Any]) -> Condition:
-        self.columns.update(data)
-        accepted: dict[str, tuple[str | float, ...] | Number] = {}
-        for column, given in data.items():
-            if isinstance(given, Mapping):
-                accepted[column] = self._number(self._known(given, ("at_most",))["at_most"])
-            elif isinstance(given, list) and all(isinstance(value, (str, int, float)) for value in given):
-                accepted[column] = tuple(given)
-            else:
-                raise wrong(
-                    f"'{column}' needs the list of the values accepted: [{given!r}]",
-                    f"« {column} » demande la liste des valeurs acceptées : [{given!r}]",
-                )
-        return Condition(accepted)
-
-    def _documented(self, entry: Mapping[str, Any], *texts: str) -> dict[str, Any]:
-        """Read the texts of a value or of a variant. None goes without a source."""
-        if "assumption" in entry:
-            texts = (*texts, "assumption")
-        for key in texts:
-            if not str(entry.get(key, "")).strip():
-                raise wrong(f"'{entry['name']}' has no '{key}'", f"« {entry['name']} » n'a pas de « {key} »")
-        return {**entry, **{key: in_both(read_written(entry[key], key)) for key in texts}}
-
-    def _known(self, data: Mapping[str, Any], keys: Collection[str]) -> Mapping[str, Any]:
-        """Refuse a word that the format does not have: it would be ignored without a warning."""
-        for word in data:
-            if word not in keys:
-                raise wrong(
-                    f"The format has no '{word}' here, only {listed(list(keys)).en}",
-                    f"Le format n'a pas de « {word} » ici, seulement {listed(list(keys)).fr}",
-                )
-        return data
-
-    @staticmethod
-    def _each[T](read: Callable[[Any], T], data: Mapping[str, Any]) -> dict[str, T]:
-        return {name: read(given) for name, given in data.items()}
-
-    def _each_of[T](self, read: Callable[[Any], T], data: Mapping[str, Any], key: str) -> list[T]:
-        found = []
-        for i, given in enumerate(data[key]):
-            with self._at(key, i):
-                found.append(read(given))
-        return found
-
-    def _if_given[T](self, read: Callable[[Any], T], data: Mapping[str, Any], key: str) -> T | None:
-        if key not in data:
-            return None
-        with self._at(key):
-            return read(data[key])
-
-    @staticmethod
-    def _word(data: Any) -> str:
-        if not isinstance(data, str) or not data:
-            raise wrong(f"{data!r} is not a word", f"{data!r} n'est pas un mot")
-        return data
-
-    @staticmethod
-    def _year(data: Any) -> int:
-        if type(data) is not int:
-            raise wrong(f"{data!r} is not a year", f"{data!r} n'est pas une année")
-        return data
-
-    @staticmethod
-    def _id(data: Mapping[str, Any]) -> str:
-        """Return the short name that the rest of the file uses: the name itself if none is given."""
-        return str(data.get("id") or read_written(data["name"]))
-
-
-def _several(data: Mapping[str, Any], key: str) -> list[Any]:
-    """Return what is written under a key, one or a list, as a list."""
-    given = data.get(key, [])
-    return given if isinstance(given, list) else [given]
-
-
-def _once(word: str, names: Iterable[str]) -> None:
-    for name in _twice(names):
-        raise wrong(f"'{name}' is twice in '{word}'", f"« {name} » est deux fois dans « {word} »")
-
-
-def _one_of(word: str, given: Any, possible: Collection[str]) -> None:
-    if given not in possible:
-        names = listed(list(possible))
-        raise wrong(
-            f"'{word}' is {given!r}: choose among {names.en}",
-            f"« {word} » vaut {given!r} : choisissez parmi {names.fr}",
         )

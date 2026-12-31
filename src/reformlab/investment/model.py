@@ -35,19 +35,15 @@ import numpy as np
 
 from reformlab.investment.decision import (
     LIMITS,
-    ZERO,
-    Condition,
     Decision,
-    Number,
     Option,
     Owned,
     Way,
     named,
-    names_of,
-    wrong,
 )
 from reformlab.investment.situations import Situations, joined
 from reformlab.population.table import columns_by_name
+from reformlab.rules.numbers import ZERO, Condition, Number, names_of, wrong
 from reformlab.text import Text, in_both, listed, number
 
 _FEW = 20  # values of a column that a refusal can list
