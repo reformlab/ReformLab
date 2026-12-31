@@ -85,6 +85,7 @@ claude mcp add --scope user reformlab -- uv run --directory /path/to/ReformLab-m
 - "The carbon tax must bring the State one billion euros more a year, and the poorest tenth must not lose. Which rise, and how much of it should be paid back?"
 - "At 80 euros per tonne, what changes if heating oil and gas are exempted, for each type of heating?"
 - "Would a tax of 150 euros per tonne change how many cars are electric in 2035?"
+- "What does an aid of 200 euros a year for modest homes heated with gas cost, and how many households gain? And if one in three does not claim it?"
 - "What does an aid of 1,000 euros for solar panels cost the State, and how many more are installed? And with 2,000 euros?"
 - "With a carbon tax of 100 euros per tonne, by how much must the energy voucher rise so that the poorest tenth does not lose on average?"
 - "What would the income tax cut of 2020 have cost with a first rate of 10% instead of 11%, and who would have gained?"
@@ -102,6 +103,10 @@ The assistant has six tools:
 
 An amount comes with its range: the lowest and the highest result when one documented input changes at a time. Ask for it if the assistant leaves it out, and check an important figure on screen: an assistant can misread a table.
 
+## A targeted aid or levy
+
+Say who should receive an aid or pay a levy, and how much: the assistant writes the rule from the columns of the population, such as income, heating, tenure or the energy that each home uses. The amounts are yours. The assistant says so when no public source gives them.
+
 ## Decisions of households
 
 A decision says who chooses between what, at what cost, and how a cost changes the choice. ReformLab has an example on solar panels, and you can ask for another one: insulation, a battery, an electric bike. The assistant writes it with the prices, the shares observed and the reaction that you or a source give, then tries an aid at several levels. The answer gives the choices before and after, what the aid costs the State, what each purchase more costs, and how much goes at most to households that would have chosen the same without it.
@@ -110,7 +115,7 @@ The result is worth what these numbers are worth. Ask the assistant which ones h
 
 ## What it cannot do
 
-- Simulate a policy that is not on the list. The assistant then has to say so.
+- Simulate a policy that is not on the list, or a rule that depends on all households at once, such as a bonus that its malus pays exactly. It can try several amounts and read the budget.
 - Delete a run, add a population or open a file of yours. It writes only its runs, and its tables in `~/.reformlab/tables`.
 - Work from another computer: there is no remote access yet.
 - Keep your questions on your computer: what you ask and what the tools answer go to the company that runs the assistant. For a table that you uploaded, this means the names of its columns, the values that can form groups, and the results by group, but never its lines.

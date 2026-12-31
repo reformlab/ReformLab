@@ -75,11 +75,11 @@ def not_by(metadata: ResultMetadata, library: PopulationLibrary, columns: list[s
         return []
     return [
         Text(
-            "Do not conclude on who has a right to the voucher, or to an aid that depends on tax incomes, in "
-            "these groups. No table that made this population gives their tax incomes.",
-            "Ne concluez pas sur ceux qui ont droit au chèque, ou à une aide qui dépend des revenus fiscaux, "
-            "dans ces groupes. Aucun des tableaux qui ont fait cette population ne donne leurs revenus "
-            "fiscaux.",
+            "Aid that depends on tax incomes, such as the energy voucher: do not conclude on who is entitled "
+            "to it in these groups. No table that made this population gives their tax incomes.",
+            "Aide qui dépend des revenus fiscaux, comme le chèque énergie : ne concluez pas sur ceux qui y "
+            "ont droit dans ces groupes. Aucun des tableaux qui ont fait cette population ne donne leurs "
+            "revenus fiscaux.",
         )
     ]
 

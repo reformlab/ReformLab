@@ -45,6 +45,81 @@ The answer has a `run_id`: send it to `/api/indicators/effects` for the change i
 
 Tenths sort households by income divided by their consumption units when the population has a column `consumption_units`, by income when it has not. The answer says which one in `tenths_by`.
 
+## A targeted aid or levy
+
+Any aid that households receive each year, or any levy that they pay, is a policy `transfer`. It says who, and how much. This one gives 200 euros a year to the first three tenths of households, if they heat with gas:
+
+```json
+{
+  "start_year": 2026,
+  "end_year": 2030,
+  "population_id": "fr-types-2019",
+  "policies": [
+    {
+      "name": "Help with gas",
+      "policy_type": "transfer",
+      "extra_params": {"who": {"income_decile": {"at_most": 3}, "heating": ["gas"]}, "amount": 200}
+    }
+  ]
+}
+```
+
+`amount` is the only field needed. `GET /api/runs/group-columns` lists the columns of a population: those with few values, and those that hold `numbers`. A policy can use all of them, with `income_decile`, the tenth from 1 to 10, and `year`, the year simulated.
+
+| Field | What it says | Without it |
+|---|---|---|
+| `amount` | Euros a year for each household, 0 or more | Refused |
+| `who` | The values accepted in a column, or limits: `at_least`, `above`, `at_most`, `below`. All must be met | Everyone |
+| `take_up` | The share of those entitled who claim it, from 0 to 1 | All of them |
+| `paid_by` | `state` for an aid, `households` for a levy | `state` |
+| `values` | Numbers with a name, a unit and a source. Another number or a condition uses the name | None |
+| `classes` | Groups made from conditions, such as bands of income. The first one met counts | None |
+| `replaces` | What it replaces: `energy_voucher` or `carbon_tax` as in force, or other rules written in the same way | It adds to the law |
+| `variants` | Other possible values of an assumption: they make the range | No range of its own |
+| `source` | The public text that gives these rules | The results say that they are your choices |
+
+A number is a value, one for each tenth, one for each group of a column, or a calculation:
+
+```json
+{"amount": [200, 180, 160, 140, 120, 100, 80, 60, 40, 20]}
+```
+
+```json
+{"amount": {"by": "tenure", "value": {"owner": 50, "social tenant": 150, "private tenant": 150, "free of charge": 100}}}
+```
+
+```json
+{"amount": {"by": "year", "value": {"2026": 100, "2027": 150}}, "paid_by": "households", "who": {"cars": {"at_least": 2}}}
+```
+
+The next one pays a quarter of the gas bill, 400 euros at most, and 70% of those entitled claim it. The range goes from 50% to all of them:
+
+```json
+{
+  "values": [
+    {"name": "bill", "column": "energy_natural_gas", "times": 0.8981, "unit": "EUR a year"},
+    {"name": "claims", "value": 70, "unit": "%"}
+  ],
+  "amount": {"value": 0.25, "times": "bill", "at_most": 400},
+  "take_up": "claims",
+  "variants": [
+    {"name": "few", "label": "Half of them claim it", "source": "assumption", "set": {"claims": 50}},
+    {"name": "all", "label": "All of them claim it", "source": "assumption", "set": {"claims": 100}}
+  ]
+}
+```
+
+The templates `aid-gas-homes`, `rebate-by-tenth`, `aid-falling-with-income`, `aid-high-energy-bills` and `levy-second-car` are longer examples. The head of [`rules/reader.py`](https://github.com/reformlab/reformlab/blob/master/src/reformlab/rules/reader.py) describes the whole format.
+
+Nobody is drawn at random. When some do not claim an aid, each household counts for one part that receives it and one that does not: costs, winners and losers are right, and a table of households shows what each one can expect. With several such aids, those who do not claim one are supposed to be those who do not claim the others. It changes neither the cost nor the mean effect. It puts as many households as possible at both ends: those who receive nothing, and those who receive everything.
+
+What a rule cannot say:
+
+- something that depends on all households at once: a closed budget, a bonus that its malus pays exactly, a share of the median income. Try several amounts and read the budget;
+- something that depends on another policy of the same run, on several years of one household, or on each person in it.
+
+Nobody changes their income or their energy because of a yearly aid.
+
 ## An aid for a purchase
 
 An aid is a policy like a tax. It names a decision that households take, and gives another value to some of its costs. This one gives 1,000 euros for a small solar installation, and 30% of the price for a large one:
@@ -133,7 +208,7 @@ Every error says `what` happened, `why`, and how to `fix` it. A run saved by an 
 | `POST /api/auth/logout` | Ends the session |
 | `POST /api/runs` | Simulates policies on a population. `policies` sends them, `portfolio_name` names a saved set, `template_name` a template. `decisions` says what households decide, by id or as JSON. A year before the data of the population is refused. `keep` and `group_by` say what is saved |
 | `POST /api/runs/options` | For the same request as a run: what each option of each decision costs those who choose in the first year, today and with the policies |
-| `GET /api/runs/group-columns` | Columns of a population, `population_id`, that can group the results |
+| `GET /api/runs/group-columns` | Columns of a population, `population_id`, that can group the results, and those that hold numbers |
 | `POST /api/runs/memory-check` | Says if a run needs too much memory |
 | `GET /api/results` | Lists the saved runs: status, policies computed, years, population, number of rows |
 | `GET /api/results/{run_id}` | Gives one run, with the columns of its results and the identifier of its manifest |
