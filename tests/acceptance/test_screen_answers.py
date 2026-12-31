@@ -35,15 +35,15 @@ def _form(answer: Any) -> Any:
     return "number" if isinstance(answer, float) else type(answer).__name__.replace("int", "number")
 
 
-def check_recorded_answers(api: TestClient, name: str, run: str) -> None:
-    """Ask the requests of a file again, about this run, and compare the form of the answers."""
+def check_recorded_answers(api: TestClient, name: str, run: str = _RUN_ID, sent: Any = None) -> None:
+    """Ask the requests of a file again, about this run or with this body, and compare the answers' form."""
     file = FIXTURES / name
     recorded = json.loads(file.read_text(encoding="utf-8"))
     answers = {}
     for request in recorded:
         method, address, *asked = request.split(" ", 2)
         about_run = {"run_id": run, **(json.loads(asked[0]) if asked else {})}
-        body = {"json": about_run} if method == "POST" else {}
+        body = {"json": sent or about_run} if method == "POST" else {}
         answer = api.request(method, address.replace(_RUN_ID, run), **body)
         assert answer.status_code == 200, (request, answer.text)
         answers[request] = json.loads(answer.text.replace(run, _RUN_ID))

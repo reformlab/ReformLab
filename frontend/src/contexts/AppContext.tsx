@@ -15,7 +15,7 @@ import { listTemplates } from "@/api/templates";
 import type { Decision, PopulationLibraryItem, PortfolioListItem, Problem, ResultListItem, Template, WrittenDecision } from "@/api/types";
 import { useList, useOwnDecisions } from "@/hooks/useApi";
 import { both, say, t, type Written } from "@/language";
-import { isStage, type Scenario, type StageKey } from "@/types/workspace";
+import { isPage, type PageKey, type Scenario } from "@/types/workspace";
 import { withAids } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
 import { changed, type Made, newScenario, notSaved, runRequest, sameInputs, type ScenarioChange } from "@/utils/scenario";
@@ -23,16 +23,16 @@ import {
   isKeptForNextTab, loadSavedScenarios, loadScenario, loadStage, SAVED_SCENARIOS_KEY, storeSavedScenarios, storeScenario, storeStage,
 } from "@/utils/storage";
 
-/** Where the user is: a step, and what is open in it (a population, a run). No step is the welcome page. */
+/** Where the user is: a step or a page beside them, and what is open in it (a population, a run). None is the welcome page. */
 interface Place {
-  stage: StageKey | null;
+  stage: PageKey | null;
   detail: string | null;
 }
 
 /** The address of the page ends with "#population/fr-types-2019". */
 function readPlace(): Place {
   const [stage, ...detail] = window.location.hash.slice(1).split("/");
-  return isStage(stage) ? { stage, detail: decodeURIComponent(detail.join("/")) || null } : { stage: null, detail: null };
+  return isPage(stage) ? { stage, detail: decodeURIComponent(detail.join("/")) || null } : { stage: null, detail: null };
 }
 
 interface Replacing {
@@ -46,7 +46,7 @@ interface AppState extends Place {
   /** Return why the user cannot enter, or null. */
   authenticate: (password: string) => Promise<Problem | null>;
 
-  navigateTo: (stage: StageKey, detail?: string) => void;
+  navigateTo: (stage: PageKey, detail?: string) => void;
 
   scenario: Scenario;
   /** What the user changes in the three first steps. */
@@ -119,7 +119,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const [place, setPlace] = useState(readPlace);
-  const navigateTo = useCallback((stage: StageKey, detail?: string) => {
+  const navigateTo = useCallback((stage: PageKey, detail?: string) => {
     window.location.hash = detail ? `${stage}/${encodeURIComponent(detail)}` : stage;
   }, []);
   useEffect(() => {

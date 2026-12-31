@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** The first page: what the tool does, and two ways in. */
+/** The first page: what the tool does, and three ways in. */
 
-import { ArrowRight, Play } from "lucide-react";
+import { ArrowRight, Play, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
@@ -34,6 +34,12 @@ export function WelcomeScreen() {
           {t.welcome.start} <ArrowRight className="h-4 w-4" />
         </Button>
         <p className="text-sm text-slate-600">{t.welcome.startText}</p>
+      </div>
+      <div className="space-y-2">
+        <Button size="lg" variant="outline" onClick={() => { navigateTo("families"); }}>
+          <Users className="h-4 w-4" /> {t.welcome.families}
+        </Button>
+        <p className="text-sm text-slate-600">{t.welcome.familiesText}</p>
       </div>
     </section>
   );

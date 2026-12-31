@@ -184,9 +184,9 @@ it("says when the server does not answer", async () => {
   expect(sent).toEqual([]);
 });
 
-it("shows the steps in a row, without side panels, on a phone", async () => {
+it("shows the steps and the example families in a row, without side panels, on a phone", async () => {
   window.innerWidth = 375;
   await openApp("#policies");
-  expect(steps().getAllByRole("button")).toHaveLength(4);
+  expect(steps().getAllByRole("button")).toHaveLength(5);
   expect(screen.queryByRole("button", { name: /panel/ })).not.toBeInTheDocument();
 });

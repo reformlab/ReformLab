@@ -1,0 +1,23 @@
+{
+  "families": [
+    {
+      "adults": [
+        { "age": 40, "wage": 1867.02, "pension": 0, "disabled": false },
+        { "age": 40, "wage": 0, "pension": 0, "disabled": false }
+      ],
+      "children": [4, 8],
+      "home": "tenant",
+      "rent": 700,
+      "zone": 2
+    },
+    {
+      "adults": [{ "age": 62, "wage": 900, "pension": 600, "disabled": true }],
+      "children": [],
+      "home": "lodged",
+      "rent": 0,
+      "zone": 2
+    }
+  ],
+  "changes": { "bonus_base": 700 },
+  "vary": "children"
+}

@@ -80,6 +80,8 @@ export const fr: Texts = {
     example: (name) => `${name}. Tout est déjà choisi : il ne reste qu'à lancer la simulation.`,
     start: "Partir de ma propre politique",
     startText: "Choisissez une politique et ses valeurs, puis une population, et lancez la simulation.",
+    families: "Regarder une famille",
+    familiesText: "Décrivez-la, changez un montant de la loi, et lisez ce qu'elle reçoit et paie, avant et après. Il ne s'agit pas de tout un pays.",
   },
 
   example: {
@@ -787,6 +789,79 @@ export const fr: Texts = {
     columns: "Colonnes",
   },
 
+  families: {
+    name: "Familles types",
+    short: "Familles",
+    title: "Ce qu'une famille reçoit et paie",
+    loading: "Chargement…",
+    notLoaded: "Les familles types ne peuvent pas être ouvertes",
+    notComputed: "Ces familles n'ont pas pu être calculées",
+    scale: (month) => `Barème de ${month}`,
+    minimumWage: (amount) => `Le Smic est de ${amount} brut par mois.`,
+
+    family: (rank) => `Famille ${rank}`,
+    one: "Famille",
+    add: "Ajouter une famille comme la dernière",
+    remove: (rank) => `Retirer la famille ${rank}`,
+    adult: (rank) => `Adulte ${rank}`,
+    addAdult: "Ajouter un second adulte",
+    onlyOne: "Retirer le second adulte",
+    age: "Âge",
+    wage: "Salaire brut, par mois",
+    pension: "Retraite brute, par mois",
+    disabled: "Handicap, taux de 80 % ou plus",
+    children: "Âges des enfants",
+    childrenExample: "aucun",
+    childrenProblem: "Écrivez des âges entiers, comme 4, 8",
+    home: "Logement",
+    homes: { tenant: "Locataire du privé", owner: "Propriétaire sans emprunt", lodged: "Logée gratuitement" },
+    rent: "Loyer, par mois",
+    zone: "Zone de logement",
+    zones: ["1 : Paris et sa banlieue", "2 : autres grandes villes", "3 : ailleurs"],
+    adultsOf: (ages, count) => (count === 1 ? `un adulte de ${ages} ans` : `deux adultes de ${ages} ans`),
+    childrenOf: (ages, count) => (count === 1 ? `un enfant de ${ages} ans` : `${count} enfants de ${ages} ans`),
+
+    changeLaw: "Changer la loi",
+    changeLawText: "Choisissez une prestation ou un impôt : ses montants et ses limites apparaissent. Ce que vous changez reste quand vous en choisissez une autre.",
+    benefit: "Prestation ou impôt",
+    choose: "choisir",
+    curve: "Courbe",
+    noCurve: "aucune",
+    vary: { wage: "selon le salaire de l'adulte 1", rent: "selon le loyer", children: "selon le nombre d'enfants" },
+    compute: "Calculer",
+    computing: "Calcul en cours : environ dix secondes",
+    incomplete: "Corrigez d'abord les valeurs en rouge.",
+    changedSince: "Vous avez changé quelque chose depuis : relancez le calcul pour le voir ici.",
+
+    perMonth: "Euros par mois",
+    inForce: "En vigueur",
+    changed: "Modifiée",
+    difference: "Écart",
+    disposable: "Revenu disponible",
+    verified: (rank) => `Famille ${rank} : vérifié. Avec la loi en vigueur, on retrouve les chiffres publiés pour des familles de cette sorte.`,
+    notComparedFor: (rank, because) => `Famille ${rank} : les montants suivis de * n'ont jamais été comparés à un chiffre publié. La raison : ${because}.`,
+    changeNotVerified: "Après un changement de la loi, aucun montant n'est vérifié : il n'y a pas de chiffre publié.",
+    gaps: "Écarts connus",
+    limits: "Ce que ces chiffres disent, et ce qu'ils ne disent pas",
+    file: "Tableau en CSV",
+
+    show: "Montrer",
+    kept: "Gardé sur un euro de plus",
+    law: "Loi",
+    before: "Loi en vigueur",
+    after: "Loi modifiée",
+    axis: { wage: "Salaire brut de l'adulte 1, par mois", rent: "Loyer, par mois", children: "Nombre d'enfants" },
+    question: (name, vary) => `${name} : quel changement selon ${{ wage: "le salaire", rent: "le loyer", children: "le nombre d'enfants" }[vary]} ?`,
+    aboutCurve: (vary, isKept) =>
+      (isKept
+        ? "Ce que gagne le revenu disponible quand le salaire net augmente d'un euro, jusqu'au point suivant. Sous zéro, la famille perd à gagner plus."
+        : `En euros par mois, ${{
+          wage: "pour un salaire brut de l'adulte 1 de 0 à trois fois le Smic. Le reste de la famille ne change pas",
+          rent: "pour un loyer de 0 à 1\u00a0500 €. Le reste de la famille ne change pas",
+          children: "pour 0 à 5 enfants : d'abord les vôtres, puis des enfants de 10 ans",
+        }[vary]}.`),
+  },
+
   charts: {
     colours: "Signification des couleurs",
     image: "Image",
@@ -987,6 +1062,18 @@ export const fr: Texts = {
       words: [
         { word: "Dixième", meaning: "Les ménages sont classés selon leur revenu, divisé par leurs unités de consommation quand la population les donne, et les foyers fiscaux selon leur revenu par part. Ils sont ensuite répartis en dix groupes de même taille, sauf si beaucoup ont le même revenu." },
         { word: "Fourchette", meaning: "De combien un chiffre varie quand une hypothèse documentée change. Ce n'est pas un intervalle de confiance. Plus bas dans la page, un tableau nomme l'hypothèse qui donne chaque extrémité." },
+      ],
+    },
+    families: {
+      summary: "D'une à quatre familles que vous décrivez, côte à côte. La loi peut changer aussi. Rien n'est gardé sur le serveur : la page garde vos familles jusqu'à ce que vous la fermiez.",
+      tips: [
+        "Pour comparer deux situations, ajoutez une famille comme la dernière, puis changez une seule chose",
+        "La courbe montre où une prestation s'arrête, et ce qu'une famille garde quand elle gagne plus",
+        "Pour l'effet d'une politique sur tous les ménages, utilisez les quatre étapes",
+      ],
+      words: [
+        { word: "Revenu disponible", meaning: "Salaires et retraites nets, plus les prestations du tableau, moins l'impôt sur le revenu." },
+        { word: "En vigueur", meaning: "La loi avec les montants du mois écrit en haut de la page." },
       ],
     },
     onePopulation: {
