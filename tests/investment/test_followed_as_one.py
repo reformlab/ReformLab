@@ -53,6 +53,16 @@ def test_a_limit_on_an_energy_never_cuts_households_followed_as_one(houses: pa.T
     assert ours == pytest.approx(0.1 * np.bincount(run._tenths, weight * under, 11)[1:])
 
 
+def test_nor_does_a_limit_that_a_policy_sets_and_moves(houses: pa.Table) -> None:
+    """An aid for those who burn little: up to 2,000 kWh the first year, then up to 1,000."""
+    limit = {"value": {str(year): 2000 if year == _YEARS[0] else 1000 for year in _YEARS}, "by": "year"}
+    aid = {"amount": 300, "who": {"energy_natural_gas": {"at_most": limit}}}
+    received = _run(houses, _purchase("pump", 10), pump={"yes.aid": aid}).aid_received()["aid_state"]
+    gas = houses["energy_natural_gas"].to_numpy()
+    for of_year, most in zip(received.reshape(len(_YEARS), -1), (2000, 1000, 1000), strict=False):
+        assert ((of_year > 0) == (gas <= most)).all()
+
+
 def test_what_each_household_can_expect_to_own_year_after_year(houses: pa.Table) -> None:
     """One house in ten without a pump buys one each year, more with an aid. Others are not insulated."""
     pump = _purchase("pump", 10)
