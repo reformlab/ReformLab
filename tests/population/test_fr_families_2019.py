@@ -410,7 +410,11 @@ def test_a_reform_of_benefits_runs_with_its_gap_beside_it(
     for name in ("data.parquet", "recipe.json"):
         shutil.copy(built / name, folder / name)
     changes = {"allowance_over_1": 1, "allowance_over_2": 1}
-    reform = {"name": "In full to all", "policy_type": "family_benefits", "changes": changes}
+    reform = {
+        "name": "In full to all",
+        "policy_type": "family_benefits",
+        "extra_params": {"changes": changes},
+    }
     asked = {"policies": [reform], "start_year": 2019, "end_year": 2019, "population_id": FOLDER.name}
 
     answer = api.post("/api/runs", json=asked | {"keep": "groups"})
