@@ -24,6 +24,8 @@ The formula is in `templates/carbon_tax/compute.py`, and the emission factors wi
 
 `aid-solar-panels` gives 1,000 EUR to each household that installs solar panels: an illustration, not the amount of an official text. An aid names a decision of households, here the example `investment/examples/solar_panels.json`, and the new values of its costs. The effect is the difference with the decision as it is today.
 
+`aid-heat-pumps` and `aid-heat-pumps-former-certificates` ask the same question, "what if the State paid for heat pumps again?", with the scale in force until 10 December 2026. They differ by what energy suppliers do: they keep the aid that replaced it, or go back to the former one. Sources and limits: `design/lot-12.md`.
+
 ## Energy voucher: simulated
 
 `energy-voucher-france` is the energy voucher (chèque énergie) in force: the scale of 2025, read on [service-public.gouv.fr](https://www.service-public.gouv.fr/particuliers/vosdroits/F33667), page checked by its authors on 17 October 2025. The rate of a year multiplies the amounts. It needs a population that says the tax income and the size of each household, such as `fr-types-2019`. The formula is in `templates/energy_voucher.py`: every household entitled to the voucher gets it.

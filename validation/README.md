@@ -11,6 +11,7 @@ Every comparison between ReformLab and figures published by others, kept with it
 | Sénat, report 140 of 2019-2020: French income tax cut of 2020 | A reform outside the environment, on tax households: cost, winners, gain by tenth, nine families | Yes, with OpenFisca | [Result](income_tax_2020/result.md), checked by `tests/computation/test_income_tax_reform.py`, in `check.sh full` |
 | DREES and Cour des comptes, 2022: French energy voucher of 2021 | An aid under ceilings of tax income: households entitled, cost, mean, bands of income, sizes, first tenths | Yes | [Result](energy_voucher_2021/result.md), checked by `tests/acceptance/test_open_studies.py` |
 | Institut des politiques publiques, June 2026, and SDES: bonus for electric cars in France, 2022 and 2024 | An aid to buy a car: what is sold without it, its mean, who buys under the median income and in flats. **The two checks are weak** | Yes, with the decision on cars of `fr-types-2019` | [Result](electric_cars_2022/result.md), checked by the same file |
+| SDES, MaPrimeRénov' in 2024: aid of the State for heating works | An aid by income class: its mean, its total, who gets it, how many heat pumps. **Three of the five checks fail** | Yes, with the decision on heating of `fr-types-2019` | [Result](heating_aid_2024/result.md), checked by `tests/acceptance/test_open_studies.py` |
 | INE, household budget survey of Spain, 2019 | Households made from tables only: do they show what no table gave? | Yes, `population/pipeline/` | [Result](spain_households/result.md), checked by `tests/population/test_pipeline.py`, and the tables by `check.sh full` |
 
 Each folder holds `study.py`, which says where the study and its data are, and `result.md`, which it writes. To do one again:
@@ -100,6 +101,23 @@ What the model misses, without a tolerance:
 - **Flats: 13.5 % of the new cars bought are electric, against 12.1 %. Houses: 20.0 %, against 20.7 %.** The model takes from the survey the effect of a flat at the same age, income, family and place. The raw gap between the two is wider than that.
 
 Not compared: the number of electric cars. For 2022 SDES counts 125,000 bought by households, and the institute 93,400.
+
+## Gaps of the aid of the State for heating works in France
+
+The tolerances were written before any calculation (`design/lot-12.md`) and have not moved. No value was changed to get closer. For the three checks on the scale, the files of each tenth are given: they judge the incomes and the amounts, not who asks for the aid.
+
+- **Mean aid for an air to water heat pump, 2.6 % higher, and aid for the works with one amount by income class, 7 % lower: within the tolerance of 10 %.**
+- **Mean aid by tenth: out of the tolerance in two tenths**, 10.2 % lower in tenth 6 and 48 % higher in tenth 10.
+- **Files by tenth: 3.1 points of mean gap, for a tolerance of 1.9.** Too many in tenths 5 to 7, none in tenths 9 and 10, which made 8 % of the files.
+- **Heat pumps aided by the State in 2022 and 2023: 58,400 a year, against 137,100.** SDES counts every heat pump, whatever it replaces. Ours only take the place of a gas or oil boiler, and 47 % of the owners of these houses are above the income ceilings. With every income, the model gives 111,800 a year. This is what the survey behind it says, so it judges nothing. No figure found separates the two.
+
+So the model can say what an aid pays for one heat pump, and what the limit on both aids leaves to the State. Its numbers and totals can be too low by more than half, and its tenths are not to be compared: the screen says both beside the result.
+
+Not explained, only supposed: the gaps by tenth may come from our population, where tax income and standard of living put the homes in almost the same order. The energy voucher has the same error.
+
+With the income ceilings of the Paris region for every home, a part of the range, all five checks fail. The population has no region.
+
+Not compared: insulation and windows, paid by m2 or by window, which SDES does not publish.
 
 ## Gaps of the households of Spain made from tables
 

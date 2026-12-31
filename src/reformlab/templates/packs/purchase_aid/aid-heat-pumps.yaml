@@ -1,0 +1,27 @@
+name:
+  en: "Heat pumps: the State pays again"
+  fr: "Pompes à chaleur : l'État paie de nouveau"
+description:
+  en: >
+    What if the State paid again? It gives 5,000, 4,000 or 3,000 EUR by income to owners who replace a gas or
+    oil boiler, as until 10 December 2026. Energy suppliers keep the aid that they have given since. Both
+    together pay at most 90, 75 or 60% of 12,000 EUR: this limit ended with the aid, and keeping it is our
+    assumption. Compare with the example where suppliers go back to their former aid.
+  fr: >
+    Et si l'État payait de nouveau ? Il donne 5 000, 4 000 ou 3 000 € selon le revenu aux propriétaires qui
+    remplacent une chaudière au gaz ou au fioul, comme jusqu'au 10 décembre 2026. Les fournisseurs d'énergie
+    gardent l'aide qu'ils donnent depuis. Les deux ensemble paient au plus 90, 75 ou 60 % de 12 000 € : cette
+    limite a pris fin avec l'aide, et la garder est notre hypothèse. Comparez avec l'exemple où les
+    fournisseurs reviennent à leur aide d'avant.
+policy_type: purchase_aid
+
+year_schedule:
+  start_year: 2027
+  end_year: 2036
+
+# MaPrimeRénov', the scale of September 2026 for an air to water heat pump. Source and limits: value `state_aid`
+# of data/populations/fr-types-2019/decisions/heating.json
+policy:
+  decision: heating
+  changes:
+    state_aid: {very modest: 5000, modest: 4000, intermediate: 3000, higher: 0}

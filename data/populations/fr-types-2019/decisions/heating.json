@@ -1,0 +1,1003 @@
+{
+  "id": "heating",
+  "name": {"en": "Heating system of houses on gas or oil", "fr": "Chauffage des maisons au gaz ou au fioul"},
+  "first_year": 2023,
+  "start": {"energy_electricity": 0, "energy_wood": 0},
+  "classes": {
+    "aid_class": [
+      {
+        "name": "very modest",
+        "who": {"tax_income_of_home": {"at_most": {"value": "very_modest_ceiling", "of": "income_ratio"}}}
+      },
+      {
+        "name": "modest",
+        "who": {"tax_income_of_home": {"at_most": {"value": "modest_ceiling", "of": "income_ratio"}}}
+      },
+      {
+        "name": "intermediate",
+        "who": {"tax_income_of_home": {"at_most": {"value": "intermediate_ceiling", "of": "income_ratio"}}}
+      },
+      {"name": "higher"}
+    ]
+  },
+  "who": {"dwelling": ["house"], "heating": ["gas", "oil"]},
+  "rate": "replaced",
+  "group": "heating",
+  "barriers": [
+    {
+      "name": {"en": "The landlord does not pay the bill", "fr": "Le propriétaire bailleur ne paie pas la facture"},
+      "who": {"tenure": ["private tenant", "social tenant"]},
+      "share": "landlords",
+      "ignores": "bills"
+    },
+    {
+      "name": {"en": "The aid is not known", "fr": "L'aide n'est pas connue"},
+      "share": "aid_unknown",
+      "ignores": "aid"
+    }
+  ],
+  "prices": {
+    "energy_natural_gas": {"value": "gas_price", "times": "gas_heat"},
+    "energy_heating_fuel": {"value": "oil_price", "times": "oil_heat"},
+    "energy_electricity": "electricity_price",
+    "energy_wood": "wood_price"
+  },
+  "options": [
+    {
+      "id": "boiler",
+      "name": {"en": "boiler again", "fr": "chaudière de nouveau"},
+      "price": "boiler_price",
+      "energy": {
+        "energy_natural_gas": {"column": "energy_natural_gas", "times": "boiler_efficiency", "of": "new_boiler_efficiency"},
+        "energy_heating_fuel": {"column": "energy_heating_fuel", "times": "boiler_efficiency", "of": "new_boiler_efficiency"}
+      },
+      "sets": {"heating": "new boiler"}
+    },
+    {
+      "id": "heat_pump",
+      "name": {"en": "heat pump", "fr": "pompe à chaleur"},
+      "share": "heat_pump_chosen",
+      "price": "heat_pump_price",
+      "aid": [
+        {
+          "paid_by": "energy_suppliers",
+          "amount": {
+            "value": "certificate_price",
+            "times": {
+              "value": "certificates",
+              "times": ["surface_factor", "climate_factor", "certificate_multiplier"],
+              "plus": "fixed_certificates",
+              "at_most": "most_certificates"
+            }
+          }
+        },
+        {
+          "paid_by": "state",
+          "amount": {
+            "value": "state_aid",
+            "times": "state_aid_by_tenure",
+            "at_most": {
+              "value": "aid_ceiling",
+              "times": {"value": "heat_pump_price", "at_most": "aided_price"},
+              "minus": {
+                "value": "certificate_price",
+                "times": {
+                  "value": "certificates",
+                  "times": ["surface_factor", "climate_factor", "certificate_multiplier"],
+                  "plus": "fixed_certificates",
+                  "at_most": "most_certificates"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "energy": {
+        "energy_natural_gas": 0,
+        "energy_heating_fuel": 0,
+        "energy_electricity": {
+          "column": "energy_electricity",
+          "plus": [
+            {
+              "column": "energy_natural_gas",
+              "times": ["boiler_efficiency", "gas_heat"],
+              "of": "heat_pump_efficiency"
+            },
+            {
+              "column": "energy_heating_fuel",
+              "times": ["boiler_efficiency", "oil_heat"],
+              "of": "heat_pump_efficiency"
+            }
+          ]
+        }
+      },
+      "sets": {"heating": "heat pump"}
+    },
+    {
+      "id": "wood",
+      "name": {"en": "wood", "fr": "bois"},
+      "share": "wood_chosen",
+      "price": "wood_stove_price",
+      "energy": {
+        "energy_natural_gas": 0,
+        "energy_heating_fuel": 0,
+        "energy_wood": {
+          "column": "energy_wood",
+          "plus": [
+            {
+              "column": "energy_natural_gas",
+              "times": ["boiler_efficiency", "gas_heat"],
+              "of": "wood_efficiency"
+            },
+            {
+              "column": "energy_heating_fuel",
+              "times": ["boiler_efficiency", "oil_heat"],
+              "of": "wood_efficiency"
+            }
+          ]
+        }
+      },
+      "sets": {"heating": "wood"}
+    },
+    {
+      "id": "electric",
+      "name": {"en": "electric heaters", "fr": "radiateurs électriques"},
+      "share": "electric_chosen",
+      "price": "electric_heaters_price",
+      "energy": {
+        "energy_natural_gas": 0,
+        "energy_heating_fuel": 0,
+        "energy_electricity": {
+          "column": "energy_electricity",
+          "plus": [
+            {"column": "energy_natural_gas", "times": ["boiler_efficiency", "gas_heat"]},
+            {"column": "energy_heating_fuel", "times": ["boiler_efficiency", "oil_heat"]}
+          ]
+        }
+      },
+      "sets": {"heating": "electric"}
+    }
+  ],
+  "sensitivity": "heating_sensitivity",
+  "aid_weight": "aid_weight",
+  "interest": "heating_interest_rate",
+  "years": "heating_years",
+  "shown": {
+    "boiler_homes": {
+      "name": {"en": "Homes heated with gas or oil", "fr": "Logements chauffés au gaz ou au fioul"},
+      "who": {"heating": ["gas", "oil", "new boiler"]}
+    },
+    "heat_pumps_from_boilers": {
+      "name": {
+        "en": "Homes that left gas or oil for a heat pump",
+        "fr": "Logements passés du gaz ou du fioul à une pompe à chaleur"
+      },
+      "who": {"heating": ["heat pump"]}
+    }
+  },
+  "values": [
+    {
+      "name": "replaced",
+      "role": "owned",
+      "label": {"en": "Boilers replaced in a year", "fr": "Chaudières remplacées en un an"},
+      "unit": {"en": "% of houses heated with gas or oil", "fr": "% des maisons chauffées au gaz ou au fioul"},
+      "value": 4.07,
+      "source": {
+        "en": "SDES, La rénovation énergétique des maisons individuelles, survey Tremi 2020, table 4, https://www.statistiques.developpement-durable.gouv.fr/media/6281/download?inline: 658,010 systems in 16,169,000 houses, all energies",
+        "fr": "SDES, La rénovation énergétique des maisons individuelles, enquête Tremi 2020, tableau 4, https://www.statistiques.developpement-durable.gouv.fr/media/6281/download?inline : 658 010 chauffages dans 16 169 000 maisons, toutes énergies"
+      },
+      "assumption": {
+        "en": "The rate of all energies applies to gas and to oil. Oil here includes bottled gas, as in the census. A boiler bought during the simulation is not replaced again.",
+        "fr": "Le rythme de toutes les énergies s'applique au gaz et au fioul. Le fioul comprend ici le gaz en bouteille, comme dans le recensement. Une chaudière achetée pendant la simulation n'est pas remplacée de nouveau."
+      }
+    },
+    {
+      "name": "heat_pump_chosen",
+      "role": "chosen",
+      "label": {
+        "en": "Owners who replace a boiler by a heat pump",
+        "fr": "Propriétaires qui remplacent une chaudière par une pompe à chaleur"
+      },
+      "unit": {"en": "% of replacements, by energy replaced", "fr": "% des remplacements, par énergie remplacée"},
+      "by": "heating",
+      "value": {"gas": 18.68, "oil": 62.04},
+      "source": {
+        "en": "SDES, survey Trelo 2023, houses, figure 3, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline, 2022 and 2023",
+        "fr": "SDES, enquête Trelo 2023, maisons, figure 3, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline, années 2022 et 2023"
+      },
+      "assumption": {
+        "en": "4.8 of 25.7 for gas and 8.5 of 13.7 for oil, leaving out other systems and those who do not say. The same share for all incomes, homes and tenures.",
+        "fr": "4,8 sur 25,7 pour le gaz et 8,5 sur 13,7 pour le fioul, sans les autres chauffages ni les réponses manquantes. La même part pour tous les revenus, logements et statuts d'occupation."
+      }
+    },
+    {
+      "name": "wood_chosen",
+      "role": "chosen",
+      "label": {
+        "en": "Owners who replace a boiler by a wood stove or boiler",
+        "fr": "Propriétaires qui remplacent une chaudière par un poêle ou une chaudière à bois"
+      },
+      "unit": {"en": "% of replacements, by energy replaced", "fr": "% des remplacements, par énergie remplacée"},
+      "by": "heating",
+      "value": {"gas": 6.23, "oil": 22.63},
+      "source": {
+        "en": "SDES, survey Trelo 2023, houses, figure 3, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline, 2022 and 2023",
+        "fr": "SDES, enquête Trelo 2023, maisons, figure 3, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline, années 2022 et 2023"
+      },
+      "assumption": {
+        "en": "1.6 of 25.7 for gas and 3.1 of 13.7 for oil, leaving out other systems and those who do not say. The same share for all incomes, homes and tenures.",
+        "fr": "1,6 sur 25,7 pour le gaz et 3,1 sur 13,7 pour le fioul, sans les autres chauffages ni les réponses manquantes. La même part pour tous les revenus, logements et statuts d'occupation."
+      }
+    },
+    {
+      "name": "electric_chosen",
+      "role": "chosen",
+      "label": {
+        "en": "Owners who replace a boiler by electric heaters",
+        "fr": "Propriétaires qui remplacent une chaudière par des radiateurs électriques"
+      },
+      "unit": {"en": "% of replacements, by energy replaced", "fr": "% des remplacements, par énergie remplacée"},
+      "by": "heating",
+      "value": {"gas": 1.95, "oil": 3.65},
+      "source": {
+        "en": "SDES, survey Trelo 2023, houses, figure 3, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline, 2022 and 2023",
+        "fr": "SDES, enquête Trelo 2023, maisons, figure 3, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline, années 2022 et 2023"
+      },
+      "assumption": {
+        "en": "0.5 of 25.7 for gas and 0.5 of 13.7 for oil, leaving out other systems and those who do not say. The same share for all incomes, homes and tenures. The others take a boiler again, some of those on oil a gas one.",
+        "fr": "0,5 sur 25,7 pour le gaz et 0,5 sur 13,7 pour le fioul, sans les autres chauffages ni les réponses manquantes. La même part pour tous les revenus, logements et statuts d'occupation. Les autres reprennent une chaudière, parfois au gaz pour ceux au fioul."
+      }
+    },
+    {
+      "name": "boiler_price",
+      "role": "cost",
+      "label": {"en": "Price of a boiler, work included", "fr": "Prix d'une chaudière, pose comprise"},
+      "unit": {"en": "EUR, by energy", "fr": "euros, par énergie"},
+      "by": "heating",
+      "value": {"gas": 4792, "oil": 6988},
+      "source": {
+        "en": "SDES, survey Trelo 2023, houses, figure 7, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline",
+        "fr": "SDES, enquête Trelo 2023, maisons, figure 7, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline"
+      },
+      "assumption": {"en": "The median price, for every home.", "fr": "Le prix médian, pour chaque logement."}
+    },
+    {
+      "name": "heat_pump_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of an air to water heat pump, work included",
+        "fr": "Prix d'une pompe à chaleur air-eau, pose comprise"
+      },
+      "unit": {"en": "EUR", "fr": "euros"},
+      "value": 14992,
+      "source": {
+        "en": "SDES, survey Trelo 2023, houses, figure 7, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline",
+        "fr": "SDES, enquête Trelo 2023, maisons, figure 7, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline"
+      },
+      "assumption": {
+        "en": "The median price, for every home. The shares also count air to air heat pumps, which cost less: 9,991 EUR.",
+        "fr": "Le prix médian, pour chaque logement. Les parts comptent aussi les pompes à chaleur air-air, qui coûtent moins : 9 991 euros."
+      }
+    },
+    {
+      "name": "wood_stove_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of a wood stove or boiler, work included",
+        "fr": "Prix d'un poêle ou d'une chaudière à bois, pose comprise"
+      },
+      "unit": {"en": "EUR", "fr": "euros"},
+      "value": 5988,
+      "source": {
+        "en": "SDES, survey Trelo 2023, houses, figure 7, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline",
+        "fr": "SDES, enquête Trelo 2023, maisons, figure 7, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline"
+      },
+      "assumption": {"en": "The median price, for every home.", "fr": "Le prix médian, pour chaque logement."}
+    },
+    {
+      "name": "electric_heaters_price",
+      "role": "cost",
+      "label": {
+        "en": "Price of electric heaters, work included",
+        "fr": "Prix de radiateurs électriques, pose comprise"
+      },
+      "unit": {"en": "EUR", "fr": "euros"},
+      "value": 2242,
+      "source": {
+        "en": "SDES, survey Trelo 2023, houses, figure 7, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline",
+        "fr": "SDES, enquête Trelo 2023, maisons, figure 7, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline"
+      },
+      "assumption": {"en": "The median price, for every home.", "fr": "Le prix médian, pour chaque logement."}
+    },
+    {
+      "name": "certificates",
+      "role": "cost",
+      "label": {
+        "en": "Energy certificates given for a heat pump in a large house of the middle climate zone, before the bonus",
+        "fr": "Certificats d'économies d'énergie donnés pour une pompe à chaleur dans une grande maison de la zone climatique moyenne, avant la bonification"
+      },
+      "unit": {"en": "MWh cumac", "fr": "MWh cumac"},
+      "value": 100,
+      "source": {
+        "en": "Ministry, sheet BAR-TH-171, https://www.ecologie.gouv.fr/sites/default/files/documents/BAR-TH-171%20vA78.4%20%C3%A0%20compter%20du%2001-01-2026_1.pdf: 90.9 for a seasonal efficiency from 111 to 140%, 109.2 above",
+        "fr": "Ministère, fiche BAR-TH-171, https://www.ecologie.gouv.fr/sites/default/files/documents/BAR-TH-171%20vA78.4%20%C3%A0%20compter%20du%2001-01-2026_1.pdf : 90,9 pour une efficacité saisonnière de 111 à 140 %, 109,2 au-dessus"
+      },
+      "assumption": {
+        "en": "The middle of the two: we found no file that says which heat pumps are installed. The range goes from one to the other.",
+        "fr": "Le milieu des deux : nous n'avons trouvé aucun fichier qui dise quelles pompes sont posées. La fourchette va de l'une à l'autre."
+      }
+    },
+    {
+      "name": "surface_factor",
+      "role": "cost",
+      "label": {
+        "en": "Part of these certificates given for the surface of the home",
+        "fr": "Part de ces certificats donnée selon la surface du logement"
+      },
+      "unit": {"en": "ratio, by surface", "fr": "rapport, par surface"},
+      "by": "surface_band",
+      "value": {
+        "under 30 m2": 0.5,
+        "30 to 39 m2": 0.5,
+        "40 to 59 m2": 0.5,
+        "60 to 79 m2": 0.6,
+        "80 to 99 m2": 0.85,
+        "100 to 119 m2": 1,
+        "120 m2 or more": 1
+      },
+      "source": {
+        "en": "Ministry, sheet BAR-TH-171, version A78.4: 0.5 under 70 m2, 0.7 from 70 to 90 m2, 1 above",
+        "fr": "Ministère, fiche BAR-TH-171, version A78.4 : 0,5 sous 70 m2, 0,7 de 70 à 90 m2, 1 au-dessus"
+      },
+      "assumption": {
+        "en": "The bands of the population are not those of the sheet: the mean of the two factors that a band crosses.",
+        "fr": "Les tranches de la population ne sont pas celles de la fiche : la moyenne des deux coefficients quand une tranche en traverse deux."
+      }
+    },
+    {
+      "name": "climate_factor",
+      "role": "cost",
+      "label": {
+        "en": "Part of these certificates given for the climate",
+        "fr": "Part de ces certificats donnée selon le climat"
+      },
+      "unit": {"en": "ratio", "fr": "rapport"},
+      "value": 1.11,
+      "source": {
+        "en": "Ministry, sheet BAR-TH-171, version A78.4: 1.2 in zone H1, 1 in H2, 0.7 in H3. Our calculation on the houses heated with gas or oil of the census of 2023, INSEE, https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemt.parquet, with the zone of each department, https://www.ecologie.gouv.fr/sites/default/files/documents/La%20r%C3%A9partition%20des%20d%C3%A9partements%20par%20zone%20climatique.pdf",
+        "fr": "Ministère, fiche BAR-TH-171, version A78.4 : 1,2 en zone H1, 1 en H2, 0,7 en H3. Notre calcul sur les maisons au gaz ou au fioul du recensement de 2023, INSEE, https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemt.parquet, avec la zone de chaque département, https://www.ecologie.gouv.fr/sites/default/files/documents/La%20r%C3%A9partition%20des%20d%C3%A9partements%20par%20zone%20climatique.pdf"
+      },
+      "assumption": {
+        "en": "The mean, for every home: the population does not say where homes are.",
+        "fr": "La moyenne, pour chaque logement : la population ne dit pas où sont les logements."
+      }
+    },
+    {
+      "name": "certificate_multiplier",
+      "role": "cost",
+      "label": {
+        "en": "Bonus: what multiplies these certificates",
+        "fr": "Bonification : ce qui multiplie ces certificats"
+      },
+      "unit": {"en": "times, by income class of the aid", "fr": "fois, par catégorie de revenu de l'aide"},
+      "by": "aid_class",
+      "value": {"very modest": 5, "modest": 3, "intermediate": 5, "higher": 5},
+      "source": {
+        "en": "Order of 8 December 2026, NOR ECOR2633054A, official journal of 10 December 2026, article 3, https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261210-013632.tar.gz. Same figures on the page of the ministry, https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage",
+        "fr": "Arrêté du 8 décembre 2026, NOR ECOR2633054A, Journal officiel du 10 décembre 2026, article 3, https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261210-013632.tar.gz. Mêmes chiffres sur la page du ministère, https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage"
+      }
+    },
+    {
+      "name": "fixed_certificates",
+      "role": "cost",
+      "label": {
+        "en": "Bonus: certificates added for every heat pump since 11 December 2026, in place of the aid of the State",
+        "fr": "Bonification : certificats ajoutés pour chaque pompe à chaleur depuis le 11 décembre 2026, à la place de l'aide de l'État"
+      },
+      "unit": {"en": "MWh cumac, by income class of the aid", "fr": "MWh cumac, par catégorie de revenu de l'aide"},
+      "by": "aid_class",
+      "value": {"very modest": 358, "modest": 358, "intermediate": 690, "higher": 0},
+      "source": {
+        "en": "Order of 8 December 2026, NOR ECOR2633054A, official journal of 10 December 2026, article 3, https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261210-013632.tar.gz. Same figures on the page of the ministry, https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage",
+        "fr": "Arrêté du 8 décembre 2026, NOR ECOR2633054A, Journal officiel du 10 décembre 2026, article 3, https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261210-013632.tar.gz. Mêmes chiffres sur la page du ministère, https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage"
+      }
+    },
+    {
+      "name": "most_certificates",
+      "role": "cost",
+      "label": {
+        "en": "Most certificates that a heat pump can give",
+        "fr": "Nombre maximal de certificats pour une pompe à chaleur"
+      },
+      "unit": {"en": "MWh cumac, by income class of the aid", "fr": "MWh cumac, par catégorie de revenu de l'aide"},
+      "by": "aid_class",
+      "value": {"very modest": 800, "modest": 800, "intermediate": 1345.2, "higher": 1345.2},
+      "source": {
+        "en": "Order of 8 December 2026, NOR ECOR2633054A, official journal of 10 December 2026, article 3, https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261210-013632.tar.gz. Same figures on the page of the ministry, https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage",
+        "fr": "Arrêté du 8 décembre 2026, NOR ECOR2633054A, Journal officiel du 10 décembre 2026, article 3, https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261210-013632.tar.gz. Mêmes chiffres sur la page du ministère, https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage"
+      },
+      "assumption": {
+        "en": "The order sets no limit for intermediate and higher incomes: 1,345.2 is the most that the sheet can give them.",
+        "fr": "L'arrêté ne fixe pas de limite pour les revenus intermédiaires et supérieurs : 1 345,2 est le plus que la fiche puisse leur donner."
+      }
+    },
+    {
+      "name": "certificate_price",
+      "role": "cost",
+      "label": {
+        "en": "What energy suppliers pay for a certificate",
+        "fr": "Ce que les fournisseurs d'énergie paient pour un certificat"
+      },
+      "unit": {
+        "en": "EUR per MWh cumac, by income class of the aid",
+        "fr": "euros par MWh cumac, par catégorie de revenu de l'aide"
+      },
+      "by": "aid_class",
+      "value": {"very modest": 13, "modest": 13, "intermediate": 8, "higher": 8},
+      "source": {
+        "en": "Ministry, press release of 26 November 2025, https://www.ecologie.gouv.fr/presse/bonus-ecologique-gouvernement-poursuit-soutien-lachat-voitures-particulieres-100-electriques",
+        "fr": "Ministère, communiqué du 26 novembre 2025, https://www.ecologie.gouv.fr/presse/bonus-ecologique-gouvernement-poursuit-soutien-lachat-voitures-particulieres-100-electriques"
+      },
+      "assumption": {
+        "en": "No rule fixes the aid: each supplier chooses it. The same prices and the same range as for the aid to buy an electric car. Certificates of modest incomes are now sold at the higher price, as those of very modest incomes (order of 5 November 2026, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf, page 14).",
+        "fr": "Aucune règle ne fixe l'aide : chaque fournisseur la choisit. Les mêmes prix et la même fourchette que pour l'aide à l'achat d'une voiture électrique. Les certificats des revenus modestes se vendent désormais au prix le plus élevé, comme ceux des revenus très modestes (arrêté du 5 novembre 2026, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf, page 14)."
+      }
+    },
+    {
+      "name": "state_aid",
+      "role": "cost",
+      "label": {
+        "en": "Aid of the State for a heat pump",
+        "fr": "Aide de l'État pour une pompe à chaleur"
+      },
+      "unit": {"en": "EUR, by income class of the aid", "fr": "euros, par catégorie de revenu de l'aide"},
+      "by": "aid_class",
+      "value": {"very modest": 0, "modest": 0, "intermediate": 0, "higher": 0},
+      "source": {
+        "en": "Ministry, note of 10 December 2026, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-12-10%20Bonification%20PAC%20et%20recencement%20des%20engagements%20vf.pdf: MaPrimeRénov' no longer pays works one by one. It gave 5,000, 4,000, 3,000 and 0 EUR for an air to water heat pump: Anah, guide of September 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226",
+        "fr": "Ministère, note du 10 décembre 2026, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-12-10%20Bonification%20PAC%20et%20recencement%20des%20engagements%20vf.pdf : MaPrimeRénov' ne finance plus les travaux par geste. Elle donnait 5 000, 4 000, 3 000 et 0 € pour une pompe à chaleur air-eau : Anah, guide de septembre 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226"
+      }
+    },
+    {
+      "name": "state_aid_by_tenure",
+      "role": "cost",
+      "label": {"en": "Who can receive this aid of the State", "fr": "Qui peut recevoir cette aide de l'État"},
+      "unit": {"en": "1 for yes, 0 for no, by tenure", "fr": "1 pour oui, 0 pour non, par statut d'occupation"},
+      "by": "tenure",
+      "value": {"owner": 1, "private tenant": 0, "social tenant": 0, "free of charge": 0},
+      "source": {
+        "en": "Anah, guide of September 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226: owners who live in the home, and landlords",
+        "fr": "Anah, guide de septembre 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226 : propriétaires qui occupent le logement, et bailleurs"
+      },
+      "assumption": {
+        "en": "Landlords are left out: their income is not known. In 2024 they made 5.7% of the energy savings of the heat pumps aided (SDES, https://www.statistiques.developpement-durable.gouv.fr/media/9635/download?inline, sheet Tableau 5).",
+        "fr": "Les bailleurs ne sont pas comptés : leur revenu n'est pas connu. En 2024, ils ont fait 5,7 % des économies d'énergie des pompes à chaleur aidées (SDES, https://www.statistiques.developpement-durable.gouv.fr/media/9635/download?inline, feuille Tableau 5)."
+      }
+    },
+    {
+      "name": "aided_price",
+      "role": "cost",
+      "label": {
+        "en": "Highest price that the aid of the State takes into account",
+        "fr": "Prix maximal pris en compte par l'aide de l'État"
+      },
+      "unit": {"en": "EUR", "fr": "euros"},
+      "value": 12000,
+      "source": {
+        "en": "Anah, guide of September 2026, page 16, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226: the aid ended on 10 December 2026",
+        "fr": "Anah, guide de septembre 2026, page 16, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226 : l'aide a pris fin le 10 décembre 2026"
+      }
+    },
+    {
+      "name": "aid_ceiling",
+      "role": "cost",
+      "label": {
+        "en": "Highest part of this price that the State and energy suppliers together can pay: above it, the aid of the State is cut",
+        "fr": "Part maximale de ce prix payée par l'État et les fournisseurs d'énergie ensemble : au-delà, l'aide de l'État est réduite"
+      },
+      "unit": {
+        "en": "% of this price, by income class of the aid",
+        "fr": "% de ce prix, par catégorie de revenu de l'aide"
+      },
+      "by": "aid_class",
+      "value": {"very modest": 90, "modest": 75, "intermediate": 60, "higher": 40},
+      "source": {
+        "en": "Anah, guide of September 2026, page 16, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226. For higher incomes, who no longer had this aid: Anah, guide of February 2024, https://www.cantal.gouv.fr/sites/default/files/contenu/telechargement/17405/140366/file/202402_Guide_des_aides.pdf",
+        "fr": "Anah, guide de septembre 2026, page 16, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226. Pour les revenus supérieurs, qui n'avaient plus cette aide : Anah, guide de février 2024, https://www.cantal.gouv.fr/sites/default/files/contenu/telechargement/17405/140366/file/202402_Guide_des_aides.pdf"
+      }
+    },
+    {
+      "name": "very_modest_ceiling",
+      "role": "cost",
+      "label": {"en": "Highest income of the very modest class", "fr": "Revenu maximal des revenus très modestes"},
+      "unit": {
+        "en": "EUR of reference tax income of the home, by number of persons",
+        "fr": "euros de revenu fiscal de référence du logement, par nombre de personnes"
+      },
+      "by": "persons",
+      "value": {"1": 17363, "2": 25393, "3": 30540, "4": 35676, "5": 40835, "6": 45986, "7": 51137, "8": 56288},
+      "source": {
+        "en": "Anah, guide of September 2026, outside the Paris region, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226",
+        "fr": "Anah, guide de septembre 2026, hors Île-de-France, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226"
+      },
+      "assumption": {
+        "en": "For every home: the population does not say which ones are in the Paris region, 15% of the houses on gas and 5% of those on oil in the census of 2023. The range takes the ceilings of the Paris region for all.",
+        "fr": "Pour chaque logement : la population ne dit pas lesquels sont en Île-de-France, 15 % des maisons au gaz et 5 % de celles au fioul dans le recensement de 2023. La fourchette prend les plafonds d'Île-de-France pour tous."
+      }
+    },
+    {
+      "name": "modest_ceiling",
+      "role": "cost",
+      "label": {"en": "Highest income of the modest class", "fr": "Revenu maximal des revenus modestes"},
+      "unit": {
+        "en": "EUR of reference tax income of the home, by number of persons",
+        "fr": "euros de revenu fiscal de référence du logement, par nombre de personnes"
+      },
+      "by": "persons",
+      "value": {"1": 22259, "2": 32553, "3": 39148, "4": 45735, "5": 52348, "6": 58946, "7": 65544, "8": 72142},
+      "source": {
+        "en": "Anah, guide of September 2026, outside the Paris region, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226",
+        "fr": "Anah, guide de septembre 2026, hors Île-de-France, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226"
+      },
+      "assumption": {
+        "en": "For every home: the population does not say which ones are in the Paris region, 15% of the houses on gas and 5% of those on oil in the census of 2023. The range takes the ceilings of the Paris region for all.",
+        "fr": "Pour chaque logement : la population ne dit pas lesquels sont en Île-de-France, 15 % des maisons au gaz et 5 % de celles au fioul dans le recensement de 2023. La fourchette prend les plafonds d'Île-de-France pour tous."
+      }
+    },
+    {
+      "name": "intermediate_ceiling",
+      "role": "cost",
+      "label": {"en": "Highest income of the intermediate class", "fr": "Revenu maximal des revenus intermédiaires"},
+      "unit": {
+        "en": "EUR of reference tax income of the home, by number of persons",
+        "fr": "euros de revenu fiscal de référence du logement, par nombre de personnes"
+      },
+      "by": "persons",
+      "value": {"1": 31185, "2": 45842, "3": 55196, "4": 64550, "5": 73907, "6": 83264, "7": 92621, "8": 101978},
+      "source": {
+        "en": "Order of 8 December 2026, NOR ECOR2633054A, article 3, outside the Paris region. Same ceilings for MaPrimeRénov' in 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226",
+        "fr": "Arrêté du 8 décembre 2026, NOR ECOR2633054A, article 3, hors Île-de-France. Mêmes plafonds pour MaPrimeRénov' en 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226"
+      },
+      "assumption": {
+        "en": "For every home: the population does not say which ones are in the Paris region, 15% of the houses on gas and 5% of those on oil in the census of 2023. The range takes the ceilings of the Paris region for all.",
+        "fr": "Pour chaque logement : la population ne dit pas lesquels sont en Île-de-France, 15 % des maisons au gaz et 5 % de celles au fioul dans le recensement de 2023. La fourchette prend les plafonds d'Île-de-France pour tous."
+      }
+    },
+    {
+      "name": "income_ratio",
+      "role": "owned",
+      "label": {
+        "en": "Reference tax incomes that decide the aid, over those of the population",
+        "fr": "Revenus fiscaux de référence qui décident de l'aide, rapportés à ceux de la population"
+      },
+      "unit": {"en": "ratio", "fr": "rapport"},
+      "value": 1.036,
+      "source": {
+        "en": "Our calculation: the ceiling of today, 16,880 EUR, over the one of the State bonus from 2 December 2024, 16,300 EUR, SDES, sheet Annexe 1, https://www.statistiques.developpement-durable.gouv.fr/media/9058/download?inline",
+        "fr": "Notre calcul : le plafond d'aujourd'hui, 16 880 €, rapporté à celui du bonus de l'État à partir du 2 décembre 2024, 16 300 €, SDES, feuille Annexe 1, https://www.statistiques.developpement-durable.gouv.fr/media/9058/download?inline"
+      },
+      "assumption": {
+        "en": "The population has the incomes of 2023, and the aid of 2026 depends on those of 2024. We read the rise of the ceiling as the rise of incomes in one year: no page we opened says so. In the population the reference tax income is 90% of the declared one. The range goes from 85 to 95%.",
+        "fr": "La population a les revenus de 2023, et l'aide de 2026 dépend de ceux de 2024. Nous lisons la hausse du plafond comme la hausse des revenus en un an : aucune page ouverte par nous ne le dit. Dans la population, le revenu fiscal de référence est de 90 % du revenu déclaré. La fourchette va de 85 à 95 %."
+      }
+    },
+    {
+      "name": "gas_price",
+      "role": "cost",
+      "label": {"en": "Price of gas for households", "fr": "Prix du gaz pour les ménages"},
+      "unit": {"en": "EUR per MWh, net", "fr": "euros par MWh PCI"},
+      "value": 127.62,
+      "source": {
+        "en": "SDES, Chiffres clés de l'énergie 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9748/download?inline, sheet P1-18, 2023, all taxes included",
+        "fr": "SDES, Chiffres clés de l'énergie 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9748/download?inline, feuille P1-18, 2023, toutes taxes comprises"
+      },
+      "assumption": {
+        "en": "The mean price with the standing charge, the same each year.",
+        "fr": "Le prix moyen avec l'abonnement, identique chaque année."
+      }
+    },
+    {
+      "name": "oil_price",
+      "role": "cost",
+      "label": {"en": "Price of heating oil for households", "fr": "Prix du fioul domestique pour les ménages"},
+      "unit": {"en": "EUR per MWh, net", "fr": "euros par MWh PCI"},
+      "value": 126.48,
+      "source": {
+        "en": "SDES, Chiffres clés de l'énergie 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9748/download?inline, sheet P1-18, 2023, all taxes included",
+        "fr": "SDES, Chiffres clés de l'énergie 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9748/download?inline, feuille P1-18, 2023, toutes taxes comprises"
+      },
+      "assumption": {
+        "en": "For 2,000 to 4,999 litres, the same each year.",
+        "fr": "Pour 2 000 à 4 999 litres, le même chaque année."
+      }
+    },
+    {
+      "name": "electricity_price",
+      "role": "cost",
+      "label": {"en": "Price of electricity for households", "fr": "Prix de l'électricité pour les ménages"},
+      "unit": {"en": "EUR per MWh, net", "fr": "euros par MWh PCI"},
+      "value": 236.45,
+      "source": {
+        "en": "SDES, Chiffres clés de l'énergie 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9748/download?inline, sheet P1-18, 2023, all taxes included",
+        "fr": "SDES, Chiffres clés de l'énergie 2026, https://www.statistiques.developpement-durable.gouv.fr/media/9748/download?inline, feuille P1-18, 2023, toutes taxes comprises"
+      },
+      "assumption": {
+        "en": "The mean price with the standing charge, the same each year.",
+        "fr": "Le prix moyen avec l'abonnement, identique chaque année."
+      }
+    },
+    {
+      "name": "wood_price",
+      "role": "cost",
+      "label": {"en": "Price of wood pellets", "fr": "Prix des granulés de bois"},
+      "unit": {"en": "EUR per MWh, net", "fr": "euros par MWh PCI"},
+      "value": 113,
+      "source": {
+        "en": "ADEME, Prix des combustibles bois pour le chauffage domestique, https://data.ademe.fr/datasets/cs96hfhstex57-iurc8jdqu5, autumn 2023",
+        "fr": "ADEME, Prix des combustibles bois pour le chauffage domestique, https://data.ademe.fr/datasets/cs96hfhstex57-iurc8jdqu5, automne 2023"
+      },
+      "assumption": {
+        "en": "In bags, delivered. Logs are cheaper.",
+        "fr": "En sacs, livrés. Les bûches sont moins chères."
+      }
+    },
+    {
+      "name": "boiler_efficiency",
+      "role": "cost",
+      "label": {"en": "Heat given by the boiler that is replaced", "fr": "Chaleur donnée par la chaudière remplacée"},
+      "unit": {"en": "heat per unit of gas or oil", "fr": "chaleur par unité de gaz ou de fioul"},
+      "value": 0.84,
+      "source": {
+        "en": "Method 3CL-DPE 2021, annex 1, copy: https://www.irilus-formation.fr/wp-content/uploads/2023/04/2021_02_17_-_dpe-arrete3-methode_logiciels_et_observatoire-annexe_1_methode_de_calcul_3cl-dpe_2021_.pdf: 0.841 for a standard boiler, part load",
+        "fr": "Méthode 3CL-DPE 2021, annexe 1, copie : https://www.irilus-formation.fr/wp-content/uploads/2023/04/2021_02_17_-_dpe-arrete3-methode_logiciels_et_observatoire-annexe_1_methode_de_calcul_3cl-dpe_2021_.pdf : 0,841 pour une chaudière standard, à charge partielle"
+      },
+      "assumption": {"en": "Every boiler replaced is an old one.", "fr": "Chaque chaudière remplacée est ancienne."}
+    },
+    {
+      "name": "new_boiler_efficiency",
+      "role": "cost",
+      "label": {"en": "Heat given by a new boiler", "fr": "Chaleur donnée par une chaudière neuve"},
+      "unit": {"en": "heat per unit of gas or oil", "fr": "chaleur par unité de gaz ou de fioul"},
+      "by": "heating",
+      "value": {"gas": 1.06, "oil": 1.02},
+      "source": {
+        "en": "Method 3CL-DPE 2021, annex 1, copy: https://www.irilus-formation.fr/wp-content/uploads/2023/04/2021_02_17_-_dpe-arrete3-methode_logiciels_et_observatoire-annexe_1_methode_de_calcul_3cl-dpe_2021_.pdf: condensing boiler from 2016",
+        "fr": "Méthode 3CL-DPE 2021, annexe 1, copie : https://www.irilus-formation.fr/wp-content/uploads/2023/04/2021_02_17_-_dpe-arrete3-methode_logiciels_et_observatoire-annexe_1_methode_de_calcul_3cl-dpe_2021_.pdf : chaudière à condensation depuis 2016"
+      }
+    },
+    {
+      "name": "heat_pump_efficiency",
+      "role": "cost",
+      "label": {"en": "Heat given by a heat pump", "fr": "Rendement d'une pompe à chaleur"},
+      "unit": {"en": "heat per unit of electricity", "fr": "chaleur par unité d'électricité"},
+      "value": 3,
+      "source": {
+        "en": "Method 3CL-DPE 2021, annex 1, copy: https://www.irilus-formation.fr/wp-content/uploads/2023/04/2021_02_17_-_dpe-arrete3-methode_logiciels_et_observatoire-annexe_1_methode_de_calcul_3cl-dpe_2021_.pdf: 2.8 to 3.2 for air to water, from 2017",
+        "fr": "Méthode 3CL-DPE 2021, annexe 1, copie : https://www.irilus-formation.fr/wp-content/uploads/2023/04/2021_02_17_-_dpe-arrete3-methode_logiciels_et_observatoire-annexe_1_methode_de_calcul_3cl-dpe_2021_.pdf : 2,8 à 3,2 pour l'air-eau, depuis 2017"
+      }
+    },
+    {
+      "name": "wood_efficiency",
+      "role": "cost",
+      "label": {"en": "Heat given by a wood stove", "fr": "Rendement d'un poêle à bois"},
+      "unit": {"en": "heat per unit of wood", "fr": "chaleur par unité de bois"},
+      "value": 0.8,
+      "source": {
+        "en": "Method 3CL-DPE 2021, annex 1, copy: https://www.irilus-formation.fr/wp-content/uploads/2023/04/2021_02_17_-_dpe-arrete3-methode_logiciels_et_observatoire-annexe_1_methode_de_calcul_3cl-dpe_2021_.pdf: 0.75 with logs, 0.87 with pellets, from 2018-2020",
+        "fr": "Méthode 3CL-DPE 2021, annexe 1, copie : https://www.irilus-formation.fr/wp-content/uploads/2023/04/2021_02_17_-_dpe-arrete3-methode_logiciels_et_observatoire-annexe_1_methode_de_calcul_3cl-dpe_2021_.pdf : 0,75 avec des bûches, 0,87 avec des granulés, depuis 2018-2020"
+      },
+      "assumption": {"en": "Between the two.", "fr": "Entre les deux."}
+    },
+    {
+      "name": "gas_heat",
+      "role": "cost",
+      "label": {"en": "Energy in one m³ of gas", "fr": "Énergie d'un m³ de gaz"},
+      "unit": {"en": "MWh, net", "fr": "MWh PCI"},
+      "value": 0.010366,
+      "source": {
+        "en": "OFEV, Facteurs d'émission de CO2, January 2026, table 2, 2025: 0.0484 TJ/t x 0.771 kg/m³, as for the CO2 of gas",
+        "fr": "OFEV, Facteurs d'émission de CO2, janvier 2026, tableau 2, 2025 : 0,0484 TJ/t x 0,771 kg/m³, comme pour le CO2 du gaz"
+      }
+    },
+    {
+      "name": "oil_heat",
+      "role": "cost",
+      "label": {"en": "Energy in one litre of heating oil", "fr": "Énergie d'un litre de fioul"},
+      "unit": {"en": "MWh, net", "fr": "MWh PCI"},
+      "value": 0.009998,
+      "source": {
+        "en": "OFEV, Facteurs d'émission de CO2, January 2026, table 1: 0.0429 TJ/t x 0.839 t/m³, as for the CO2 of heating oil",
+        "fr": "OFEV, Facteurs d'émission de CO2, janvier 2026, tableau 1 : 0,0429 TJ/t x 0,839 t/m³, comme pour le CO2 du fioul"
+      }
+    },
+    {
+      "name": "heating_sensitivity",
+      "role": "reaction",
+      "label": {
+        "en": "How a cost of 1,000 euros changes the choice of a heating system",
+        "fr": "Effet d'un coût de 1 000 euros sur le choix d'un chauffage"
+      },
+      "unit": {"en": "change in log-odds", "fr": "variation du logit"},
+      "value": -0.0964,
+      "source": {
+        "en": "CIRED, model Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/stated_preferences_heater.csv",
+        "fr": "CIRED, modèle Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/stated_preferences_heater.csv"
+      },
+      "assumption": {
+        "en": "It comes from a survey on intentions, not from purchases, and is the same for every tenth.",
+        "fr": "Vient d'une enquête sur des intentions, pas d'achats observés, et vaut pour chaque dixième."
+      }
+    },
+    {
+      "name": "aid_weight",
+      "role": "reaction",
+      "label": {
+        "en": "What one euro of aid counts in the choice, for one euro of price",
+        "fr": "Poids d'un euro d'aide dans le choix, pour un euro de prix"
+      },
+      "unit": {"en": "euros of price", "fr": "euros de prix"},
+      "value": 1,
+      "source": {"en": "No source: an assumption", "fr": "Pas de source : une hypothèse"},
+      "assumption": {
+        "en": "Buyers look at what they pay in the end. The survey behind the sensitivity finds that aid counts more: 1.73.",
+        "fr": "L'acheteur regarde ce qu'il paie à la fin. L'enquête d'où vient la sensibilité trouve que l'aide compte plus : 1,73."
+      }
+    },
+    {
+      "name": "heating_interest_rate",
+      "role": "reaction",
+      "label": {
+        "en": "Interest rate applied to future energy costs",
+        "fr": "Taux d'intérêt appliqué aux coûts futurs de l'énergie"
+      },
+      "unit": {"en": "% a year", "fr": "% par an"},
+      "value": [19, 19, 10.3, 10.3, 5.2, 5.2, 5.2, 5.2, 3.2, 3.2],
+      "source": {
+        "en": "CIRED, model Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/present_discount_rate.csv",
+        "fr": "CIRED, modèle Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/present_discount_rate.csv"
+      }
+    },
+    {
+      "name": "heating_years",
+      "role": "reaction",
+      "label": {"en": "Years a heating system lasts", "fr": "Durée de vie d'un chauffage"},
+      "unit": {"en": "years", "fr": "ans"},
+      "value": 17,
+      "source": {
+        "en": "Ministry in charge of energy, energy savings certificates, sheets BAR-TH-104 and BAR-TH-106",
+        "fr": "Ministère chargé de l'énergie, certificats d'économies d'énergie, fiches BAR-TH-104 et BAR-TH-106"
+      }
+    },
+    {
+      "name": "landlords",
+      "role": "barrier",
+      "label": {
+        "en": "Rented homes where who chooses the system does not count the bill, because the tenant pays it",
+        "fr": "Logements loués où celui qui choisit le chauffage ne compte pas la facture, parce que le locataire la paie"
+      },
+      "unit": {"en": "% of rented homes", "fr": "% des logements loués"},
+      "value": 100,
+      "source": {
+        "en": "No source found: an assumption, tested on all its range",
+        "fr": "Aucune source trouvée : une hypothèse, testée sur toute sa plage"
+      },
+      "assumption": {"en": "All landlords, private and social.", "fr": "Tous les bailleurs, privés et sociaux."}
+    },
+    {
+      "name": "aid_unknown",
+      "role": "barrier",
+      "label": {
+        "en": "Households that choose without knowing the public aid",
+        "fr": "Ménages qui choisissent sans connaître les aides publiques"
+      },
+      "unit": {"en": "% of households", "fr": "% des ménages"},
+      "value": 19,
+      "source": {
+        "en": "SDES, survey Trelo 2023, houses, figure 44, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline: 19.3 % of those who did not ask for aid did not know it",
+        "fr": "SDES, enquête Trelo 2023, maisons, figure 44, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline : 19,3 % de ceux qui n'ont pas demandé d'aide ne la connaissaient pas"
+      },
+      "assumption": {
+        "en": "The same share for all, those who asked included.",
+        "fr": "La même part pour tous, y compris ceux qui en ont demandé."
+      }
+    }
+  ],
+  "variants": [
+    {
+      "name": "heating_replaced_more",
+      "label": {"en": "Heating systems are replaced more often", "fr": "Les chauffages sont remplacés plus souvent"},
+      "source": {
+        "en": "SDES, survey Trelo 2023: 27% of 12.7 million works from 2020 to 2023, for about 16.7 million houses, is 5.1% a year",
+        "fr": "SDES, enquête Trelo 2023 : 27 % de 12,7 millions de travaux de 2020 à 2023, pour environ 16,7 millions de maisons, soit 5,1 % par an"
+      },
+      "set": {"replaced": 5.1}
+    },
+    {
+      "name": "heating_kept_more",
+      "set": {
+        "heat_pump_chosen": {"gas": 7.58, "oil": 62.04},
+        "wood_chosen": {"gas": 2.53, "oil": 22.63},
+        "electric_chosen": {"gas": 0.79, "oil": 3.65}
+      },
+      "label": {
+        "en": "As many owners keep gas in houses as in flats with their own system",
+        "fr": "Les propriétaires gardent le gaz dans les maisons aussi souvent que dans les appartements à chauffage individuel"
+      },
+      "source": {
+        "en": "SDES, survey Trelo 2023, flats, figure 8, https://www.statistiques.developpement-durable.gouv.fr/media/9912/download?inline",
+        "fr": "SDES, enquête Trelo 2023, appartements, figure 8, https://www.statistiques.developpement-durable.gouv.fr/media/9912/download?inline"
+      }
+    },
+    {
+      "name": "heating_buyers_low",
+      "label": {
+        "en": "Heating buyers react less to costs",
+        "fr": "Les acheteurs de chauffages réagissent moins aux coûts"
+      },
+      "source": {
+        "en": "Achtnicht, Do Environmental Benefits Matter?, ZEW Discussion Paper 10-094, 2010, table 4, West Germany",
+        "fr": "Achtnicht, Do Environmental Benefits Matter?, ZEW Discussion Paper 10-094, 2010, tableau 4, Allemagne de l'Ouest"
+      },
+      "set": {"heating_sensitivity": -0.0401}
+    },
+    {
+      "name": "heating_buyers_high",
+      "label": {
+        "en": "Heating buyers react more to costs",
+        "fr": "Les acheteurs de chauffages réagissent plus aux coûts"
+      },
+      "source": {
+        "en": "Stolyarova, Le Cadre, Osso and Allibe, Stated Preferences for Space Heating Investment, 2015, table 4, https://ecomod.net/system/files/Stolyarova_heating_inv_V3.pdf, flats",
+        "fr": "Stolyarova, Le Cadre, Osso et Allibe, Stated Preferences for Space Heating Investment, 2015, tableau 4, https://ecomod.net/system/files/Stolyarova_heating_inv_V3.pdf, appartements"
+      },
+      "set": {"heating_sensitivity": -0.172}
+    },
+    {
+      "name": "aid_counts_more",
+      "set": {"aid_weight": 1.73},
+      "label": {
+        "en": "Aid counts more than the price in the choice of a heating system",
+        "fr": "L'aide compte plus que le prix dans le choix d'un chauffage"
+      },
+      "source": {
+        "en": "CIRED, model Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/stated_preferences_heater.csv: 0.167 for 1,000 EUR of aid, 0.0964 for 1,000 EUR of price",
+        "fr": "CIRED, modèle Res-IRF 4, https://github.com/CIRED/Res-IRF4, project/input/investment/stated_preferences_heater.csv : 0,167 pour 1 000 euros d'aide, 0,0964 pour 1 000 euros de prix"
+      }
+    },
+    {
+      "name": "landlords_count_bills",
+      "set": {"landlords": 0},
+      "label": {
+        "en": "Every landlord counts the bill of the tenant",
+        "fr": "Chaque bailleur compte la facture du locataire"
+      },
+      "source": {"en": "The other end of what is possible", "fr": "L'autre extrémité de ce qui est possible"}
+    },
+    {
+      "name": "aid_less_known",
+      "set": {"aid_unknown": 54},
+      "label": {"en": "The public aid is less known", "fr": "Les aides publiques sont moins connues"},
+      "source": {
+        "en": "SDES, survey Trelo 2023, houses, figure 42, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline: 46 % of households that did works know MaPrimeRénov'",
+        "fr": "SDES, enquête Trelo 2023, maisons, figure 42, https://www.statistiques.developpement-durable.gouv.fr/media/9929/download?inline : 46 % des ménages qui ont fait des travaux connaissent MaPrimeRénov'"
+      }
+    },
+    {
+      "name": "aid_partly_paid",
+      "label": {
+        "en": "Energy suppliers pay 30% less than the value of the certificates",
+        "fr": "Les fournisseurs d'énergie versent 30 % de moins que la valeur des certificats"
+      },
+      "source": {
+        "en": "Ministry, letter on certificates, November 2026, page 8, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf: our calculation",
+        "fr": "Ministère, lettre d'information CEE, novembre 2026, page 8, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11%20lettre%20d%27infos%20CEE%20vf.pdf : notre calcul"
+      },
+      "set": {"certificate_price": {"very modest": 9.1, "modest": 9.1, "intermediate": 5.6, "higher": 5.6}}
+    },
+    {
+      "name": "aid_at_market_price",
+      "label": {
+        "en": "Energy suppliers pay the whole market price of the certificates",
+        "fr": "Les fournisseurs d'énergie versent tout le prix de marché des certificats"
+      },
+      "source": {
+        "en": "Ministry, note of 13 November 2026, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11-13%20Flash%20Info%20Indices%20de%20prix%20%C3%A0%20terme.pdf: certificates traded in October 2026, to be delivered in 2027",
+        "fr": "Ministère, note du 13 novembre 2026, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11-13%20Flash%20Info%20Indices%20de%20prix%20%C3%A0%20terme.pdf : certificats échangés en octobre 2026, à livrer en 2027"
+      },
+      "set": {"certificate_price": {"very modest": 17.06, "modest": 17.06, "intermediate": 8.92, "higher": 8.92}}
+    },
+    {
+      "name": "heat_pumps_less_efficient",
+      "label": {
+        "en": "Every heat pump has a seasonal efficiency under 140%",
+        "fr": "Toutes les pompes à chaleur ont une efficacité saisonnière sous 140 %"
+      },
+      "source": {
+        "en": "Ministry, sheet BAR-TH-171, https://www.ecologie.gouv.fr/sites/default/files/documents/BAR-TH-171%20vA78.4%20%C3%A0%20compter%20du%2001-01-2026_1.pdf",
+        "fr": "Ministère, fiche BAR-TH-171, https://www.ecologie.gouv.fr/sites/default/files/documents/BAR-TH-171%20vA78.4%20%C3%A0%20compter%20du%2001-01-2026_1.pdf"
+      },
+      "set": {"certificates": 90.9}
+    },
+    {
+      "name": "heat_pumps_more_efficient",
+      "label": {
+        "en": "Every heat pump has a seasonal efficiency of 140% or more",
+        "fr": "Toutes les pompes à chaleur ont une efficacité saisonnière de 140 % ou plus"
+      },
+      "source": {
+        "en": "Ministry, sheet BAR-TH-171, https://www.ecologie.gouv.fr/sites/default/files/documents/BAR-TH-171%20vA78.4%20%C3%A0%20compter%20du%2001-01-2026_1.pdf",
+        "fr": "Ministère, fiche BAR-TH-171, https://www.ecologie.gouv.fr/sites/default/files/documents/BAR-TH-171%20vA78.4%20%C3%A0%20compter%20du%2001-01-2026_1.pdf"
+      },
+      "set": {"certificates": 109.2}
+    },
+    {
+      "name": "paris_ceilings",
+      "label": {
+        "en": "Every home has the income ceilings of the Paris region",
+        "fr": "Tous les logements ont les plafonds de revenu d'Île-de-France"
+      },
+      "source": {
+        "en": "Order of 8 December 2026, NOR ECOR2633054A, official journal of 10 December 2026, article 3, https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261210-013632.tar.gz. Same figures on the page of the ministry, https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage",
+        "fr": "Arrêté du 8 décembre 2026, NOR ECOR2633054A, Journal officiel du 10 décembre 2026, article 3, https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261210-013632.tar.gz. Mêmes chiffres sur la page du ministère, https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage"
+      },
+      "set": {
+        "very_modest_ceiling": {"1": 24031, "2": 35270, "3": 42357, "4": 49455, "5": 56580, "6": 63696, "7": 70812, "8": 77928},
+        "modest_ceiling": {"1": 29253, "2": 42933, "3": 51564, "4": 60208, "5": 68877, "6": 77540, "7": 86203, "8": 94866},
+        "intermediate_ceiling": {"1": 40851, "2": 60051, "3": 71846, "4": 84562, "5": 96817, "6": 109074, "7": 121331, "8": 133588}
+      }
+    }
+  ],
+  "assumptions": [
+    {
+      "en": "Rules in force on 11 December 2026, page of the ministry read on 31 December 2026 (https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage), in every simulated year. The State paid this aid until 10 December; energy suppliers have paid it since, and pass its cost on to energy prices, which is not counted. Check what applies when you read this.",
+      "fr": "Règles en vigueur le 11 décembre 2026, page du ministère consultée le 31 décembre 2026 (https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage), pour chaque année simulée. L'État payait cette aide jusqu'au 10 décembre ; les fournisseurs d'énergie la paient depuis, et en reportent le coût sur le prix de l'énergie, ce qui n'est pas compté. Vérifiez ce qui s'applique quand vous lisez ces lignes."
+    },
+    {
+      "en": "The income ceilings are those of 2026 and look at incomes of 2024, in every simulated year. From 1 January 2027 they are 3.1% higher and look at incomes of 2025 (order of 17 December 2026, NOR ECOR2632298A, https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261227-004758.tar.gz): the same homes are under them if incomes rose as much.",
+      "fr": "Les plafonds de revenu sont ceux de 2026 et regardent les revenus de 2024, pour chaque année simulée. Au 1er janvier 2027, ils augmentent de 3,1 % et regardent les revenus de 2025 (arrêté du 17 décembre 2026, NOR ECOR2632298A, https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261227-004758.tar.gz) : les mêmes logements passent dessous si les revenus ont augmenté d'autant."
+    },
+    {
+      "en": "Without a policy, owners go on choosing as in 2022 and 2023, with the prices of these years. This level is not a forecast: with the same amounts for an air to water heat pump, the State paid for 148,800 heat pumps in 2023 and 66,600 in 2024. Costs alone explain little of the rise of heat pumps since 2019: see validation/heating_france.",
+      "fr": "Sans politique, les propriétaires continuent de choisir comme en 2022 et 2023, aux prix de ces années. Ce niveau n'est pas une prévision : avec les mêmes montants pour une pompe à chaleur air-eau, l'État a aidé 148 800 pompes à chaleur en 2023 et 66 600 en 2024. Les coûts seuls expliquent peu la hausse des pompes à chaleur depuis 2019 : voir validation/heating_france."
+    },
+    {
+      "en": "Only houses heated with gas or oil choose a new system. Flats, and homes heated with wood or electricity, keep theirs.",
+      "fr": "Seules les maisons chauffées au gaz ou au fioul choisissent un nouveau chauffage. Les appartements, et les logements chauffés au bois ou à l'électricité, gardent le leur."
+    },
+    {
+      "en": "Homes are those of the population until 2023, then boilers are replaced every year at this rate. A run that starts in 2027 has fewer old boilers left.",
+      "fr": "Les logements sont ceux de la population jusqu'en 2023, puis des chaudières sont remplacées chaque année à ce rythme. Une simulation qui commence en 2027 trouve moins d'anciennes chaudières."
+    },
+    {
+      "en": "Left out: ground heat pumps, which cost and receive more; the offers with a contract of three years, which add to the certificates; the aid for wood boilers; large renovations; works on roofs, walls and windows, which the State no longer pays one by one.",
+      "fr": "Ne sont pas comptés : les pompes à chaleur géothermiques, plus chères et plus aidées ; les offres intégrées avec un contrat de trois ans, qui s'ajoutent aux certificats ; l'aide aux chaudières à bois ; les rénovations d'ampleur ; les travaux sur les toits, les murs et les fenêtres, que l'État ne finance plus par geste."
+    }
+  ],
+  "check": {
+    "en": "With the aid of 2022 and 2023, this model gives 58,400 heat pumps a year with an aid of the State, against 137,100 published by SDES: 57% fewer. It only counts those that replace a gas or oil boiler. Numbers and total costs can therefore be too low by more than half. The mean aid for one heat pump is right within 3%.",
+    "fr": "Avec les aides de 2022 et 2023, ce modèle donne 58 400 pompes à chaleur aidées par l'État par an, contre 137 100 publiées par le SDES : 57 % de moins. Il ne compte que celles qui remplacent une chaudière au gaz ou au fioul. Les nombres et les coûts totaux peuvent donc être trop bas de plus de moitié. L'aide moyenne par pompe, elle, est juste à 3 % près."
+  },
+  "by_group": {
+    "en": "Do not compare tenths. Against the SDES figures of 2024, this model gives too many aided heat pumps to tenths 5 to 7 and none to tenths 9 and 10, which made 8% of the files. The mean aid is 10% too low in tenth 6 and 48% too high in tenth 10.",
+    "fr": "Ne comparez pas les dixièmes. Par rapport aux chiffres du SDES pour 2024, ce modèle donne trop de pompes à chaleur aidées aux dixièmes 5 à 7 et aucune aux dixièmes 9 et 10, qui faisaient 8 % des dossiers. L'aide moyenne est trop basse de 10 % dans le dixième 6 et trop haute de 48 % dans le dixième 10."
+  },
+  "words": {
+    "persons": {"en": "number of persons", "fr": "nombre de personnes"},
+    "1": {"en": "1 person", "fr": "1 personne"},
+    "2": {"en": "2 persons", "fr": "2 personnes"},
+    "3": {"en": "3 persons", "fr": "3 personnes"},
+    "4": {"en": "4 persons", "fr": "4 personnes"},
+    "5": {"en": "5 persons", "fr": "5 personnes"},
+    "6": {"en": "6 persons", "fr": "6 personnes"},
+    "7": {"en": "7 persons", "fr": "7 personnes"},
+    "8": {"en": "8 persons or more", "fr": "8 personnes ou plus"},
+    "aid_class": {"en": "income class of the aid", "fr": "catégorie de revenu de l'aide"},
+    "very modest": {"en": "very modest incomes", "fr": "revenus très modestes"},
+    "modest": {"en": "modest incomes", "fr": "revenus modestes"},
+    "intermediate": {"en": "intermediate incomes", "fr": "revenus intermédiaires"},
+    "higher": {"en": "higher incomes", "fr": "revenus supérieurs"},
+    "gas": {"en": "old gas boiler", "fr": "chaudière au gaz ancienne"},
+    "oil": {"en": "old oil boiler", "fr": "chaudière au fioul ancienne"},
+    "new boiler": {"en": "boiler bought during the simulation", "fr": "chaudière achetée pendant la simulation"}
+  }
+}
