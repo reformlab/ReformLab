@@ -155,6 +155,43 @@ class EnergyVoucherParameters(PolicyParameters, policy_type="energy_voucher"):
 
 
 @dataclass(frozen=True)
+class PurchaseAidParameters(PolicyParameters, policy_type="purchase_aid"):
+    """An aid for what households buy or for works at home, or another change of what an option costs them.
+
+    ``decision``: the id of the decision that it changes, such as "solar_panels". The households of the run
+    then take this decision.
+    ``changes``: the new values by name, such as {"small_aid": 1000}, for all the years simulated. The others
+    stay as today, with the aid that already exists. A value is one number for all, or ten numbers, one for
+    each tenth of households from the lowest incomes, or {"value": {"owner": 1000, "tenant": 0},
+    "by": "tenure"}, one for each value of a column or of a class. {"value": 30, "percent_of": "small_price"}
+    is 30 % of another value.
+    """
+
+    rate_schedule: dict[int, float] = field(default_factory=dict)  # not used: the same for all years
+    decision: str = ""
+    changes: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        _refuse_unread(
+            self,
+            ("rate_schedule", "exemptions", "thresholds", "covered_categories"),
+            Text("An aid for a purchase", "Une aide à l'achat"),
+            Text("Give decision and changes only", "Donnez seulement decision et changes"),
+        )
+        for name in ("decision", "changes"):
+            if not getattr(self, name):
+                raise PolicyError(
+                    Text("This aid would change nothing", "Cette aide ne changerait rien"),
+                    Text(f"It has no '{name}'", f"Elle n'a pas de « {name} »"),
+                    Text(
+                        "Choose a decision, such as solar_panels, and give another value to a cost",
+                        "Choisissez une décision, comme solar_panels, et donnez une autre valeur à un coût",
+                    ),
+                    invalid_fields=(f"policy.{name}",),
+                )
+
+
+@dataclass(frozen=True)
 class PolicyConfig:
     """A policy, and the name that messages and results give it."""
 

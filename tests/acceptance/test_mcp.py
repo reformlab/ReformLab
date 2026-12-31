@@ -98,7 +98,7 @@ def test_every_way_to_pay_a_rise_back_is_tried_from_one_example() -> None:
 
 
 def test_the_effect_on_what_households_own_has_its_own_range() -> None:
-    study = _STUDY | {"population": "fr-deciles-2017", "end_year": 2036, "investment_decisions": True}
+    study = _STUDY | {"population": "fr-deciles-2017", "end_year": 2036, "decisions": ["car", "heating"]}
     answer = ask("simulate", **study, vary={"tax.rate_schedule": [44.6, 150]})
     law, high = (run["equipment"]["electric_cars"] for run in answer["runs"])
     assert law["effect"] == [0, 0, 0]
@@ -112,8 +112,9 @@ def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None
     listed = ask("list_policies_and_populations")["decision_examples"]["solar_panels"]
     assert listed["can_change"]["small_aid"]["value"] == 0
 
-    study = {"population": "fr-types-2019", "start_year": 2026, "decisions": ["solar_panels"]}
-    aids = {f"solar_panels.{size}_aid": [0, 1000] for size in ("small", "large")}
+    aid = {"policy": "aid-solar-panels", "name": "aid"}
+    study = {"population": "fr-types-2019", "start_year": 2026, "policies": [aid]}
+    aids = {f"aid.changes.{size}_aid": [0, 1000] for size in ("small", "large")}
     nothing, _, _, both = ask("simulate", **study, vary=aids)["runs"]
     assert nothing["aid_cost"] == [0, 0, 0] == nothing["budget"]
 
@@ -132,9 +133,8 @@ def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None
     assert aid["state"]["cost"] == both["aid_cost"] == [107, 104, 111]
     assert aid["state"]["cost_per_more"] == [22561, 11875, 43928]
 
-    assert ask("read_run", run_id=both["run_id"])["decision_changes"] == {
-        "solar_panels": {"small_aid": 1000, "large_aid": 1000}
-    }
+    (policy,) = ask("read_run", run_id=both["run_id"])["policies"]
+    assert policy["parameters"]["changes"] == {"small_aid": 1000, "large_aid": 1000}
 
 
 def test_an_assistant_writes_another_decision_from_the_example() -> None:
@@ -142,15 +142,22 @@ def test_an_assistant_writes_another_decision_from_the_example() -> None:
     assert "sales_if_10_percent_cheaper" in given["format"]
     mine = given["decision"] | {"id": "mine", "who": {"dwelling": ["flat"], "panels": ["none"]}}
     study = {"population": "fr-types-2019", "start_year": 2026, "decisions": [mine]}
-    run = ask("simulate", **study, decision_changes={"mine": {"small_aid": 1000}})["runs"][0]
+
+    def aid(amount: float) -> dict[str, Any]:
+        parameters = {"decision": "mine", "changes": {"small_aid": amount}}
+        return {"policies": [{"policy": "purchase_aid", "parameters": parameters}]}
+
+    run = ask("simulate", **study, **aid(1000))["runs"][0]
     assert run["choices"]["mine"]["options"]["small"]["more"][0] > 0
     by_size = ask("read_run", run_id=run["run_id"], group_by="surface_band")["choices"]
     assert "large" in by_size["120 m2 or more"]["mine"]["options"]
     assert by_size["30 to 39 m2"]["mine"]["options"]["large"]["after"] == 0
 
-    refused = ask("simulate", **study, decision_changes={"mine": {"small_aid": 20_000}})
+    refused = ask("simulate", **study, **aid(20_000))
     assert "more than its price, 9,000 EUR" in refused
     assert "There is no example with this name" in ask("describe_decision", decision="boat")
+
+
 def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> None:
     law = ask("list_policies_and_populations")["law_in_force"]
     assert [*law["carbon_tax"]["policy"]["rate_schedule"].values()] == [44.6]
@@ -270,7 +277,7 @@ def test_a_mistake_is_refused_with_its_reason_before_anything_runs() -> None:
         "There is no parameter with this name": {"policies": [misspelt]},
         "`vary` cannot try 'taxe.rate_schedule'": {"vary": {"taxe.rate_schedule": [1]}},
         "library (fr-deciles-2017, ": {"population": "fr-2050"},
-        "2017' (fr-deciles-2017), or run without": {"investment_decisions": True},
+        "solar_panels, or a population that describes it": {"decisions": ["car", "heating"]},
         "The table cannot be saved": {"save_table": "../../table"},
         "It has no argument 'compared_with'": {"compared_with": "none"},
         "start_year: Input should be a valid integer": {"start_year": "soon"},

@@ -32,7 +32,7 @@
   "end_year": 2019,
   "population_id": "fr-foyers-2019",
   "compare_with": "current_law",
-  "investment_decisions": false,
+  "decisions": [],
   "keep": "households",
   "group_by": []
 }

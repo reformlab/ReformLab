@@ -94,7 +94,8 @@ class Policies:
     Attributes:
         prices: What they add to the price of energy, each year.
         decisions: The same decisions, with the costs and the barriers that the policies set.
-        classes: The class of each household in these decisions: a policy can move the limits of a class.
+        classes: What these decisions read of each household and the others do not: a policy can move the
+            limits of a class, or give an aid by the values of another column.
     """
 
     prices: Mapping[int, Prices]
@@ -135,6 +136,35 @@ class Choice:
     deciders: np.ndarray
     before: Sequence[np.ndarray]
     after: Sequence[np.ndarray]
+
+
+@dataclass(frozen=True)
+class Cost:
+    """What an option costs in EUR, on average: its price, the aid of each payer, and the bills of a year.
+
+    None: the decision does not give it. It is then part of what the share says.
+    """
+
+    price: float | None
+    aid: Mapping[str, float]
+    bill: float | None
+
+
+@dataclass(frozen=True)
+class Offer:
+    """What an option is for those who have to choose in a year.
+
+    ``deciders``: how many choose, or how many cars they choose. ``share``: how many of them take this option
+    today. The costs are means over those who can take it, None when nobody can.
+    """
+
+    decision: Decision
+    way: Way
+    option: Option
+    deciders: float
+    share: float
+    today: Cost | None
+    with_policies: Cost | None
 
 
 class Model:
@@ -251,6 +281,46 @@ class Model:
                 count = len(way.options)
                 yield Choice(decision, way, deciders, taken[:count], taken[count:])
             situations = self._decide(decision, situations, without)
+
+    def offers(self, year: int, law: Path, policies: Policies) -> Iterator[Offer]:
+        """Say what each option costs those who choose in a year, without the policies then with them."""
+        situations = law.situations[year]
+        without = Year(year, situations, law)
+        for decision, changed in zip(self.decisions, policies.decisions, strict=True):
+            rows = situations.where(decision.who.met(situations))
+            for way, changed_way in zip(decision.ways, changed.ways, strict=True):
+                count = _deciders(decision, way, rows)
+                shares = count @ self.chances(decision, way, rows, without) / count.sum()
+                billed = bool(decision.prices) or any(option.bill is not ZERO for option in way.options)
+                for i, (option, new) in enumerate(zip(way.options, changed_way.options, strict=True)):
+                    able = np.where(option.only_if.met(rows), count, 0)
+                    today = self._cost(decision, option, rows, {}, able, billed)
+                    applied, prices = policies.applied(rows), policies.prices[year]
+                    after = self._cost(changed, new, applied, prices, able, billed)
+                    yield Offer(decision, way, option, float(count.sum()), float(shares[i]), today, after)
+            situations = self._decide(decision, situations, without)
+
+    def _cost(
+        self,
+        decision: Decision,
+        option: Option,
+        rows: Situations,
+        added: Prices,
+        weight: np.ndarray,
+        billed: bool,
+    ) -> Cost | None:
+        if not weight.any():
+            return None
+
+        def mean(amounts: np.ndarray) -> float:
+            return float(np.average(amounts, weights=weight))
+
+        given = option.price is not ZERO or not option.sets  # to take nothing costs nothing
+        return Cost(
+            mean(option.price.read(rows)) if given else None,
+            {payer: mean(aid.read(rows)) for payer, aid in option.aid.items()},
+            mean(self._bill(decision, option, rows, added)) if billed else None,
+        )
 
     def _split(self, owned: Owned, situations: Situations) -> Situations:
         """Split each average household between the things it may own, and give each part what it burns."""

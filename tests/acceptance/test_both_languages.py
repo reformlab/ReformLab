@@ -41,7 +41,7 @@ _ENGLISH = {
 }
 _FRENCH = {"le", "la", "les", "des", "du", "et", "ménages", "par", "une", "est", "pour", "avec", "sur"}
 _AS_WRITTEN = {"title", "source", "licence", "published", "file", "url"}  # as their author wrote them
-_DATA = {"values", "rows"}  # what the table holds: the words for its values come next to them
+_DATA = {"values", "rows", "only_if"}  # what the table holds: the words for its values come next to them
 _TEMPLATE = "carbon-tax-flat-lump-sum-dividend"
 _TAX = {
     "name": "mine",
@@ -96,8 +96,7 @@ def _check(content: Any) -> int:
         ("/api/populations/fr-types-2019", 100),
         ("/api/populations/fr-foyers-2019", 80),
         ("/api/populations/fr-foyers-2019/preview", 15),
-        ("/api/populations/made-up-100/investment-decisions", 1),
-        ("/api/populations/fr-deciles-2017/investment-decisions", 70),
+        ("/api/decisions", 150),
         ("/api/populations/fr-types-2019/preview", 10),
         ("/api/runs/group-columns?population_id=fr-types-2019", 15),
         ("/api/runs/group-columns?population_id=fr-foyers-2019", 15),
@@ -112,7 +111,7 @@ def test_what_describes_policies_and_populations(api: TestClient, address: str, 
 def test_what_a_run_says(api: TestClient) -> None:
     """Its results, their range, and the assumptions that its manifest keeps."""
     name = {"en": "Carbon tax of 50 €", "fr": "Taxe carbone de 50 €"}
-    run = api.post("/api/runs", json={**_RUN, "portfolio_name": name, "investment_decisions": True}).json()
+    run = api.post("/api/runs", json={**_RUN, "portfolio_name": name, "decisions": ["car", "heating"]}).json()
 
     (listed,) = api.get("/api/results").json()
     assert listed["portfolio_name"] == name
@@ -199,11 +198,11 @@ _REFUSED: dict[str, tuple[str, dict[str, Any]]] = {
     "no groups": ("/api/runs", {**_RUN, "group_by": ["colour"]}),
     "purchases too early": (
         "/api/runs",
-        {**_RUN, "start_year": 2019, "investment_decisions": True},
+        {**_RUN, "start_year": 2019, "decisions": ["car", "heating"]},
     ),
     "purchases without cars": (
         "/api/runs",
-        {**_RUN, "population_id": "fr-types-2019", "investment_decisions": True},
+        {**_RUN, "population_id": "fr-types-2019", "decisions": ["car", "heating"]},
     ),
     "no such run": ("/api/indicators/effects", {"run_id": "missing"}),
     "one run to compare": ("/api/comparison", {"run_ids": ["missing"]}),

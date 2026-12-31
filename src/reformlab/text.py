@@ -81,7 +81,12 @@ def number(value: float, form: str = ",") -> Text:
 
 
 class Refusal(Exception):
-    """Something that cannot be done, for the person who asked: what, why, and how to fix it."""
+    """Something that cannot be done, for the person who asked: what, why, and how to fix it.
+
+    ``where`` is the place of the mistake in what they wrote, such as ``options.1.price``, when it is known.
+    """
+
+    where: str = ""
 
     def __init__(self, what: Text, why: Text, fix: Text, status_code: int = 422) -> None:
         self.what = what

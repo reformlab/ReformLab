@@ -207,14 +207,12 @@ def recorded_purchases(
     from reformlab.interfaces.api import load_population
     from reformlab.investment import recorded_run
     from reformlab.templates.policy_format import policy_from_dict
-    from reformlab.templates.schema import CarbonTaxParameters
 
     if population_path is None:
         raise ValueError("this run has investment decisions: give the population file it used")
     entries = policy.get("policies") or [{"policy": policy, "policy_type": policy.get("policy_type")}]
     policies = [policy_from_dict(entry["policy"], entry["policy_type"]) for entry in entries]
-    taxes = [tax for tax in policies if isinstance(tax, CarbonTaxParameters)]
-    return recorded_run(decisions, load_population(population_path).tables["default"], taxes, years)
+    return recorded_run(decisions, load_population(population_path).tables["default"], policies, years)
 
 
 def _differences(original: pa.Table, again: pa.Table, tolerance: float) -> list[str]:

@@ -34,7 +34,7 @@ from reformlab.server.models import (
     IndicatorRequest,
     IndicatorResponse,
 )
-from reformlab.server.routes.populations import parameters_of
+from reformlab.server.routes.decisions import parameters_of
 from reformlab.templates.energy_voucher import POPULATION, TAKE_UP, TAKE_UP_SOURCE
 from reformlab.text import Refusal, Text, said
 
@@ -68,6 +68,10 @@ _ONLY_THE_DECISIONS = Text(
     "own data.",
     "La fourchette vient des seules décisions des ménages : cette population ne documente aucune autre "
     "valeur de ses propres données.",
+)
+_NOT_THE_VOUCHER = Text(
+    "The range does not change the incomes, which decide who receives the energy voucher.",
+    "La fourchette ne change pas les revenus, qui décident de qui reçoit le chèque énergie.",
 )
 
 
@@ -321,7 +325,7 @@ def compute_sensitivity(
     from reformlab.templates.current_law import comparison_point, recorded_law
     from reformlab.templates.household_policies import POLICIES
     from reformlab.templates.policy_format import policy_from_dict
-    from reformlab.templates.schema import CarbonTaxParameters, PolicyConfig, TaxBenefitParameters
+    from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
     from reformlab.templates.sensitivity import (
         SENSITIVITY_FILE,
         concerning,
@@ -380,9 +384,10 @@ def compute_sensitivity(
                 for year, of_year in years_of(groups)
             }
         elif recorded_decisions:
-            taxes = [policy for policy in policies if isinstance(policy, CarbonTaxParameters)]
-            run = recorded_run(recorded_decisions, population, taxes, years)
-            outcomes = run.sensitivity(concerning(variants, taxes), reference)
+            run = recorded_run(recorded_decisions, population, policies, years)
+            # Another file of incomes has other households: the energy only
+            energy = [variant for variant in concerning(variants, policies) if not variant.data]
+            outcomes = run.sensitivity(energy, reference)
         else:
             variants = concerning(variants, policies)
             if not variants:
@@ -430,6 +435,9 @@ def compute_sensitivity(
                 }
             )
 
+    warnings = [] if documented else [_ONLY_THE_DECISIONS]
+    if recorded_decisions and any("incomes" in POLICIES[one.policy_type].depends_on for one in policies):
+        warnings.append(_NOT_THE_VOUCHER)
     answer = IndicatorResponse(
         indicator_type="sensitivity",
         data={key: [row[key] for row in rows] for key in rows[0]},
@@ -438,7 +446,7 @@ def compute_sensitivity(
             "compared_with": comparison_point(result.manifest.assumptions),
             "reading": "range of sensitivity to documented inputs, not a confidence interval",
         },
-        warnings=[] if documented else [_ONLY_THE_DECISIONS],
+        warnings=warnings,
     )
     try:
         store.save_range(body.run_id, answer.model_dump_json())

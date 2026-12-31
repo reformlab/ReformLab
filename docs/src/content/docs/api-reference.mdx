@@ -45,19 +45,53 @@ The answer has a `run_id`: send it to `/api/indicators/effects` for the change i
 
 Tenths sort households by income divided by their consumption units when the population has a column `consumption_units`, by income when it has not. The answer says which one in `tenths_by`.
 
+## An aid for a purchase
+
+An aid is a policy like a tax. It names a decision that households take, and gives another value to some of its costs. This one gives 1,000 euros for a small solar installation, and 30% of the price for a large one:
+
+```json
+{
+  "start_year": 2026,
+  "end_year": 2030,
+  "population_id": "fr-types-2019",
+  "policies": [
+    {
+      "name": "Aid for solar panels",
+      "policy_type": "purchase_aid",
+      "extra_params": {
+        "decision": "solar_panels",
+        "changes": {"small_aid": 1000, "large_aid": {"value": 30, "percent_of": "large_price"}}
+      }
+    }
+  ]
+}
+```
+
+`GET /api/decisions` lists the decisions, the values that can be changed in each one, and the populations that can take it. The effect is the difference with today, aid that already exists included. A new value is:
+
+- one number for everyone, or ten numbers, one for each tenth of households from the lowest incomes;
+- one number for each group of a column, with this column in `by`: `{"value": {"owner": 1000, "private tenant": 0}, "by": "tenure"}`;
+- a share of another value, in %, with this value in `percent_of`.
+
+An aid can be simulated with a carbon tax and with an energy voucher. Without a carbon tax among the policies, the one in force stays. `POST /api/runs/options` says what each option costs before and after the policies, before any run.
+
+`decisions` turns on a decision that no policy changes, by its id: `"decisions": ["car", "heating"]`. A carbon tax then changes what these households choose.
+
 ## A decision of your own
 
 A decision is a JSON object: who decides, between which options, at what cost, and how a cost changes the choice. [`solar_panels.json`](https://github.com/reformlab/reformlab/blob/master/src/reformlab/investment/examples/solar_panels.json) is a complete example: people in houses choose between nothing, a small and a large installation. Every number has a unit and a source, and one that has none is refused.
 
-Send it with a run, and say what the policy changes in it. Here an aid of 1,000 euros for the small installation and 2,000 for the large one. Without another policy, the carbon tax stays as it is:
+`POST /api/decisions` checks it: `{"written": {…}}`. When something is wrong, `where` gives the place, such as `options.1.price`. Then send it with a run, and an aid can name it:
 
 ```json
 {
   "start_year": 2026,
   "end_year": 2030,
   "population_id": "my-homes",
-  "decisions": [{"id": "solar_panels", "…": "…"}],
-  "decision_changes": {"solar_panels": {"small_aid": 1000, "large_aid": 2000}}
+  "decisions": [{"id": "my_panels", "…": "…"}],
+  "policies": [
+    {"name": "Aid", "policy_type": "purchase_aid", "extra_params": {"decision": "my_panels", "changes": {"small_aid": 1000}}}
+  ]
 }
 ```
 
@@ -73,7 +107,7 @@ An `aid` is one of these numbers, paid by the State. When others pay a part of i
 
 [`heating.json`](https://github.com/reformlab/reformlab/blob/master/examples/populations/fr-households-2019/decisions/heating.json) uses all of them: four heating systems, aid by income class from the State and from energy suppliers, ceilings and barriers. The head of [`reader.py`](https://github.com/reformlab/reformlab/blob/master/src/reformlab/investment/reader.py) describes every field.
 
-A policy can change a cost or a barrier. What households own, what they chose and how they react are read before it, and stay. Several decisions are taken in their order, after those of the population: a decision can then depend on what an earlier one gave, with `"who": {"car": ["electric"]}` for example.
+A policy can change a cost or a barrier. What households own, what they chose and how they react are read before it, and stay. Several decisions are taken in order: those of the population, the examples, then yours. A decision can then depend on what an earlier one gave, with `"who": {"car": ["electric"]}` for example.
 
 `/api/indicators/choices` gives one row for each year, option and group: the chance of the option `before` the policies and `after`, the `effect` between both with its range, and `weight`, the number of those who choose in the year. These are the same households, those who choose under the law. `more` is how many more take the option in the year, with its range: it also counts those who choose, or no longer have to, because of the years and the decisions before.
 
@@ -94,7 +128,8 @@ Every error says `what` happened, `why`, and how to `fix` it. A run saved by an 
 |---|---|
 | `POST /api/auth/login` | Gives the token of a session |
 | `POST /api/auth/logout` | Ends the session |
-| `POST /api/runs` | Simulates policies on a population. `policies` sends them, `portfolio_name` names a saved set, `template_name` a template. `investment_decisions` lets households take the decisions of the population, such as buying a car; `decisions` adds yours, and `decision_changes` says what the policies change in them. A year before the data of the population is refused. `keep` and `group_by` say what is saved |
+| `POST /api/runs` | Simulates policies on a population. `policies` sends them, `portfolio_name` names a saved set, `template_name` a template. `decisions` says what households decide, by id or as JSON. A year before the data of the population is refused. `keep` and `group_by` say what is saved |
+| `POST /api/runs/options` | For the same request as a run: what each option of each decision costs those who choose in the first year, today and with the policies |
 | `GET /api/runs/group-columns` | Columns of a population, `population_id`, that can group the results |
 | `POST /api/runs/memory-check` | Says if a run needs too much memory |
 | `GET /api/results` | Lists the saved runs: status, policies computed, years, population, number of rows |
@@ -124,5 +159,6 @@ Every error says `what` happened, `why`, and how to `fix` it. A run saved by an 
 | `GET /api/populations/{population_id}/preview` | Rows of the table |
 | `GET /api/populations/{population_id}/profile` | Distribution of each column |
 | `GET /api/populations/{population_id}/crosstab` | Two columns crossed, counted in rows or in households |
-| `GET /api/populations/{population_id}/investment-decisions` | Says if purchases can be simulated, with every value and its source |
+| `GET /api/decisions` | Lists what households can decide: options, values with their source, and the populations that can take each decision |
+| `POST /api/decisions` | Checks a decision written as JSON, `written`. `before` lists those that households take before it |
 | `GET /api/health` | Says that the server answers |

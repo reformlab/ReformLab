@@ -148,8 +148,6 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
             "very policies to cost."
         )
     manifest = result_of(run_id, cache, store).manifest
-    if decided := recorded_investment(manifest.assumptions):
-        about["decision_changes"] = decided["changes"]
     types = {policy["policy_type"] for policy in metadata.policies}
     limits += _limits(manifest, recipe_of(metadata.population_id), types)
     return Reading(run_id, about, rows, variants, limits)

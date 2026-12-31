@@ -52,7 +52,6 @@ _SHORTER_THAN_A_YEAR = ("month", "week", "weekday", "day")
 # answers each request in its own thread: computed there, two ranges asked together held 2.6 GB, not 1.6
 _ONE_AT_A_TIME = ThreadPoolExecutor(1, "openfisca")
 CANNOT_BE_COMPUTED = Text("A policy cannot be computed", "Une politique ne peut pas être calculée")
-KEEP_CARBON_TAXES = Text("Keep only carbon taxes", "Ne gardez que des taxes carbone")
 
 
 class OpenFiscaApiAdapter:

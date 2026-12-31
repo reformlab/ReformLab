@@ -95,6 +95,7 @@ POLICIES: dict[str, HouseholdPolicy] = {
         gives="energy_voucher",
         depends_on=("incomes",),
     ),
+    "purchase_aid": HouseholdPolicy(Text("aid for a purchase", "aide à l'achat")),
     "tax_benefit": HouseholdPolicy(Text("income tax", "impôt sur le revenu"), collects="income_tax"),
 }
 

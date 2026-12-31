@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from reformlab.templates.exceptions import PolicyError
+from reformlab.templates.purchase_aid import changes_by_decision
 from reformlab.templates.schema import EnergyVoucherParameters, PolicyConfig, TaxBenefitParameters
 from reformlab.text import Text, Written, in_both
 
@@ -42,6 +43,7 @@ class PolicyPortfolio:
                 ),
                 invalid_fields=("policies",),
             )
+        changes_by_decision([config.policy for config in self.policies])  # refuses two for the same value
         if len(types) > 1 and TaxBenefitParameters.policy_type in types:
             raise PolicyError(
                 Text(
