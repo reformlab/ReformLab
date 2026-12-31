@@ -70,6 +70,7 @@ it("a user gives 1,000 euros for solar panels, and reads what it costs, what it 
 
   await waitFor(() => { expect(main()).toHaveTextContent("Cost for the State in 2026€108 Mfrom €106 M to €113 M"); });
   expect(main()).toHaveTextContent("More purchases in 2026+4,800from +2,400 to +9,500");
+  expect(main()).toHaveTextContent("So a household that would have taken another one is counted too.");
   expect(main()).toHaveTextContent("at most €103 M");
   expect(main()).toHaveTextContent("Cost for the State of each one more€22,566");
   expect(main()).toHaveTextContent("Not verified: ReformLab has no official costing to compare this result with.");

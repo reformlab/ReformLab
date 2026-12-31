@@ -530,6 +530,7 @@ export const fr: Texts = {
     notState: "Certificats : ce n'est pas de l'argent de l'État",
     more: (first, last) => (first === last ? `Achats en plus en ${first}` : `Achats en plus de ${first} à ${last}`),
     moreInYear: (year, count) => `dont ${count} pour la seule année ${year}`,
+    moreOf: "Compte les options dont la politique change l'aide. Un ménage qui en aurait pris une autre y est donc compté aussi.",
     perMore: { state: "Coût pour l'État de chaque achat en plus", energy_suppliers: "Coût pour les fournisseurs d'énergie de chaque achat en plus" },
     perLess: { state: "Économie de l'État pour chaque achat en moins", energy_suppliers: "Économie des fournisseurs d'énergie pour chaque achat en moins" },
     since: (first) => `tous les coûts depuis ${first}`,

@@ -555,6 +555,7 @@ export const en = {
     notState: "Certificates: not money of the State",
     more: (first: number, last: number) => (first === last ? `More purchases in ${first}` : `More purchases from ${first} to ${last}`),
     moreInYear: (year: number, count: string) => `${count} of them in ${year} alone`,
+    moreOf: "Counts the options whose aid the policy changes. So a household that would have taken another one is counted too.",
     perMore: { state: "Cost for the State of each one more", energy_suppliers: "Cost for energy suppliers of each one more" },
     perLess: { state: "Saved by the State for each one less", energy_suppliers: "Saved by energy suppliers for each one less" },
     since: (first: number) => `all costs since ${first}`,
