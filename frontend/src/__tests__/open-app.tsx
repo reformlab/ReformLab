@@ -50,6 +50,7 @@ beforeEach(() => {
   answers = {
     "GET /api/health": {},
     "GET /api/templates": { templates: [] },
+    "GET /api/decisions": { decisions: [] },
     "GET /api/populations": { populations: [mockPopulation()] },
     "GET /api/portfolios": [],
     "GET /api/results": [],
@@ -86,7 +87,7 @@ export const click = async (name: string | RegExp) => { await userEvent.click(aw
 export const sentTo = (request: string) => sent.filter((one) => one.request === request).map((one) => one.body);
 
 /** What a run would send to the server now. */
-export const simulated = () => runRequest(loadScenario()!);
+export const simulated = () => runRequest(loadScenario()!, [], []);
 /** "Tax A €44.6, Tax B €50" in the first year simulated. */
 export const ratesOf = (policies: Pick<Policy, "name" | "rate_schedule">[]) =>
   policies.map(({ name, rate_schedule }) => `${say(name)} €${rate_schedule[2026]}`).join(", ");

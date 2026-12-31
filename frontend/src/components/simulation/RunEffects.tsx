@@ -2,11 +2,10 @@
 // Copyright 2026 Lucas Vivier
 /** What a run changes for households, with the range given by the documented inputs. */
 
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, Policy, SensitivityResponse } from "@/api/types";
 import {
-  aidOf,
   endsOf,
   paymentsText,
   type RangeColumn,
@@ -19,6 +18,8 @@ import {
   whoPays,
   wordsOf,
 } from "@/components/simulation/effects";
+import { Figure, FIGURES } from "@/components/simulation/Figure";
+import { RunChoices } from "@/components/simulation/RunChoices";
 import { RunEquipment } from "@/components/simulation/RunEquipment";
 import { RunViews } from "@/components/simulation/RunViews";
 import { FIRST_CHOICE } from "@/components/simulation/views";
@@ -27,7 +28,7 @@ import { Select } from "@/components/ui/select";
 import { say, t } from "@/language";
 import { reasonOf } from "@/utils/errors";
 import { formatCount, formatExact, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
-import { kindsOf } from "@/utils/policies";
+import { kindsOf, onlyAids } from "@/utils/policies";
 
 /** One of the figures at the top. */
 interface KeyFigure {
@@ -35,22 +36,6 @@ interface KeyFigure {
   column: RangeColumn;
   value: number;
   format: (value: number) => string;
-}
-
-/** `about` can be written on two lines, each kept whole. `warning` is what to know before reading the figure. */
-function Figure({ label, value, about, warning }: { label: string; value: string; about: string | null; warning?: string | null }) {
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 max-sm:last:odd:col-span-2">
-      <p className="text-xs text-slate-500">{label}</p>
-      <p className="text-lg font-semibold text-slate-900">{value}</p>
-      {about ? (
-        <p className="text-xs text-slate-500">
-          {about.split("\n").map((line, i) => <Fragment key={i}>{i > 0 ? " " : null}<span className="inline-block">{line}</span></Fragment>)}
-        </p>
-      ) : null}
-      {warning ? <p className="text-xs text-amber-800">{warning}</p> : null}
-    </div>
-  );
 }
 
 interface RunEffectsProps {
@@ -95,6 +80,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
   const { data, metadata } = effects;
   const words = wordsOf(metadata);
   const reform = metadata.compared_with === "tax_law";
+  const aids = onlyAids([metadata]);
   const { tax, onlyTax, voucher } = kindsOf(metadata.policy_types);
   const takeUp = metadata.energy_voucher?.take_up;
   const years = [...new Set(data.year)];
@@ -112,7 +98,9 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
   const average: KeyFigure[] = everyone
     ? [{ label: words.everyone, column: "mean_effect_d0", value: everyone.effect, format: signed }]
     : [];
-  const figures: KeyFigure[] = reform ? [
+  const figures: KeyFigure[] = aids ? (
+    metadata.aid_paid_by.state && budget !== null ? [{ label: t.choices.cost.state(year), column: "cost", value: -budget, format: formatTotal }] : []
+  ) : reform ? [
     ...(budget === null ? [] : [budget > 0
       ? { label: t.taxReform.gain, column: "budget" as const, value: budget, format: formatTotal }
       : { label: t.taxReform.cost, column: "cost" as const, value: -budget, format: formatTotal }]),
@@ -134,7 +122,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
   /** The first and the last tenth are read in the chart: the table of what gives a range has them too. */
   const ranged: KeyFigure[] = [
     ...figures,
-    ...(!reform && tenths.length > 1 ? [[sorted.lowest, tenths[0]] as const, [sorted.highest, tenths[tenths.length - 1]] as const] : []).map(
+    ...(!reform && !aids && tenths.length > 1 ? [[sorted.lowest, tenths[0]] as const, [sorted.highest, tenths[tenths.length - 1]] as const] : []).map(
       ([which, row]) => ({
         label: words.oneTenth(row.group, which),
         column: `mean_effect_d${row.group}` as const, value: row.effect, format: signed,
@@ -146,10 +134,14 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
   const costs = rangeOf(sensitivity, "cost", year);
   const outside = official !== null && costs !== null && (official.amount < costs[0] || official.amount > costs[1]);
 
+  const choices = metadata.investment_decisions
+    ? <RunChoices runs={[{ id: runId, label: "", metadata }]} years={years} year={year} source={source} />
+    : null;
+
   return (
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-base text-slate-900">{tenths.length > 1 ? whoPays(year, tenths, budget, words) : words.title}</h2>
+        <h2 className="text-base text-slate-900">{aids ? t.choices.ofAids(year) : tenths.length > 1 ? whoPays(year, tenths, budget, words) : words.title}</h2>
         {years.length > 1 ? (
           <Select
             aria-label={words.year}
@@ -162,11 +154,11 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
         ) : <span className="text-xs text-slate-500">{year}</span>}
       </div>
 
-      {sameSize(tenths.map((row) => row.households)) ? null : (
+      {aids || sameSize(tenths.map((row) => row.households)) ? null : (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{words.uneven}</p>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+      {aids ? null : <div className={FIGURES}>
         {figures.map(({ label, column: name, value, format }, i) => (
           <Figure
             key={label}
@@ -187,16 +179,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
             warning={sign < 0 && count > 0 && official?.losers ? say(official.losers) : null}
           />
         )) : null}
-      </div>
-
-      {aidOf(data, first).map(({ payer, cost, lowest, highest, windfall, withdrawn }) => (
-        <p key={payer} className="text-xs text-slate-700">
-          {words.aid(payer, year, signedTotal(cost), t.range(signedTotal(lowest), signedTotal(highest)))}
-          {windfall ? ` ${words.windfall(formatTotal(windfall))}` : null}
-          {withdrawn ? ` ${words.withdrawn(formatTotal(withdrawn))}` : null}
-          {windfall || withdrawn ? ` ${words.changedMind}` : null}
-        </p>
-      ))}
+      </div>}
 
       {official ? (
         <p className="text-xs text-slate-700">
@@ -220,6 +203,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
         </div>
       ) : null}
 
+      {aids ? choices : null}
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <RunViews looking={looking} runs={[{ id: runId, label: "", metadata }]} years={years} year={year} source={source} rangeOf={(_, column, one) => rangeOf(sensitivity, column, one)} />
       </div>
@@ -227,21 +211,23 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
       <p className="text-xs text-slate-700">
         {[
           startingPoint(metadata, policies),
+          ...(Object.keys(metadata.aid_paid_by).length > 0 ? [t.choices.notIncome] : []),
           ...(noRange ? [words.noRange(reasonOf(noRange))] : []),
           ...(reform && limited ? [t.taxReform.limits] : []),
         ].join(" ")}
       </p>
 
-      {metadata.investment_decisions ? <RunEquipment runId={runId} year={year} /> : null}
+      {aids ? null : choices}
+      {metadata.investment_decisions ? <RunEquipment runId={runId} year={year} tax={tax} /> : null}
 
       <details className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
         <summary className="cursor-pointer font-medium text-slate-700">{words.howToRead}</summary>
         <ul className="mt-2 list-disc space-y-1 pl-4 text-slate-700">
           {[
             ...(sensitivity ? [words.whatRange] : []),
-            words.averages(formatNumber(households)),
+            ...(aids ? [] : [words.averages(formatNumber(households))]),
             sorted.note,
-            words.leftOut,
+            ...(aids ? [] : [words.leftOut]),
             ...(metadata.population_name ? [words.population(say(metadata.population_name))] : []),
             ...(metadata.population_years.length > 0
               ? [words.estimates(metadata.population_years.join(", "), metadata.investment_decisions)]
@@ -250,7 +236,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
         </ul>
       </details>
 
-      {sensitivity ? (
+      {sensitivity && ranged.length > 0 ? (
         <details className="rounded-lg border border-slate-200 bg-white p-3 text-xs">
           <summary className="cursor-pointer font-medium text-slate-700">{words.whereRange}</summary>
           <table className="mt-2 w-full text-left">
@@ -281,14 +267,14 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
           <p className="mt-3 font-medium text-slate-700">{words.taxByInput}</p>
           <ul className="mt-1 space-y-1">
             {sensitivity.data.variant.map((variant, i) => (
-              sensitivity.data.year[i] === year ? (
+              sensitivity.data.year[i] === year && (!aids || variant === "central" || formatTotal(sensitivity.data.budget[i]) !== formatTotal(budget ?? 0)) ? (
                 <li key={variant} className="flex justify-between gap-4 border-t border-slate-100 pt-1">
                   <span className="text-slate-700">
                     {say(sensitivity.data.label[i])} <span className="text-slate-500">(<Source text={say(sensitivity.data.source[i])} />)</span>
                   </span>
                   <span className="shrink-0 tabular-nums">{
                     tax ? formatTotal(sensitivity.data.revenue[i] ?? 0)
-                      : reform ? formatTotal(-sensitivity.data.budget[i])
+                      : reform || aids ? formatTotal(-sensitivity.data.budget[i])
                         : voucher ? formatCount(sensitivity.data.entitled_households[i] ?? 0) : signedTotal(sensitivity.data.budget[i])
                   }</span>
                 </li>

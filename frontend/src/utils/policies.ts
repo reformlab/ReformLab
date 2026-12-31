@@ -2,9 +2,10 @@
 // Copyright 2026 Lucas Vivier
 /** The policies of a scenario: made from a template, told in words, and as the server receives them. */
 
-import type { Parameter, Policy, PopulationLibraryItem, PortfolioPolicyRequest, StartingPoint, Template, Unit } from "@/api/types";
+import type { Decision, Parameter, Policy, PopulationLibraryItem, PortfolioPolicyRequest, StartingPoint, Template, Unit } from "@/api/types";
 import { both, say, t, type Written } from "@/language";
 import type { RunSettings } from "@/types/workspace";
+import { aidGiven, aidText, amountIn, changeable, decisionOf, isAid, isRead } from "@/utils/decisions";
 import { formatExact, formatPercent, formatRate, toPercent } from "@/utils/formatters";
 
 export type Years = Pick<RunSettings, "startYear" | "endYear">;
@@ -40,6 +41,9 @@ export const kindsOf = (types: string[]): { tax: boolean; onlyTax: boolean; vouc
   voucher: types.includes("energy_voucher"),
 });
 
+/** Whether these runs only change what is given for what households choose: an aid changes no income. */
+export const onlyAids = (runs: { policy_types: string[] }[]): boolean => runs.every(({ policy_types }) => policy_types.every((policy_type) => isAid({ policy_type })));
+
 /** "no carbon tax and no energy voucher", or "taxe carbone ni chèque énergie" after the French for "without". */
 const missing = (names: Written[]): string =>
   [...new Set(names.map((name) => t.missing.one(say(name))))].join(t.missing.between) || t.missing.any;
@@ -56,13 +60,14 @@ export const namesOf = (policies: Policy[], templates: Template[], name: "type_n
   [...new Set(policies.map(({ policy_type }) => policy_type))]
     .flatMap((type) => templates.find((template) => template.type === type)?.[name] ?? []);
 
-/** Why a policy of this type cannot join these ones, or null: the server refuses such a set. */
-export function whyNotWith(policy_type: string, policies: Policy[], templates: Template[]): string | null {
+/** Why this policy cannot join these ones, or null: the server refuses such a set. */
+export function whyNotWith(policy: Policy, policies: Policy[], templates: Template[]): string | null {
   if (policies.length === 0) return null;
-  if (isTaxReform([...policies, { policy_type }])) return t.policies.alone;
-  // Two policies cannot change the same values of the law
-  const twice = parametersOf({ policy_type }, templates).length > 0 && policies.some((policy) => policy.policy_type === policy_type);
-  return twice ? t.policies.already : null;
+  if (isTaxReform([...policies, policy])) return t.policies.alone;
+  // Two policies cannot change the same values of the law, or of a decision
+  const sameValues = (other: Policy) => other.policy_type === policy.policy_type
+    && (isAid(policy) ? decisionOf(other) === decisionOf(policy) : parametersOf(policy, templates).length > 0);
+  return policies.some(sameValues) ? t.policies.already : null;
 }
 
 /** What the rows of a population must stand for with these policies. */
@@ -104,12 +109,19 @@ export function taxReformWith(changes: Changes, templates: Template[]): Policy {
 export const withChanges = (policy: Policy, changes: Changes, templates: Template[]): Policy =>
   (isTaxReform([policy]) ? taxReformWith(changes, templates) : { ...policy, parameters: { ...policy.parameters, changes } });
 
+/** The decision that an aid is for, when it is known. */
+export const decisionIn = (policy: Policy, templates: Template[]): Decision | undefined =>
+  (isAid(policy) ? templates.find(({ decision }) => decision?.id === decisionOf(policy))?.decision : undefined);
+
 /** The values of a policy that a run cannot use: those that cannot be read, or out of their bounds. */
-export const wrongValues = (policy: Policy, templates: Template[]): Parameter[] =>
-  parametersOf(policy, templates).filter((parameter) => {
+export function wrongValues(policy: Policy, templates: Template[]): Pick<Parameter, "label">[] {
+  const decision = decisionIn(policy, templates);
+  if (decision) return changeable(decision).filter((parameter) => !isRead(amountIn(parameter, changesOf(policy)).value));
+  return parametersOf(policy, templates).filter((parameter) => {
     const value = changesOf(policy)[parameter.name];
     return value === null || (value !== undefined && isOutOfBounds(parameter, value));
   });
+}
 
 export const isOutOfBounds = ({ lowest, highest }: Parameter, value: number): boolean => value < lowest || value > highest;
 
@@ -175,13 +187,17 @@ export const fuelsOf = (policies: Policy[], taxed = true): Fuel[] =>
 export const fuelsText = (fuels: readonly Fuel[]): string => listText(fuels.map((fuel) => t.theFuels[fuel])) || t.noFuel;
 
 /**
-/**
- * One text per policy: "Carbon tax, €80 per tonne on motor fuels" or "Energy voucher, amounts × 2". Fuels are only named
- * when some are left out. The values changed in the law are named when `templates` say what they are. A reform of the
- * income tax gives them one by one: a list is easier to read.
+ * One text per policy: "Carbon tax, €80 per tonne on motor fuels", "Energy voucher, amounts × 2" or "Aid: solar panels,
+ * €1,000". Fuels are only named when some are left out. The values changed in the law, or in a decision, are named when
+ * `templates` say what they are: a reform of the income tax is these values, one by one.
  */
 export const policiesValues = (policies: Policy[], years: Years | null, templates: Template[] = []): string[] =>
   policies.flatMap((policy) => {
+    if (isAid(policy)) {
+      const decision = decisionIn(policy, templates);
+      const given = aidGiven(policy, decision);
+      return [given ? t.policies.withRate(say(policy.name), given, null) : [say(policy.name), ...aidText(policy, decision)].join(" · ")];
+    }
     const values = changesText(policy, parametersOf(policy, templates));
     if (!hasYearlyValues(policy, templates)) return values.length > 0 ? values : [say(policy.name)];
     const only = policy.policy_type === "carbon_tax" && fuelsOf([policy], false).length > 0;
@@ -211,9 +227,10 @@ function revenueText(redistribution: string, shares: Record<string, unknown>): s
   return redistribution === "progressive_dividend" ? t.policies.paidBackByTenth(byTenth(shares)) : t.policies.unknownUse(redistribution);
 }
 
-/** How a carbon tax changes with fuels and with income, and what becomes of its revenue; or what another policy changes in the law. */
+/** How a carbon tax changes with fuels and with income, and what becomes of its revenue; or what another policy changes. */
 export function policyText(policy: Policy, templates: Template[] = []): string[] {
   const { policy_type, parameters } = policy;
+  if (isAid(policy)) return aidText(policy, decisionIn(policy, templates));
   if (policy_type !== "carbon_tax") return changesText(policy, parametersOf(policy, templates));
   const exemptions = (parameters.exemptions ?? []) as { category?: string; rate_reduction?: number }[];
   const thresholds = (parameters.thresholds ?? []) as Record<string, unknown>[];

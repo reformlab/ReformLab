@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { BookOpen, ChevronDown, Github } from "lucide-react";
 
-import { ReplacePoliciesDialog, ScenariosDialog } from "@/components/scenario/ScenariosDialog";
+import { ReplaceDialog, ScenariosDialog } from "@/components/scenario/ScenariosDialog";
 import { LanguageButton } from "@/components/layout/LanguageButton";
 import { useAppState } from "@/contexts/AppContext";
 import { t } from "@/language";
@@ -17,7 +17,7 @@ const LINKS = [
 ] as const;
 
 export function TopBar() {
-  const { scenario, serverReachable } = useAppState();
+  const { scenario, templates, serverReachable } = useAppState();
   const [scenariosOpen, setScenariosOpen] = useState(false);
 
   return (
@@ -32,7 +32,7 @@ export function TopBar() {
         className="flex min-w-0 items-center gap-1 rounded border border-slate-200 px-2 py-1 text-sm text-slate-700 hover:bg-slate-50"
         onClick={() => { setScenariosOpen(true); }}
       >
-        <span className="truncate">{scenarioTitle(scenario) || t.scenarios.new}</span>
+        <span className="truncate">{scenarioTitle(scenario, templates) || t.scenarios.new}</span>
         <ChevronDown className="h-3.5 w-3.5 shrink-0" />
       </button>
 
@@ -57,7 +57,7 @@ export function TopBar() {
       </div>
 
       {scenariosOpen ? <ScenariosDialog onClose={() => { setScenariosOpen(false); }} /> : null}
-      <ReplacePoliciesDialog />
+      <ReplaceDialog />
     </header>
   );
 }

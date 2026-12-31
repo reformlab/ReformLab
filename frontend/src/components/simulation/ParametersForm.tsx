@@ -5,26 +5,15 @@
  * value. It only keeps those that differ from the law, and null for one that cannot be read: a run then waits.
  */
 
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import type { Parameter } from "@/api/types";
 import { Source } from "@/components/population/Source";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { say, t } from "@/language";
 import { cn } from "@/lib/utils";
-import { formatTyped, fromPercent, toPercent } from "@/utils/formatters";
+import { fromPercent, toPercent } from "@/utils/formatters";
 import { type Changes, figureText, isOutOfBounds, valueText } from "@/utils/policies";
-import { readRate } from "@/utils/read-rate";
-
-const unitOf = ({ percent }: Parameter) => (percent ? "%" : "€");
-
-const read = (parameter: Parameter, text: string): number | string => {
-  const typed = readRate(text, unitOf(parameter));
-  return typeof typed === "number" && parameter.percent ? fromPercent(typed) : typed;
-};
-
-/** Words mean that the text is not a number. */
-const kept = (found: number | string): number | null => (typeof found === "string" ? null : found);
 
 interface ParametersFormProps {
   parameters: Parameter[];
@@ -34,25 +23,17 @@ interface ParametersFormProps {
 
 export function ParametersForm({ parameters, changes, onChange }: ParametersFormProps) {
   const id = useId();
-  // What is being typed, such as "11,": shown as long as it does not contradict the values
-  const [typed, setTyped] = useState<Record<string, string | undefined>>({});
 
   function row(parameter: Parameter) {
     const { name, percent, in_force, lowest, highest } = parameter;
     const label = say(parameter.label);
     const isChanged = name in changes;
     const value = isChanged ? changes[name] : in_force;
-    const written = typed[name];
-    const agrees = written !== undefined && kept(read(parameter, written)) === value;
-    const text = agrees ? written : value === null ? "" : formatTyped(percent ? toPercent(value) : value);
     const [low, high] = [figureText(parameter, lowest), figureText(parameter, highest)];
-    const problem = value === null ? String(readRate(text, unitOf(parameter))) : isOutOfBounds(parameter, value) ? t.policies.outOfBounds(low, high) : null;
 
-    const change = (next: string | null) => {
-      const given = next === null ? in_force : read(parameter, next);
+    const change = (next: number | null) => {
       const others = Object.fromEntries(Object.entries(changes).filter(([other]) => other !== name));
-      setTyped((now) => ({ ...now, [name]: next ?? undefined }));
-      onChange(given === in_force ? others : { ...others, [name]: kept(given) });
+      onChange(next === in_force ? others : { ...others, [name]: next });
     };
 
     return (
@@ -63,22 +44,20 @@ export function ParametersForm({ parameters, changes, onChange }: ParametersForm
             {t.policies.inForce(valueText(parameter, in_force))} · {t.policies.between(low, high)}
           </p>
           {isChanged ? (
-            <button type="button" className="text-blue-700 underline" aria-label={t.policies.putBackOne(label)} onClick={() => { change(null); }}>
+            <button type="button" className="text-blue-700 underline" aria-label={t.policies.putBackOne(label)} onClick={() => { change(in_force); }}>
               {t.policies.putBack(figureText(parameter, in_force))}
             </button>
           ) : null}
         </div>
-        <Input
+        <NumberInput
           id={`${id}-${name}`}
-          inputMode="decimal"
-          className={cn("h-7 w-24 text-right text-xs tabular-nums", problem && "border-red-400")}
-          value={text}
-          aria-invalid={problem !== null}
-          aria-describedby={`${id}-${name}-law${problem ? ` ${id}-${name}-problem` : ""}`}
-          onChange={(event) => { change(event.target.value); }}
+          value={percent && value !== null ? toPercent(value) : value}
+          unit={percent ? "%" : "€"}
+          problem={value !== null && isOutOfBounds(parameter, value) ? t.policies.outOfBounds(low, high) : null}
+          describedBy={`${id}-${name}-law`}
+          onChange={(typed = null) => { change(percent && typed !== null ? fromPercent(typed) : typed); }}
         />
         <span className="w-3 text-slate-600">{percent ? "%" : null}</span>
-        {problem ? <p id={`${id}-${name}-problem`} role="alert" className="basis-full text-red-600">{problem}</p> : null}
       </div>
     );
   }

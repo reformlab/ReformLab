@@ -39,11 +39,12 @@ export function formatCurrency(value: number | Unknown, { decimals = 0 }: Decima
 /** 44.6 → "€44.6" or "44,6 €": the rate of a tax, with its own decimals. */
 export const formatRate = (value: number): string => t.euros(formatExact(value));
 
-/** An amount for a whole country: 5.2e9 → "€5.2 bn" or "5,2 Md€". */
+/** An amount for a whole country: 5.2e9 → "€5.2 bn" or "5,2 Md€", 107e6 → "€107 M", 2.4e6 → "€2.4 M", 792624 → "€790,000". */
 export function formatTotal(value: number, decimals = 1): string {
   const size = Math.abs(value);
-  if (size < 1e6) return formatCurrency(value);
-  const total = size < 1e9 ? t.euros(formatNumber(size / 1e6), "M") : t.euros(formatNumber(size / 1e9, { decimals }), "bn");
+  if (size < 1e6) return formatCurrency(Number(value.toPrecision(2)));
+  const few = size < 9.95e6 && Math.round(size / 1e5) % 10 !== 0;
+  const total = size < 1e9 ? t.euros(formatNumber(size / 1e6, { decimals: few ? 1 : 0 }), "M") : t.euros(formatNumber(size / 1e9, { decimals }), "bn");
   return `${value < 0 ? "-" : ""}${total}`;
 }
 

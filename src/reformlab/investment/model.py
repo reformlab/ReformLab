@@ -42,6 +42,7 @@ from reformlab.investment.decision import (
     Option,
     Owned,
     Way,
+    check_limits,
     named,
     names_of,
     wrong,
@@ -478,7 +479,7 @@ class Model:
                 "Des ménages ne peuvent prendre aucune option : laissez-en une sans « only_if »",
             )
         for i, option in enumerate(way.options):
-            costs[:, i] = option.price.read(rows)
+            costs[:, i] = option.price.read(rows) + option.hurdle.read(rows)
             if "aid" not in ignored:
                 costs[:, i] -= way.aid_weight.read(rows) * option.all_aid(rows)
             if "bills" not in ignored:
@@ -529,13 +530,7 @@ def _check_numbers(decision: Decision, rows: Situations) -> None:
         for given in (aid for option in decision.options for aid in option.aid.values()):
             numbers += [("aid", given.amount.read(rows)), ("share", given.share.read(rows))]
         for name, found in numbers:
-            low, high, must_be = LIMITS[name]
-            for out in found[~((found >= low) & (found <= high))][:1]:
-                is_ = number(out, "g")
-                raise wrong(
-                    f"'{name}' is {is_.en}, and must be {must_be.en}",
-                    f"« {name} » vaut {is_.fr}, et doit être {must_be.fr}",
-                )
+            check_limits(name, name, found)
         for option in decision.options:
             able = rows.where(option.only_if.met(rows))
             aid, price = option.all_aid(able), option.price.read(able)
@@ -663,8 +658,8 @@ def _other_changes(
 # --- The logit model ---
 
 _SHARES_DO_NOT_ADD_UP = Text(
-    "The shares must be 0 or more, and add up to 1",
-    "Les parts doivent être positives ou nulles, et leur somme doit faire 1",
+    "The shares must be 0 or more, and add up to 100%",
+    "Les parts doivent être positives ou nulles, et leur somme doit faire 100 %",
 )
 
 

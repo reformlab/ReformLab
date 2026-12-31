@@ -6,19 +6,21 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { login } from "@/api/auth";
 import { getAuthToken, setAuthToken, setOnAuthInvalid } from "@/api/client";
+import { listDecisions } from "@/api/decisions";
 import { listPopulations } from "@/api/populations";
 import { listPortfolios } from "@/api/portfolios";
 import { listResults } from "@/api/results";
 import { checkMemory, runScenario } from "@/api/runs";
 import { listTemplates } from "@/api/templates";
-import type { PopulationLibraryItem, PortfolioListItem, Problem, ResultListItem, Template } from "@/api/types";
-import { useList } from "@/hooks/useApi";
-import { both, t } from "@/language";
+import type { Decision, PopulationLibraryItem, PortfolioListItem, Problem, ResultListItem, Template, WrittenDecision } from "@/api/types";
+import { useList, useOwnDecisions } from "@/hooks/useApi";
+import { both, say, t, type Written } from "@/language";
 import { isStage, type Scenario, type StageKey } from "@/types/workspace";
+import { withAids } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
-import { changed, newScenario, runRequest, sameInputs, type ScenarioChange, whereSaved } from "@/utils/scenario";
+import { changed, type Made, newScenario, notSaved, runRequest, sameInputs, type ScenarioChange } from "@/utils/scenario";
 import {
-  loadSavedScenarios, loadScenario, loadStage, storeSavedScenarios, storeScenario, storeStage,
+  isKeptForNextTab, loadSavedScenarios, loadScenario, loadStage, SAVED_SCENARIOS_KEY, storeSavedScenarios, storeScenario, storeStage,
 } from "@/utils/storage";
 
 /** Where the user is: a step, and what is open in it (a population, a run). No step is the welcome page. */
@@ -31,6 +33,11 @@ interface Place {
 function readPlace(): Place {
   const [stage, ...detail] = window.location.hash.slice(1).split("/");
   return isStage(stage) ? { stage, detail: decodeURIComponent(detail.join("/")) || null } : { stage: null, detail: null };
+}
+
+interface Replacing {
+  lost: Made[];
+  action: () => void;
 }
 
 interface AppState extends Place {
@@ -46,21 +53,25 @@ interface AppState extends Place {
   changeScenario: (change: ScenarioChange) => void;
   /** Everything else. A function gets the scenario as it is now: for an answer that comes late. */
   setScenario: (next: Scenario | ((now: Scenario) => Scenario)) => void;
-  /** Do something that replaces the policies, after a question if they are saved nowhere. */
-  replacePolicies: (action: () => void) => void;
-  /** The action that waits for the answer to this question. */
-  replacing: (() => void) | null;
-  setReplacing: (action: (() => void) | null) => void;
+  /** Do something that replaces what the user made, or `what` of it, after a question if it is saved nowhere. */
+  replace: (action: () => void, what?: Made[]) => void;
+  /** The action that waits for the answer to this question, and what it loses. */
+  replacing: Replacing | null;
+  setReplacing: (replacing: Replacing | null) => void;
 
   savedScenarios: Scenario[];
-  /** Return false when the browser has no room left. */
-  saveScenarios: (scenarios: Scenario[]) => boolean;
+  /** Save a scenario in place of the one with the same name. Return false when the browser has no room left. */
+  saveScenario: (scenario: Scenario) => boolean;
+  deleteScenario: (name: Written) => void;
 
   running: boolean;
   runProblem: Problem | null;
   startRun: () => Promise<void>;
 
+  /** The policies to add: an aid is there once for each decision. */
   templates: Template[];
+  /** What households can decide: first what the user wrote. */
+  decisions: Decision[];
   populations: PopulationLibraryItem[];
   populationsLoading: boolean;
   refetchPopulations: () => Promise<void>;
@@ -82,6 +93,8 @@ export function useAppState(): AppState {
 }
 
 const HEALTH_CHECK_MS = 30_000;
+/** The same list each time: nothing is asked before the user is in. */
+const NOTHING: WrittenDecision[] = [];
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(() => getAuthToken() !== null);
@@ -123,29 +136,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => { storeScenario(scenario); }, [scenario]);
 
   const [savedScenarios, setSavedScenarios] = useState(loadSavedScenarios);
-  const saveScenarios = useCallback((scenarios: Scenario[]) => {
+  useEffect(() => {
+    // Another tab saved or deleted one
+    const read = ({ key }: StorageEvent) => { if (key === SAVED_SCENARIOS_KEY) setSavedScenarios(loadSavedScenarios()); };
+    window.addEventListener("storage", read);
+    return () => { window.removeEventListener("storage", read); };
+  }, []);
+  /** Change the list as it is now: another tab may have saved a scenario since. */
+  const changeSaved = useCallback((name: Written, first: Scenario[]) => {
+    const scenarios = [...first, ...loadSavedScenarios().filter((saved) => say(saved.name) !== say(name))];
     const stored = storeSavedScenarios(scenarios);
     if (stored) setSavedScenarios(scenarios);
     return stored;
   }, []);
+  const saveScenario = useCallback((saved: Scenario) => changeSaved(saved.name, [saved]), [changeSaved]);
+  const deleteScenario = useCallback((name: Written) => { changeSaved(name, []); }, [changeSaved]);
+  useEffect(() => {
+    // The next tab opens the scenario of the last tab that changed: the browser asks before it closes this one
+    const ask = (event: Event) => { if (!isKeptForNextTab(scenario) && notSaved(scenario, savedScenarios).length > 0) event.preventDefault(); };
+    window.addEventListener("beforeunload", ask);
+    return () => { window.removeEventListener("beforeunload", ask); };
+  }, [scenario, savedScenarios]);
 
-  const [replacing, setReplacing] = useState<(() => void) | null>(null);
-  const replacePolicies = useCallback((action: () => void) => {
-    if (whereSaved(scenario, savedScenarios).nowhere) setReplacing(() => action);
+  const [replacing, setReplacing] = useState<Replacing | null>(null);
+  const replace = useCallback((action: () => void, what?: Made[]) => {
+    const lost = notSaved(scenario, savedScenarios).filter((made) => !what || what.includes(made));
+    if (lost.length > 0) setReplacing({ lost, action });
     else action();
   }, [scenario, savedScenarios]);
 
-  const { items: templates, refetch: refetchTemplates } = useList(listTemplates);
+  const { items: served, refetch: refetchTemplates } = useList(listTemplates);
+  const { items: described, refetch: refetchDecisions } = useList(listDecisions);
+  const own = useOwnDecisions(isAuthenticated ? scenario.ownDecisions : NOTHING, described);
+  const decisions = useMemo(() => [...own, ...described], [own, described]);
+  const templates = useMemo(() => withAids(served, decisions, scenario.populationId), [served, decisions, scenario.populationId]);
   const { items: populations, loading: populationsLoading, refetch: refetchPopulations } = useList(listPopulations);
   const { items: policySets, refetch: refetchPolicySets } = useList(listPortfolios);
   const { items: results, loading: resultsLoading, refetch: refetchResults } = useList(listResults);
   useEffect(() => {
     if (!isAuthenticated) return;
     void refetchTemplates();
+    void refetchDecisions();
     void refetchPopulations();
     void refetchPolicySets();
     void refetchResults();
-  }, [isAuthenticated, refetchTemplates, refetchPopulations, refetchPolicySets, refetchResults]);
+  }, [isAuthenticated, refetchTemplates, refetchDecisions, refetchPopulations, refetchPolicySets, refetchResults]);
 
   const [running, setRunning] = useState(false);
   const [runProblem, setRunProblem] = useState<Problem | null>(null);
@@ -157,7 +192,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setRunning(true);
     setRunProblem(null);
     try {
-      const request = runRequest(scenario);
+      const request = runRequest(scenario, templates, decisions);
       const { start_year, end_year, population_id } = request;
       // When the server cannot say, the run itself does
       const memory = await checkMemory({ start_year, end_year, population_id }).catch(() => null);
@@ -179,7 +214,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } finally {
       setRunning(false);
     }
-  }, [scenario, refetchResults, navigateTo]);
+  }, [scenario, templates, decisions, refetchResults, navigateTo]);
 
   const [serverReachable, setServerReachable] = useState(true);
   useEffect(() => {
@@ -197,15 +232,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppState>(() => ({
     isAuthenticated, authLoading, authenticate,
     ...place, navigateTo,
-    scenario, changeScenario, setScenario, replacePolicies, replacing, setReplacing,
-    savedScenarios, saveScenarios,
+    scenario, changeScenario, setScenario, replace, replacing, setReplacing,
+    savedScenarios, saveScenario, deleteScenario,
     running, runProblem, startRun,
-    templates, populations, populationsLoading, refetchPopulations, policySets, refetchPolicySets,
+    templates, decisions, populations, populationsLoading, refetchPopulations, policySets, refetchPolicySets,
     results, resultsLoading, refetchResults,
     serverReachable,
   }), [
-    isAuthenticated, authLoading, authenticate, place, navigateTo, scenario, changeScenario, replacePolicies, replacing,
-    savedScenarios, saveScenarios, running, runProblem, startRun, templates, populations, populationsLoading,
+    isAuthenticated, authLoading, authenticate, place, navigateTo, scenario, changeScenario, replace, replacing,
+    savedScenarios, saveScenario, deleteScenario, running, runProblem, startRun, templates, decisions, populations, populationsLoading,
     refetchPopulations, policySets, refetchPolicySets, results, resultsLoading, refetchResults, serverReachable,
   ]);
 
