@@ -73,43 +73,6 @@ _BY_MONTH = {
 }
 
 
-#: What a person has to know to read the figures, said once.
-LIMITS = (
-    Text(
-        "A family that you describe, which asks for all it is entitled to. This is neither a cost nor the "
-        "average of families",
-        "Une famille que vous décrivez, qui demande tout ce à quoi elle a droit. Ce n'est ni un coût, ni la "
-        "moyenne des familles",
-    ),
-    Text(
-        "The scale is the one of November 2026, as if benefits had always had it. The family has the same "
-        "life every month, and everyone was born on 1 January. School start is paid once a year, and the "
-        "income tax is the one of 2026 on the incomes of 2025: both are divided by twelve",
-        "Le barème est celui de novembre 2026, comme si les prestations l'avaient toujours eu. La famille a "
-        "la même vie tous les mois, et chacun est né un 1er janvier. La rentrée scolaire est versée une fois "
-        "par an, et l'impôt est celui de 2026 sur les revenus de 2025 : les deux sont divisés par douze",
-    ),
-    Text(
-        "Mainland France, private rental and not social housing, no savings, no alimony for a lone parent. "
-        "Two adults declare their taxes together. A disabled adult has a rate of 80% or more and the card "
-        "that lowers the tax. Left out: student grants, childcare aid, the Christmas bonus, the energy "
-        "voucher and local aid",
-        "France métropolitaine, location dans le privé et non en HLM, pas d'épargne, pas de pension "
-        "alimentaire pour un parent isolé. Deux adultes déclarent leurs impôts ensemble. Un adulte handicapé "
-        "a un taux de 80 % ou plus et la carte qui réduit l'impôt. Absents : bourses, aide à la garde "
-        "d'enfants, prime de Noël, chèque énergie et aides locales",
-    ),
-    Text(
-        "'Verified' means: with the law in force, for the families that we compared with published figures. "
-        "A disabled person with three children, for example, was never compared. A reform has no published "
-        "figure: it is never verified",
-        "« Vérifié » veut dire : avec la loi en vigueur, pour les familles que nous avons comparées à des "
-        "chiffres publiés. Une personne handicapée avec trois enfants, par exemple, n'a jamais été comparée. "
-        "Une réforme n'a pas de chiffre publié : elle n'est jamais vérifiée",
-    ),
-)
-
-
 @dataclass(frozen=True)
 class Adult:
     """``wage`` and ``pension`` are gross, in EUR per month. ``disabled``: with a rate of 80 % or more."""
@@ -176,6 +139,11 @@ def _problems(family: Family) -> Iterator[tuple[Text, Text]]:
             yield _INCOME, Text("Correct it: it is gross, a month", "Corrigez-le : il est brut, par mois")
     if not 0 <= family.rent <= HIGHEST_RENT:
         yield Text("The rent is wrong", "Le loyer est faux"), _RENT
+    if family.home == "tenant" and family.rent == 0:
+        yield (
+            Text("A tenant pays a rent, and this one is missing", "Un locataire paie un loyer : il manque"),
+            Text("Give the rent, or choose a free home", "Donnez le loyer, ou choisissez logé gratuitement"),
+        )
     if family.home != "tenant" and family.rent:
         why = Text("It pays a rent and is not a tenant", "Elle paie un loyer sans être locataire")
         yield why, Text("Remove the rent, or choose tenant", "Retirez le loyer, ou choisissez locataire")
@@ -327,16 +295,12 @@ def _simulation(law: Any, families: Sequence[Family], year: int) -> tuple[Any, n
     born = np.array([f"{year - person.age}-01-01" for person in persons], dtype="datetime64[D]")
     simulation.set_input("date_naissance", "ETERNITY", born)
     pensions = np.array([person.pension for person in persons])
-    # The family supplement wants every child to be 3 or more (article L. 522-1 of the social security code).
-    # OpenFisca forgets it if a reform takes the young child allowance away
-    no_baby = [min(family.children, default=0) >= 3 for family in families]
     every_month = {
         "salaire_de_base": np.array([person.wage for person in persons]),
         "retraite_brute": pensions,
         "aah_base_non_cumulable": pensions,
         # No line shows the ASI, another disability benefit, that ``handicap`` would open below
         "asi_eligibilite": np.zeros(len(persons), dtype=bool),
-        "cf_enfant_eligible": (np.array(roles) == 2) & np.array(no_baby)[of_person],
         "taux_incapacite": np.array([0.8 if person.disabled else 0 for person in persons]),
         "loyer": np.array([family.rent for family in families]),
         "statut_occupation_logement": one_of(

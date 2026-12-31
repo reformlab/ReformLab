@@ -14,7 +14,7 @@ Conception du 31 décembre 2026. **Première livraison faite** : juge, calcul, a
 
 - **Jusqu'à quatre familles côte à côte.** Une seule chose varie : le salaire du premier adulte (de 0 à 3 Smic, 61 points), le loyer (de 0 à 1 500 €) ou le nombre d'enfants (de 0 à 5 ; ceux qu'on ajoute ont 10 ans, écrit à l'écran).
 - **La situation est la même tous les mois depuis 2024**, comme dans les cas types de la DREES. L'écart d'OpenFisca sur les mois lus par le RSA ne joue donc pas.
-- Écrit à l'écran : métropole, pas d'épargne, un parent seul ne reçoit pas de pension alimentaire. HLM, étudiants, séparations en cours de mois : absents. Une personne de 20 ans ou plus qui n'est pas l'un des deux adultes est refusée, avec la raison : les allocations familiales s'arrêtent à 20 ans, et chaque prestation la compte à sa façon.
+- Écrit à l'écran : métropole, pas d'épargne, un parent seul ne reçoit pas de pension alimentaire. HLM, chômage, pension d'invalidité, étudiants, séparations en cours de mois : absents. Une personne de 20 ans ou plus qui n'est pas l'un des deux adultes est refusée, avec la raison : les allocations familiales s'arrêtent à 20 ans, et chaque prestation la compte à sa façon.
 
 ## 2. Ce qu'on peut changer
 
@@ -40,21 +40,28 @@ Les 239 chiffres et leurs tolérances sont dans [`published.csv`](../validation/
 
 Hypothèses de la DREES reprises : loyer de 700 € en zone 2, au-dessus du plafond et sous le seuil où l'aide baisse ; enfants de 12 et 13 ans, pour la rentrée scolaire du collège ; un seul salaire par couple.
 
-**Résultat : 237 chiffres sur 239 dans leur tolérance**, et les onze exemples de l'impôt, arrondis à l'euro. Les deux autres sont une coquille de la DREES (195 % imprimé à côté de 2 853 €, qui font 200 %) et le RSA de juin 2026 (− 3,69 €), où les allocations retirées ne sont pas celles des mêmes mois. Six lignes du juge étaient mal saisies : elles sont corrigées, à part. Tout est dans [`validation/README.md`](../validation/README.md).
+**Résultat : 165 des 167 chiffres qui disent quelque chose sont dans leur tolérance**, et les onze exemples de l'impôt, arrondis à l'euro. Pour les 72 autres, zéro est attendu et zéro est obtenu. Hors tolérance : une coquille de la DREES (195 % imprimé à côté de 2 853 €, qui font 200 %) et le RSA de juin 2026 (− 3,69 €), dont la moitié seulement est expliquée. Tout est dans [`validation/README.md`](../validation/README.md).
 
-**Ce qu'aucun chiffre publié ne montre : les droits qui ne s'ajoutent pas.** Vingt familles calculées à la main avec le texte de loi : AAH avec une pension ou le minimum vieillesse, seul ou en couple, RSA avec l'AAH, Paje avec le complément familial, aide au logement avec un loyer élevé et l'AAH. OpenFisca en calculait mal trois sortes. Elles sont corrigées avant le calcul, par ses propres entrées : voir [`benefits-2026.md`](benefits-2026.md), section 3.
+**Ce qu'aucun chiffre publié ne montre : les droits qui ne s'ajoutent pas.** Trente familles calculées à la main avec le texte de loi : AAH avec une pension ou le minimum vieillesse, seul ou en couple, RSA avec l'AAH, Paje avec le complément familial, jumeaux, âges au bord d'un droit, aide au logement avec un loyer élevé et l'AAH. OpenFisca en calculait mal quatre sortes. Les règles de l'AAH sont corrigées par ses propres entrées, celles des enfants dans `computation/openfisca_corrections.py`, pour tous les calculs : voir [`benefits-2026.md`](benefits-2026.md), section 3.
 
-**État de chaque prestation, à côté du chiffre.** « Vérifié » veut dire : sous la loi actuelle, pour les familles comparées ici. Une personne handicapée avec trois enfants, par exemple, n'a jamais été comparée. Le juge a parlé : tout est vérifié, **sauf la retraite nette**, que rien ne compare. Une réforme n'a pas de chiffre officiel : elle est toujours « non vérifiée ». Écarts connus, écrits avec la prestation :
+**Vérifié ou non, famille par famille.** « Vérifié » veut dire : avec la loi en vigueur, pour une famille d'une sorte comparée ici. Pour chaque famille, la réponse donne les montants jamais comparés à un chiffre publié, et ce qui en est la cause : deux salaires, une retraite, un handicap avec un revenu ou un enfant, plus de trois enfants, des jumeaux de moins de 3 ans, un loyer hors de 400 à 700 € en zone 2. Un test compare cette liste à `published.csv`. Une réforme n'a pas de chiffre officiel : après elle, rien n'est vérifié.
+
+**Ce que la réponse demande ou signale** : un revenu de plus de 10 000 € par mois, qui est peut-être celui d'une année ; le RSA qui commence à 25 ans, si tous les adultes sont plus jeunes ; le minimum vieillesse, qui ne monte que si son montant et son plafond montent ensemble. Un locataire sans loyer est refusé.
+
+Écarts connus, écrits avec la prestation :
 
 - deux enfants du même âge, à partir de 14 ans : − 76,51 € par mois ;
 - RSA et prime d'activité : trop bas de 0,5 % des prestations familiales, soit 0,76 € avec deux enfants ;
-- une aide au logement de 5 à 10 €, que la loi ne verse pas.
+- la rentrée scolaire suit l'âge donné : un anniversaire en fin d'année peut donner droit à plus ;
+- une aide au logement de 5 à 10 €, que la loi ne verse pas ;
+- avec un salaire : AAH trop basse, de 8 € par mois pour 500 € bruts à 74 € pour 1 500 €, selon notre lecture ; minimum vieillesse trop haut de 13 € au plus, 22 € pour un couple.
 
 ## 5. Où cela va
 
 | Morceau | Lignes |
 |---|---|
-| `computation/example_families.py` : familles, refus, calcul, limites | 349 |
+| `computation/example_families.py` : familles, refus, calcul | 350 |
+| `computation/example_family_notes.py` : limites, ce qui n'a pas été comparé, remarques | 185 |
 | `templates/benefit_amounts.json` et `benefits.py` : 131 nombres, leur lecture, état des prestations (− 268 lignes dans le test) | 147 + 166 |
 | Une adresse, `/api/families` : lire le formulaire, calculer | 90 |
 | Un outil de l'assistant, `example_families`, qui appelle cette adresse | 65 |

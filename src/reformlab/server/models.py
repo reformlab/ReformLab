@@ -25,6 +25,7 @@ from pydantic import (
 )
 
 from reformlab.computation.example_families import Family, Varied
+from reformlab.computation.example_family_notes import NotCompared
 from reformlab.templates.current_law import ComparisonPoint
 from reformlab.text import Refusal, Text, Written, said
 
@@ -278,11 +279,16 @@ class FamiliesRequest(BaseModel):
 
 
 class FamiliesResponse(BaseModel):
-    """Amounts in EUR per month, by column: see ``compare`` in ``computation/example_families.py``."""
+    """Amounts in EUR per month, by column: see ``compare`` in ``computation/example_families.py``.
+
+    ``not_compared`` has one entry per family, on the law in force: nothing after a change is verified.
+    """
 
     month: str
     described: dict[str, list[float | None]]
     curve: dict[str, list[float | None]] | None
+    not_compared: list[NotCompared]
+    remarks: list[Text]
     computed_by: str
 
 
@@ -292,7 +298,6 @@ class FamilyLine(BaseModel):
     model_config = {"from_attributes": True}
     label: Text
     gap: Text | None
-    verified: bool
 
 
 class FamiliesForm(BaseModel):

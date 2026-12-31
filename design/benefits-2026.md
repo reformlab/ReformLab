@@ -6,9 +6,9 @@
 
 1. **Les montants sont justes.** 118 paramètres comparés, aux dates où ils changent en 2026 : aucun écart.
 2. OpenFisca contient les hausses d'avril et d'octobre 2026, et le Smic de décembre. La phrase contraire de [`lot-10.md`](lot-10.md) valait pour une version plus ancienne.
-3. **Les calculs suivent la loi au centime ou à l'euro près**, sauf dix écarts (section 3). Trois ne touchent que les personnes handicapées de 64 ans ou plus, un loyer élevé avec l'AAH, ou une réforme : les familles types les corrigent.
+3. **Les calculs suivent la loi au centime ou à l'euro près**, sauf treize écarts (section 3). L'outil en corrige cinq : jumeaux de moins de 3 ans, mois de la Paje, complément familial après une réforme, AAH avec le minimum vieillesse, AAH avec un loyer élevé.
 4. Écart gênant pour le RSA et la prime d'activité : OpenFisca lit les revenus des trois derniers mois. La loi lit, depuis 2025, ceux d'il y a quatre, trois et deux mois. Une option d'OpenFisca corrige cela.
-5. Écart gênant pour les jumeaux : il manque 76,51 € par mois d'allocations familiales, dans un cas précis.
+5. Écart gênant pour les jumeaux de 14 ans ou plus : il manque 76,51 € par mois d'allocations familiales, dans un cas précis.
 6. **Prêts** : complément familial, rentrée scolaire, allocation de base de la Paje, et allocations familiales sauf ces jumeaux.
 7. **Prêts avec réserve** : soutien familial, RSA, prime d'activité, aides au logement, minimum vieillesse, AAH. Le calcul est bon une fois les écarts de la section 3 corrigés ; ce sont les données sur les ménages qui manquent.
 8. **Absents d'OpenFisca** : le congé supplémentaire de naissance et le nouveau mode de calcul de l'aide à la garde d'enfants.
@@ -90,11 +90,14 @@ Métropole, novembre 2026, sans épargne. « Loi » : calcul à la main avec le 
 | Écart | Ce que dit le texte | Que faire |
 |---|---|---|
 | **Mois de revenus**, RSA et prime d'activité | Moyenne d'il y a 4, 3 et 2 mois depuis le 28 février 2025 [5]. OpenFisca prend 3, 2 et 1 | Mettre l'entrée `departement_experimentation_rsa` à vrai pour tous : OpenFisca donne alors 278,83 € |
-| **Jumeaux** | Tous les enfants sauf le plus âgé ouvrent droit à la majoration [5]. OpenFisca l'écarte pour deux enfants du même âge, et le dit dans son code | Compter les familles de 2 enfants nés le même mois et le dire ; signaler à OpenFisca. Ma lecture du texte est à confirmer par la Cnaf |
+| **Jumeaux de 14 ans ou plus** | Tous les enfants sauf le plus âgé ouvrent droit à la majoration [5]. OpenFisca l'écarte pour deux enfants du même âge, et le dit dans son code | Compter les familles de 2 enfants nés le même mois et le dire ; signaler à OpenFisca. Ma lecture du texte est à confirmer par la Cnaf |
 | **Aide au logement de 5 à 10 €** (hors APL) | Le seuil de 10 € se juge après la baisse de 5 €. OpenFisca le juge avant | Le dire. Petit : moins de 10 € par ménage touché |
 | **AAH et minimum vieillesse** | L'AAH complète une pension ou le minimum vieillesse sans dépasser son propre montant (CSS, L. 821-1). OpenFisca verse les deux en entier dès 64 ans | Corrigé dans les familles types : entrée `aah_base_non_cumulable`, avec la part de chacun (CSS, D. 815-1) |
 | **Loyer élevé et AAH** | L'aide au logement ne baisse pas avec le loyer si l'un des deux adultes reçoit l'AAH (CCH, D. 823-16). OpenFisca connaît l'exception, mais la lit dans une entrée à part, `handicap` | Corrigé dans les familles types : `handicap` est vrai pour qui reçoit l'AAH |
-| **Complément familial avec un enfant de moins de 3 ans** | Tous les enfants doivent avoir 3 ans (CSS, L. 522-1). OpenFisca ne l'applique que si la Paje est versée : une réforme qui la retire donnerait le complément | Corrigé dans les familles types : entrée `cf_enfant_eligible` |
+| **Complément familial avec un enfant de moins de 3 ans** | Tous les enfants doivent avoir 3 ans (CSS, L. 522-1). OpenFisca ne l'applique que si la Paje est versée : une réforme qui la retire donnerait le complément | Corrigé dans `computation/openfisca_corrections.py`, pour tous les calculs |
+| **Jumeaux de moins de 3 ans** | Une allocation de base pour chacun (CSS, L. 531-3 ; fiche F2552). OpenFisca en verse une seule | Corrigé au même endroit |
+| **Mois de l'allocation de base** | Du mois après la naissance au mois avant les 3 ans (fiche F2552). OpenFisca la verse aussi avant la naissance, et un mois de trop à un enfant qui n'est pas né le premier du mois | Corrigé au même endroit |
+| **Âge de la rentrée scolaire** | 6 ans avant le 1er février suivant ; 11 et 15 ans dans l'année (CSS, R. 543-2). OpenFisca lit l'âge au 1er décembre | Les familles types naissent le 1er janvier : l'âge donné est celui de l'année. Écrit à côté du chiffre |
 | **Minimum vieillesse et salaire** | La part du salaire non comptée suit le Smic du 1er janvier (CSS, R. 815-29). Les familles types prennent celui de novembre : jusqu'à + 13 € par mois, + 22 € pour un couple | Écrit à côté du chiffre |
 | **AAH et salaire** | Les revenus comptés sont ceux retenus pour l'impôt, donc après 10 % de frais, puis viennent les abattements de 80 et 40 % (CSS, R. 532-3, R. 821-4-1 et D. 821-9). OpenFisca ne retire pas les 10 % : − 8 € par mois pour 500 € bruts, − 44 € pour 900 €, − 74 € pour 1 500 € | Écrit à côté du chiffre. Ma lecture : aucun chiffre officiel trouvé pour la confirmer |
 | **Allocations déduites du RSA** | Celles qui sont versées, donc après CRDS. OpenFisca les prend avant : − 0,76 € | Rien |

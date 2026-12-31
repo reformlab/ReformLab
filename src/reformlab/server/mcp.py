@@ -19,6 +19,7 @@ import math
 import re
 import sys
 from collections.abc import Awaitable, Callable, Iterable
+from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Any
@@ -521,9 +522,10 @@ async def example_families(
 
     Benefits and income tax, in EUR per month. This is about one family, never the cost of a reform nor its
     effect on households: `simulate` does that. Without a family, the answer lists what can be changed, with
-    the value in the law (`in_force`), and says which lines are `verified`. A line is [before, after] if the
-    law changes; `income_tax` is what the family pays. In a curve, `kept` is what is left of one more euro of
-    net wage. Say the `limits` once.
+    the value in the law (`in_force`). A line is [before, after] if the law changes; `income_tax` is what the
+    family pays. In a curve, `kept` is what is left of one more euro of net wage. `not_verified` has an entry
+    per family: the lines never compared with a published figure, and why. After a change of the law, no line
+    is verified. Ask the user about each of the `remarks`. Say the `limits` once.
     """
     form = await anyio.to_thread.run_sync(families_form)
     lines = {name: line.model_dump(exclude_none=True) for name, line in form.lines.items()}
@@ -549,9 +551,11 @@ async def example_families(
             for rank in range(len(families))
         ],
         "gaps": {name: line["gap"] for name, line in lines.items() if "gap" in line},
-        "not_verified": [name for name, line in lines.items() if not line["verified"]],
+        "not_verified": [asdict(one) for one in found.not_compared],
         "limits": form.limits,
     }
+    if found.remarks:
+        answer["remarks"] = found.remarks
     if found.curve:
         kept = ("family", vary, "disposable_income", "kept", *show)
         answer["curve"] = {
