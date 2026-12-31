@@ -30,6 +30,7 @@ export const fr: Texts = {
   save: "Enregistrer",
   delete: "Supprimer",
   notKnown: "non connu",
+  partFailed: "Cette partie de la page n'a pas pu s'afficher. Vos politiques et vos simulations sont conservées : ouvrez autre chose, ou rechargez la page.",
   source: "Source",
   sourcesAndChecks: "Sources et vérifications",
   firstAPopulation: "Choisissez d'abord une population.",
@@ -173,7 +174,7 @@ export const fr: Texts = {
   rateProblems: {
     missing: "Valeur obligatoire",
     negative: "Doit être positif ou nul",
-    unclear: "Ambigu : écrivez 1000 pour mille, 1,0 pour un",
+    unclear: (thousands, decimal) => `Ambigu : écrivez ${thousands} ou ${decimal}`,
     noNumber: "Doit être un nombre",
   },
 
@@ -265,10 +266,10 @@ export const fr: Texts = {
     inRows: "Cette colonne est comptée en lignes.",
     empty: "Cette colonne est vide.",
     same: (value) => `La valeur est la même partout : ${value}.`,
-    distribution: "Répartition",
-    histogram: (column) => `Histogramme de ${column}`,
+    histogram: (column) => `Répartition de ${column}`,
     percentiles: "Centiles",
-    box: "Rectangle : la moitié centrale. Trait : la médiane. Petites marques : 10 % sont au-dessous de la première, 10 % au-dessus de la seconde.",
+    box: "Le trait couvre 80 % des cas : 10 % sont au-dessous et 10 % au-dessus. Le rectangle couvre la moitié centrale, et le trait épais à l'intérieur est la médiane.",
+    column: "Colonne",
     number: "nombre",
     min: "min",
     max: "max",
@@ -276,9 +277,8 @@ export const fr: Texts = {
     median: "méd.",
     deviation: "écart-type",
     nulls: "vides",
-    values: "Nombre par valeur",
     valuesOf: (column) => `Nombre par valeur de ${column}`,
-    unique: (count) => `${count} valeurs`,
+    unique: (count) => `${count} valeurs différentes. Le graphique montre les plus fréquentes, 20 au plus.`,
     crossWith: "Croiser avec",
     crossColumn: "Colonne à croiser",
     selectColumn: "Choisir une colonne…",
@@ -421,6 +421,8 @@ export const fr: Texts = {
     onlyGroups: "groupes seulement",
     notFinished: "non terminée",
     gone: "résultats supprimés du serveur",
+    more: (count) => `et ${count} autres`,
+    fewer: "Réduire",
   },
 
   results: {
@@ -439,21 +441,18 @@ export const fr: Texts = {
     standard_of_living: {
       lowest: "niveau de vie le plus bas",
       highest: "niveau de vie le plus élevé",
-      whoIsWho: (first, last) => `Le ${ordinal(first)} dixième a le niveau de vie le plus bas, le ${ordinal(last)} le plus élevé.`,
       fromTo: (first, last) => `du niveau de vie le plus bas (${first}) au plus élevé (${last})`,
       note: "Le niveau de vie est le revenu divisé par le nombre d'unités de consommation du ménage, ce qui permet de comparer les grands ménages et les petits.",
     },
     income_per_part: {
       lowest: "revenu par part le plus bas",
       highest: "revenu par part le plus élevé",
-      whoIsWho: (first, last) => `Le ${ordinal(first)} dixième a le revenu par part le plus bas, le ${ordinal(last)} le plus élevé.`,
       fromTo: (first, last) => `du revenu par part le plus bas (${first}) au plus élevé (${last})`,
       note: "Les foyers fiscaux sont classés selon leur revenu fiscal de référence divisé par leur nombre de parts, ce qui permet de comparer les grandes familles et les petites.",
     },
     income: {
       lowest: "revenus les plus bas",
       highest: "revenus les plus élevés",
-      whoIsWho: (first, last) => `Le ${ordinal(first)} dixième a les revenus les plus bas, le ${ordinal(last)} les plus élevés.`,
       fromTo: (first, last) => `des revenus les plus bas (${first}) aux plus élevés (${last})`,
       note: "Les ménages sont classés par revenu, quelle que soit leur taille : cette population ne donne pas leurs unités de consommation.",
     },
@@ -464,7 +463,6 @@ export const fr: Texts = {
     notAvailable: (why) => `L'effet sur les ménages n'est pas disponible : ${why}.`,
     loading: "Chargement de l'effet sur les ménages…",
     by: "Par",
-    tenthOfHouseholds: "Dixième de ménages",
     tenth: "Dixième",
     year: "Année affichée",
     tax: "Taxe payée par les ménages, hors TVA",
@@ -494,44 +492,37 @@ export const fr: Texts = {
     laterRises: "Les hausses ultérieures de l'accise sur les énergies de chauffage ne sont pas comptées.",
 
     uneven: "Les dix groupes ne réunissent pas chacun un dixième des ménages : cette population a peu de lignes, ou beaucoup de revenus identiques.",
-    chart: (under, groups) => `Revenu avec cette politique moins revenu ${under}, en euros par ménage et par an, ${groups}`,
-    byTenth: (fromTo) => `par dixième de ménages, ${fromTo}`,
-    byGroup: (name) => `par groupe de ménages : ${name}`,
-    perHousehold: (amount) => `${amount} par ménage et par an`,
-    groupsNotShown: (why) => `Ces groupes ne peuvent pas être affichés : ${why}.`,
-    loadingGroups: "Chargement des groupes…",
 
     whatRange: "La fourchette va du résultat le plus bas au plus élevé quand une seule hypothèse documentée change à la fois. Ce n'est pas un intervalle de confiance.",
     noRange: (why) => `Pas de fourchette : ${why}.`,
-    loadingRange: "Chargement de la fourchette…",
-    noGroupRange: "Il n'y a pas de fourchette par groupe : elle n'est calculée que par dixième.",
-    averages: (households, byGroup) =>
-      `Ce sont des moyennes sur ${households} ménages : elles masquent les gagnants et les perdants à l'intérieur d'un même ${byGroup ? "groupe" : "dixième"}.`,
+    loadingRange: "Fourchette en cours de calcul…",
+    averages: (households) => `Ce sont des moyennes sur ${households} ménages : elles masquent les gagnants et les perdants à l'intérieur d'un même groupe.`,
     leftOut: "La TVA sur la taxe n'est pas comptée, ni la taxe payée par les entreprises et les administrations.",
     population: (name) => `Population : ${name}.`,
     estimates: (years, purchases) =>
       `${purchases ? "Les revenus, les distances parcourues et les besoins de chauffage" : "Les revenus et les consommations d'énergie"} sont des ` +
       `estimations pour ${years}, quelle que soit l'année simulée : la fourchette ne tient pas compte de ce qui a changé depuis.`,
 
-    figures: (byGroup) => `Chiffres par ${byGroup ? "groupe" : "dixième"}`,
-    households: "Ménages",
     income: (under) => `Revenu ${under}`,
     effect: "Effet",
     share: "Part du revenu",
     range: "Fourchette",
+    howToRead: "Comment lire ces chiffres",
     whereRange: "D'où vient la fourchette",
     inYear: (year) => `En ${year}`,
     lowest: "Résultat le plus bas, et hypothèse qui le donne",
     highest: "Résultat le plus élevé, et hypothèse qui le donne",
     taxByInput: "Taxe payée par les ménages selon chaque hypothèse",
     listed: "Les sources figurent à l'étape 2, sous « Sources et vérifications ».",
-    official: (gap, amount) => `Comparé à un chiffrage officiel, écart de ${gap} : ${amount}. Source :`,
+    official: (amount, gap, above, outside) =>
+      `Chiffrage officiel : ${amount}${outside ? ", hors de la fourchette" : ""}. Ce résultat ${above ? "le dépasse" : "lui est inférieur"} de ${gap}. Source :`,
     notVerified: "Non vérifié : ReformLab n'a pas de chiffrage officiel auquel comparer ce résultat.",
   },
 
   taxReform: {
     effects: {
       title: "Qui gagne, qui perd ?",
+      loadingRange: "Fourchette en cours de calcul, environ 30 s…",
       income: (under) => `Revenu fiscal de référence moins l'impôt, ${under}`,
       leftOut: "Le revenu est le revenu fiscal de référence moins l'impôt sur le revenu : ni les prestations ni les crédits d'impôt ne sont comptés.",
       taxByInput: "Coût pour l'État selon chaque hypothèse",
@@ -596,8 +587,110 @@ export const fr: Texts = {
     columns: "Colonnes",
   },
 
+  charts: {
+    colours: "Signification des couleurs",
+    image: "Image",
+    figures: "Voir les chiffres",
+    hide: "Masquer les chiffres",
+    moreLines: (shown) => `Les ${shown} premières lignes. Le fichier CSV les contient toutes.`,
+    noImage: "Ce navigateur n'a pas pu créer l'image",
+    failed: "Ce graphique n'a pas pu être dessiné : choisissez autre chose à regarder. Le reste de la page n'est pas touché.",
+  },
+  views: {
+    look: "Regarder",
+    then: "puis par",
+    colour: "Couleurs par",
+    nothing: "rien d'autre",
+    loading: "Chargement du graphique…",
+    notShown: "Cette vue ne peut pas être affichée",
+    year: "Année",
+    tenth: "Dixième de ménages",
+    run: "Simulation",
+    others: "Autres valeurs",
+
+    looks: {
+      effect: "Effet en euros",
+      winners: "Gagnants et perdants",
+      share: "Effet en part du revenu",
+      spread: "Dispersion",
+      distribution: "Répartition des montants",
+      points: "Un point par ligne",
+      budget: "Budget de l'État",
+    },
+    questions: {
+      effect: (byYear) => (byYear ? "L'effet moyen change-t-il au fil des années ?" : "Qui gagne et qui perd, en moyenne ?"),
+      winners: (byYear) => (byYear ? "Le nombre de perdants change-t-il au fil des années ?" : "Combien gagnent, combien perdent ?"),
+      share: (byYear) => (byYear ? "L'effet pèse-t-il davantage sur les revenus au fil des années ?" : "L'effet est-il important par rapport au revenu ?"),
+      spread: () => "Dans un même groupe, l'effet est-il le même pour tous ?",
+      distribution: () => "Combien gagnent ou perdent chaque montant ?",
+      points: (_, sorted) => `À ${{ standard_of_living: "niveau de vie", income: "revenu", income_per_part: "revenu par part" }[sorted]} égal, l'effet est-il le même ?`,
+      budget: () => "Que reçoit l'État, et que gagne-t-il ou perd-il ?",
+    },
+
+    effect: (under) => `Revenu avec les politiques moins revenu ${under}, en euros par ménage et par an.`,
+    share: (under) => `Ce que chaque groupe gagne ou perd, en % de son revenu ${under}.`,
+    winners: (under) => `Part des ménages dont le revenu baisse, ne change pas ou augmente, par rapport à leur revenu ${under}.`,
+    losers: (under) => `Part des ménages dont le revenu baisse, par rapport à leur revenu ${under}. Le tableau des chiffres donne aussi ceux qui gagnent.`,
+    spread:
+      "Variation du revenu, en euros par ménage et par an. Le trait couvre au moins 80 % des ménages du groupe : au plus 10 % sont au-dessous, " +
+      "et au plus 10 % au-dessus. Le rectangle couvre la moitié centrale, et le trait épais à l'intérieur est la médiane.",
+    distribution: "Part des ménages, selon ce qu'ils gagnent ou perdent en un an.",
+    points: (from) =>
+      `Chaque point est une ligne de la population, et sa surface suit le nombre de ménages qu'elle représente. Au-dessus de zéro, le revenu augmente ; de gauche à droite, ${from}.`,
+    from: { standard_of_living: "le niveau de vie s'élève", income: "les revenus s'élèvent", income_per_part: "le revenu par part s'élève" },
+    budget: (under, weighted) =>
+      `Totaux de chaque année. La variation du budget est mesurée par rapport à la situation ${under} : au-dessus de zéro, l'État gagne. ` +
+      "Elle est la somme des autres barres. Ce que l'État rend, ou percevait déjà dans cette situation, est au-dessous de zéro." +
+      (weighted ? "" : " La population n'a pas de poids : ce sont les totaux de ses lignes, et non ceux d'un pays."),
+
+    whom: (year, by, then) => {
+      const groups = [by, then].filter(Boolean).join(", puis par ");
+      const said = [year === null ? "" : `en ${year}`, groups && `par ${groups}`].filter(Boolean).join(", ");
+      return said && `${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
+    },
+    byTenth: (fromTo) => `dixième de ménages, ${fromTo}`,
+    merged: (values) => `Les ${values} valeurs les moins fréquentes sont réunies sous « Autres valeurs ».`,
+    someOnly: (column, values) => `${column} : seuls ${values} sont représentés.`,
+    sampled: (drawn, rows) => `${drawn} lignes sur ${rows}, prises à intervalles réguliers de la plus basse à la plus élevée.`,
+    outside: (share) => `Les cas les plus extrêmes, ${share} de l'ensemble, sont hors du cadre.`,
+    noGroupRange: "Il n'y a pas de fourchette par groupe : elle n'est calculée que par dixième.",
+    fewRows: (most, few, all) =>
+      `Groupes de moins de ${most} lignes de la population : ${few} sur ${all}. Leurs chiffres sont fragiles, et le tableau dit lesquels.`,
+    furtherApart: (column, lowest, highest) =>
+      `L'écart entre ménages est plus grand selon « ${column} » que selon le dixième : de ${lowest} à ${highest} en moyenne.`,
+    seeIt: "Le voir",
+    alone: "Cette population n'a qu'une ligne par groupe : elle ne permet pas de voir les écarts à l'intérieur d'un groupe.",
+
+    rows: "Lignes de la population",
+    households: "Nombre de ménages",
+    ofAll: "Part des ménages",
+    lose: "Le revenu baisse",
+    same: "Le revenu ne change pas",
+    gain: "Le revenu augmente",
+    loses: "Perte",
+    gains: "Gain",
+    lowest: "Bas de la fourchette",
+    highest: "Haut de la fourchette",
+    below: (share) => `Au plus ${share} sont au-dessous de`,
+    half: "Médiane",
+    sortedBy: { standard_of_living: "Niveau de vie, en € par an", income: "Revenu, en € par an", income_per_part: "Revenu par part, en € par an" },
+    amount: "Variation du revenu",
+    noChange: "Aucun changement",
+    losesMore: (amount) => `Perte de ${amount} ou plus`,
+    gainsMore: (amount) => `Gain de ${amount} ou plus`,
+    losesUpTo: (amount) => `Perte de moins de ${amount}`,
+    gainsUpTo: (amount) => `Gain de moins de ${amount}`,
+    losesBetween: (low, high) => `Perte de ${low} à moins de ${high}`,
+    gainsBetween: (low, high) => `Gain de ${low} à moins de ${high}`,
+    received: "Payé par les ménages",
+    givenBack: "Rendu aux ménages",
+    alreadyPaid: (under) => `Déjà payé ${under}`,
+    change: "Variation du budget de l'État",
+  },
+
   comparison: {
-    title: "Effet sur le revenu des ménages",
+    title: "Simulations côte à côte",
+    table: "Écart avec la première simulation",
     notPossible: (why) => `Ces simulations ne peuvent pas être comparées. ${why}.`,
     otherStart: (starts) =>
       `Ces simulations n'ont pas le même point de départ : leurs effets ne peuvent pas être comparés. ${starts}. Relancez-les avec le même.`,
@@ -612,10 +705,9 @@ export const fr: Texts = {
       "Ces simulations ne classent pas les ménages de la même façon, par revenu ou par niveau de vie : comparez l'ensemble des ménages, pas les dixièmes un à un.",
     purchases: (runs) =>
       `Les ménages n'achètent des voitures et des chauffages que dans ${runs} : les écarts ne viennent pas des seules politiques.`,
-    chart: (under, fromTo) =>
-      `Revenu avec chaque politique moins revenu ${under}, en euros par ménage et par an, par dixième de ménages, ${fromTo}`,
     everyone: "Ensemble des ménages",
     minus: (run, reference) => `${run} moins ${reference}`,
+    loadingRanges: "Fourchettes en cours de calcul : elles s'ajouteront au graphique et au tableau.",
     ranges:
       "Les fourchettes vont du résultat le plus bas au plus élevé quand une seule hypothèse documentée change à la fois. Ce ne sont " +
       "pas des intervalles de confiance. Pour un écart, la même hypothèse change dans les deux simulations.",
@@ -624,6 +716,7 @@ export const fr: Texts = {
 
   help: {
     title: "Aide",
+    purchases: "Achats de voitures et de chauffages : les ménages remplacent les leurs au fil des années. Les valeurs utilisées et leurs sources figurent sous la case à cocher",
     welcome: {
       summary: "Une étude se fait en quatre étapes, dans le panneau de gauche. Vous pouvez revenir à chacune.",
       tips: [
@@ -656,27 +749,27 @@ export const fr: Texts = {
         "Vous pouvez supprimer les tableaux envoyés, pas les populations fournies",
       ],
       words: [
-        { word: "Ligne", meaning: "Une ligne peut représenter de nombreux ménages semblables. Son poids (household_weight) dit combien." },
+        { word: "Ligne", meaning: "Une ligne peut représenter de nombreux ménages ou foyers fiscaux semblables. Son poids (household_weight) dit combien." },
         { word: "Vérification", meaning: "Un total calculé sur la population, à côté du chiffre publié par une institution publique. Elle échoue quand l'écart dépasse la tolérance." },
       ],
     },
     run: {
       summary: "Chaque année est calculée deux fois : avec les politiques, et sans elles, dans la situation à laquelle on compare.",
       tips: [
-        "Achats de voitures et de chauffages : les ménages remplacent les leurs au fil des années. Les valeurs utilisées et leurs sources figurent sous la case à cocher",
-        "Résultats conservés sur le serveur : ne conservez que des groupes pour gagner de la place. Les effets sont les mêmes, mais les ménages ne peuvent plus être téléchargés",
+        "Résultats conservés sur le serveur : ne conservez que des groupes pour gagner de la place. Les effets sont les mêmes, mais les lignes de la population ne peuvent plus être téléchargées",
       ],
       words: [],
     },
     results: {
       summary: "Au-dessus de zéro, le revenu augmente. Au-dessous, il baisse.",
       tips: [
-        "Changez l'année au-dessus du graphique. Si la population en dit plus sur ses ménages, groupez-les aussi par logement ou par chauffage",
+        "Choisissez au-dessus du graphique ce qu'il montre, et par quels groupes : par dixième, par année, ou selon ce que la population dit de ses ménages, comme leur chauffage",
+        "Sous chaque graphique : ses chiffres dans un tableau, et le téléchargement en image ou en CSV",
         "Chaque simulation est conservée : retrouvez-la dans la liste, et cochez-en plusieurs pour les comparer",
       ],
       words: [
         { word: "Dixième", meaning: "Les ménages sont classés selon leur revenu, divisé par leurs unités de consommation quand la population les donne, et les foyers fiscaux selon leur revenu par part. Ils sont ensuite répartis en dix groupes de même taille, sauf si beaucoup ont le même revenu." },
-        { word: "Fourchette", meaning: "De combien un chiffre varie quand une hypothèse documentée change. Ce n'est pas un intervalle de confiance. Sous le graphique, un tableau nomme l'hypothèse qui donne chaque extrémité." },
+        { word: "Fourchette", meaning: "De combien un chiffre varie quand une hypothèse documentée change. Ce n'est pas un intervalle de confiance. Plus bas dans la page, un tableau nomme l'hypothèse qui donne chaque extrémité." },
       ],
     },
     onePopulation: {

@@ -23,6 +23,7 @@ import difflib
 import gc
 import importlib.metadata
 from collections.abc import Collection, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import numpy as np
@@ -46,6 +47,9 @@ from reformlab.text import Text, Written, in_both, listed, said
 
 # OpenFisca adds up these periods to give the amount of a year.
 _SHORTER_THAN_A_YEAR = ("month", "week", "weekday", "day")
+# The income tax of France takes about 1 GB, which the system keeps for the thread that used it. A server
+# answers each request in its own thread: computed there, two ranges asked together held 2.6 GB, not 1.6
+_ONE_AT_A_TIME = ThreadPoolExecutor(1, "openfisca")
 CANNOT_BE_COMPUTED = Text("The carbon tax cannot be computed", "La taxe carbone ne peut pas être calculée")
 KEEP_CARBON_TAXES = Text("Keep only carbon taxes", "Ne gardez que des taxes carbone")
 
@@ -216,8 +220,12 @@ class OpenFiscaApiAdapter:
     def income_tax(self, households: pa.Table, changes: Mapping[str, float] | None = None) -> pa.Table:
         """Return the reference tax income, the parts and the tax of each tax household.
 
-        With the law of ``INCOME_YEAR``, or with other values of some of its parameters.
+        With the law of ``INCOME_YEAR``, or with other values of some of its parameters. The program computes
+        one at a time: a second request waits.
         """
+        return _ONE_AT_A_TIME.submit(self._income_tax, households, changes).result()
+
+    def _income_tax(self, households: pa.Table, changes: Mapping[str, float] | None) -> pa.Table:
         law = self._system()
         if changes:
             law = with_changes(law, changes, INCOME_YEAR)

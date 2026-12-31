@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 
+import type { TenthsBy } from "@/api/types";
 import App from "@/App";
 import { AppProvider } from "@/contexts/AppContext";
 import type { Language } from "@/language";
@@ -66,6 +67,7 @@ const chooseFirst = async () => {
   await userEvent.click((await screen.findAllByRole("button", { name: en.populations.choose }))[0]);
   await go("#run");
 };
+const TENTHS_BY = answers["POST /api/indicators/effects"].metadata.tenths_by as TenthsBy;
 const PAGES: Record<string, () => Promise<unknown>> = {
   "the login page": async () => { render(<AppProvider><App /></AppProvider>); },
   "the first page": () => openApp(),
@@ -115,6 +117,15 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     await screen.findByText(en.equipment.leftOut);
     await screen.findByText(en.details.started);
   },
+  ...Object.fromEntries((["effect", "winners", "share", "spread", "distribution", "points", "budget"] as const).map((look) => [
+    `the view "${en.views.looks[look]}" of a run`,
+    async () => {
+      await openApp("#results/run-1");
+      await userEvent.selectOptions(await screen.findByLabelText(en.views.look), en.views.looks[look]);
+      await screen.findByRole("heading", { name: en.views.questions[look](false, TENTHS_BY) });
+      await click(en.charts.figures);
+    },
+  ])),
   "the results of a reform": async () => {
     answer(reformAnswers);
     await openApp("#results/run-1");

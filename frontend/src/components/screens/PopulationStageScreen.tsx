@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
 import { t } from "@/language";
 import { toastError } from "@/utils/errors";
-import { whyNotOn } from "@/utils/policies";
+import { unitFor, whyNotOn } from "@/utils/policies";
 
 export function PopulationStageScreen() {
   const { populations, populationsLoading, refetchPopulations, detail, navigateTo, scenario, changeScenario } = useAppState();
@@ -70,6 +70,7 @@ export function PopulationStageScreen() {
 
       {uploadOpen ? (
         <PopulationUploadZone
+          unit={unitFor(scenario.policies)}
           onClose={() => { setUploadOpen(false); }}
           onUploaded={() => void refetchPopulations()}
           onSelect={(populationId) => {

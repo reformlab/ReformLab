@@ -9,6 +9,16 @@ export function saveFile(content: Blob, name: string): void {
   URL.revokeObjectURL(link.href);
 }
 
+/** Save a table: the names of its columns, then a line for each row. */
+export function saveCsv(lines: Record<string, unknown>[], name: string): void {
+  saveFile(new Blob(["\ufeff", csvOf(lines)], { type: "text/csv" }), `${name}.csv`);
+}
+
+export function csvOf(lines: Record<string, unknown>[]): string {
+  const names = [...new Set(lines.flatMap((line) => Object.keys(line)))];
+  return [names, ...lines.map((line) => names.map((name) => line[name]))].map((cells) => cells.map(escapeCsvField).join(",")).join("\n");
+}
+
 /** Escape a CSV field: quote if it contains commas/quotes/newlines; prefix formula characters. */
 export function escapeCsvField(val: unknown): string {
   if (typeof val === "number") return String(val); // -58 is a number, not a formula

@@ -64,6 +64,26 @@ describe("the list of runs", () => {
     expect(lines[3]).toMatch(/ · results no longer on the server$/);
   });
 
+  it("stays when the figures of a run cannot be shown", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    answer({ "POST /api/indicators/effects": { data: {}, metadata: {} } });
+    await openResults([{ run_id: "one" }, { run_id: "two", portfolio_name: "Other tax" }], "#results/one");
+    expect(await screen.findByText(/^This part of the page could not be shown/)).toBeInTheDocument();
+    expect(list().getAllByRole("listitem")).toHaveLength(2);
+
+    answer({ "POST /api/indicators/effects": effectsOf(FIGURES) });
+    await click(/^Other tax/);
+    expect(await screen.findByText(/^On average in 2026, /)).toBeInTheDocument();
+    expect(screen.queryByText(/could not be shown/)).not.toBeInTheDocument();
+  });
+
+  it("keeps what the reader looks at from one run to the next", async () => {
+    await openResults([{ run_id: "one" }, { run_id: "two", portfolio_name: "Other tax" }], "#results/one");
+    await userEvent.selectOptions(await screen.findByLabelText("Look at"), "Winners and losers");
+    await click(/^Other tax/);
+    expect(await screen.findByLabelText("Look at")).toHaveValue("winners");
+  });
+
   it("opens a run at its own address and at its top, and deletes one", async () => {
     await openResults([{ run_id: "one" }, { run_id: "two", portfolio_name: "Other tax" }]);
     expect(screen.getByRole("status")).toHaveTextContent("This scenario has not been run yet");
@@ -73,7 +93,7 @@ describe("the list of runs", () => {
     expect(window.location.hash).toBe("#results/two");
     expect(scrolled.scrollTop).toBe(0);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Other tax");
-    expect(await screen.findByText("Who pays?")).toBeInTheDocument();
+    expect(await screen.findByText(/^On average in 2026, /)).toBeInTheDocument();
 
     answer({ "DELETE /api/results/two": () => { answer({ "GET /api/results": [mockRun({ run_id: "one" })] }); } });
     await click(/^Delete Other tax/);
@@ -109,7 +129,7 @@ describe("a run", () => {
     first.unmount();
     await openResults([{ run_id: "one", data_available: false }], "#results/one");
     expect(await screen.findByText(/no longer on the server\. Run it again/)).toBeInTheDocument();
-    expect(screen.queryByText("Who pays?")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^On average in 2026, /)).not.toBeInTheDocument();
   });
 
   it("gives its identifiers, its rows and its investment decisions in its details only", async () => {

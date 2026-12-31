@@ -5,6 +5,7 @@
 ``frontend/src/__tests__/workflows/both-languages.test.tsx`` opens the screen on answers recorded here. Their
 words and figures may change without a new recording, not their form: a field added, removed or that is no
 longer a text in two languages. To record them again: ``REFORMLAB_RECORD=1 uv run pytest`` with this file.
+The name of a request ends with what the screen asks about the run, when it asks something.
 The answers on a reform of the income tax need the real OpenFisca: the same with
 ``-m integration tests/computation/test_income_tax_reform.py -k reads_its_effects``.
 """
@@ -39,8 +40,9 @@ def check_recorded_answers(api: TestClient, name: str, run: str) -> None:
     recorded = json.loads(file.read_text(encoding="utf-8"))
     answers = {}
     for request in recorded:
-        method, address = request.split(" ", 1)
-        body = {"json": {"run_id": run}} if method == "POST" else {}
+        method, address, *asked = request.split(" ", 2)
+        about_run = {"run_id": run, **(json.loads(asked[0]) if asked else {})}
+        body = {"json": about_run} if method == "POST" else {}
         answer = api.request(method, address.replace(_RUN_ID, run), **body)
         assert answer.status_code == 200, (request, answer.text)
         answers[request] = json.loads(answer.text.replace(run, _RUN_ID))
@@ -59,7 +61,8 @@ def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> Non
     tax = {
         "name": template["name"],
         "policy_type": template["type"],
-        **{name: policy[name] for name in ("rate_schedule", "covered_categories")},
+        "covered_categories": policy["covered_categories"],
+        "rate_schedule": {"2026": 100.0, "2027": 100.0},  # more than today, so that the charts have amounts
     }
     run = api.post(
         "/api/runs",

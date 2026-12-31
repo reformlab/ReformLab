@@ -13,7 +13,16 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    FiniteFloat,
+    field_validator,
+    model_validator,
+)
 
 from reformlab.templates.carbon_tax.current_law import ComparisonPoint
 from reformlab.text import Refusal, Text, Written, said
@@ -182,6 +191,19 @@ class IndicatorRequest(BaseModel):
     group_by: str = "decile"  # tenths of households, or a column of the results
     income_field: str = "income"
     by_year: bool = False
+
+
+class ViewRequest(BaseModel):
+    """A chart of a run: what it shows, and the groups of households, two at most."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str
+    view: Literal["means", "spread", "distribution", "points", "budget"]
+    by: list[str] = []
+    year: int | None = None
+    # Limits of a distribution: the lowest, the highest and what separates two, to compare two runs
+    bands: tuple[FiniteFloat, FiniteFloat, Annotated[FiniteFloat, Field(gt=0)]] | None = None
 
 
 # ---------------------------------------------------------------------------

@@ -112,9 +112,22 @@ def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
     # Low incomes gain and high incomes lose: what the text of the example says on screen
     assert all(effect > 0 for effect in tenths[:4]) and all(effect < 0 for effect in tenths[4:])
     assert tenths[0] == pytest.approx(73, abs=1)
-    # The State gives back exactly what the extra tax brings in
-    assert everyone == pytest.approx(0, abs=0.01)
-    assert effects["budget"] == pytest.approx([0] * len(effects["budget"]), abs=1)
+    # The State gives back exactly what the extra tax brings in: no year has a mean effect, to the last digit
+    assert everyone == 0 and set(effects["budget"]) == {0}
+
+    def view(name: str, by: list[str]) -> dict[str, Any]:
+        response = api.post("/api/views", json={"run_id": run_id, "view": name, "by": by, "year": 2026})
+        return dict(response.json())
+
+    by_year = view("means", ["year"])["data"]
+    assert by_year["mean_effect"] == by_year["share_of_income"] == [0] * 5
+    # In billions of euros: 10.7 paid, 5.9 given back, 4.8 that households already pay today
+    state = view("budget", [])["data"]
+    parts = [state[name][0] / 1e9 for name in ("received", "given_back", "already_paid", "change")]
+    assert parts == pytest.approx([10.73, -5.95, -4.79, 0], abs=0.01) and abs(sum(parts)) < 1e-6
+    # The tenths are not the groups that are the furthest apart, and the answer says which are
+    apart = view("means", ["decile"])["metadata"]["further_apart"]
+    assert apart["highest"] - apart["lowest"] > max(tenths) - min(tenths)
 
     # It has a range, and by heating the losses are the largest for homes heated with oil
     assert api.post("/api/indicators/sensitivity", json={"run_id": run_id}).status_code == 200

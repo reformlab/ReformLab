@@ -2,14 +2,17 @@
 // Copyright 2026 Lucas Vivier
 /** Several runs side by side: the right differences, the right ranges. */
 
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/indicators", () => ({ getEffects: vi.fn(), getSensitivity: vi.fn() }));
+vi.mock("@/utils/save-file", async (original) => ({ ...(await original<object>()), saveCsv: vi.fn() }));
 
 import { ApiError } from "@/api/client";
 import { getEffects, getSensitivity } from "@/api/indicators";
 import { RunsCompared } from "@/components/comparison/RunsCompared";
+import { saveCsv } from "@/utils/save-file";
 import { effectsOf, sensitivityOf } from "./run-figures";
 
 type Figures = Parameters<typeof effectsOf>[0];
@@ -26,7 +29,7 @@ function serve(figures: typeof FIGURES) {
 }
 /** Compare run-a with run-b, unless `ids` says otherwise. */
 const compare = (ids = ["run-a", "run-b"]) =>
-  render(<RunsCompared runs={ids.map((id) => ({ id, label: `Policy ${id.slice(-1).toUpperCase()}`, computed: "Carbon tax, €80 per tonne" }))} />);
+  render(<RunsCompared runs={ids.map((id) => ({ id, label: `Policy ${id.slice(-1).toUpperCase()}`, computed: "Carbon tax, €80 per tonne", values: ["Carbon tax, €80 per tonne"] }))} />);
 /** The same runs, with something else about the second one. */
 const withB = (figures: Partial<Figures>) => ({ ...FIGURES, "run-b": { ...FIGURES["run-b"], ...figures } });
 
@@ -60,6 +63,57 @@ describe("RunsCompared", () => {
     expect(screen.getByText(/Compared with today's law/)).toBeInTheDocument();
   });
 
+  it("puts what each run costs the State beside its effect on the poorest, before the chart", async () => {
+    compare();
+    const [brief] = await screen.findAllByRole("table");
+    const rows = within(brief).getAllByRole("row").map((row) => [...row.children].map((cell) => cell.textContent?.replace(/\s+/g, " ")));
+    expect(rows).toEqual([
+      ["2026", "Tenth 1 (lowest incomes)", "Change in the State budget, before VAT"],
+      ["Policy A", "-€100from -€100 to -€90", "+€3,000from +€2,700 to +€3,000"],
+      ["Policy B", "-€200from -€200 to -€180", "+€6,000from +€5,400 to +€6,000"],
+    ]);
+  });
+
+  it("saves every year and line of each run in one table", async () => {
+    vi.mocked(saveCsv).mockClear();
+    compare();
+    const save = await screen.findByRole("button", { name: "Export CSV" });
+    await waitFor(() => { expect(save).toBeEnabled(); });
+    await userEvent.click(save);
+    const [lines, name] = vi.mocked(saveCsv).mock.calls[0];
+    expect(name).toBe("comparison");
+    expect(lines[0]).toEqual({
+      run: "Policy A", policies: "Carbon tax, €80 per tonne", run_id: "run-a", compared_with: "today's law (€44.6 per tonne)",
+      year: 2026, line: "Tax paid by households, before VAT", value: 5e9, low: 4.5e9, high: 5e9,
+    });
+  });
+
+  it("shows the effects before the ranges, which can take a minute", async () => {
+    let answer: () => void = () => undefined;
+    const all = new Promise<void>((resolve) => { answer = resolve; });
+    vi.mocked(getSensitivity).mockImplementation((id) => all.then(() => sensitivityOf(FIGURES[id])));
+    compare();
+    expect(await line("Tenth 1 (lowest incomes)")).toEqual(["-€100", "-€200", "-€100"]);
+    expect(screen.getByText(/^Ranges being computed/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled(); // it would lack them
+    answer();
+    await waitFor(() => { expect(screen.queryByText(/^Ranges being computed/)).not.toBeInTheDocument(); });
+    expect((await line("Tenth 1 (lowest incomes)"))[0]).toBe("-€100from -€100 to -€90");
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeEnabled();
+  });
+
+  it("folds a long list of values, those that differ first", async () => {
+    const [shared, rates] = [["Second rate: 30%", "Third rate: 41%", "Fourth rate: 45%"], { "run-a": "First rate: 11%", "run-b": "First rate: 12%" }];
+    render(<RunsCompared runs={Object.entries(rates).map(([id, rate]) => {
+      const values = [...shared, rate];
+      return { id, label: id, computed: values.join(" · "), values };
+    })} />);
+    const header = await screen.findByRole("columnheader", { name: /^run-b First/ });
+    expect(header).toHaveTextContent("run-bFirst rate: 12% and 3 more");
+    await userEvent.click(within(header).getByRole("button", { name: "and 3 more" }));
+    expect(header).toHaveTextContent("run-bSecond rate: 30% · Third rate: 41% · Fourth rate: 45% · First rate: 12% Show less");
+  });
+
   it("does not compare runs that do not start from the same point", async () => {
     serve(withB({ comparedWith: "no_carbon_tax" }));
     compare();
@@ -91,7 +145,7 @@ describe("RunsCompared", () => {
     serve(withB({ weighted: false }));
     compare();
     expect(await screen.findByText("Policy B minus Policy A")).toBeInTheDocument();
-    expect(screen.queryByText(/State budget/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Change in the State budget/)).not.toBeInTheDocument();
   });
 
   it("takes the first run as the reference", async () => {

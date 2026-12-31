@@ -5,7 +5,7 @@
  * sent here is replayed on that server by tests/computation/test_income_tax_reform.py, which records `reform-answers`.
  */
 
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 
@@ -38,12 +38,17 @@ it("a user runs the cut of 2020 and reads what it costs, who gains, and how far 
   await click("Run the simulation");
   expect(sentTo("POST /api/runs")).toEqual([reformRun]);
 
-  expect(await screen.findByText(/^from €5\.2 bn\s+to €5\.6 bn$/)).toBeInTheDocument();
   const said = screen.getByRole("main");
-  expect(said).toHaveTextContent("Cost to the State€5.5 bn");
+  await waitFor(() => { expect(said).toHaveTextContent("Cost to the State€5.5 bnfrom €5.2 bn to €5.6 bn"); });
   expect(said).toHaveTextContent("Tax households that gain17.9 million+€307 a year on average");
-  expect(said).toHaveTextContent("Tax households that lose82,000-€44 a year on average");
-  expect(said).toHaveTextContent("Compared with an official costing, gap of 9%: €5.04 bn. Source: Direction de la législation fiscale");
+  expect(said).toHaveTextContent("Tax households that lose82,000-€44 a year on averageNot real: they come from an assumption.");
+  expect(said).toHaveTextContent("Official costing: €5.04 bn, outside the range. This result is 9% above it. Source: Direction de la législation fiscale");
+  // Its charts speak of tax households, by the groups of this population
+  expect(await screen.findByText(/^Income with the policies minus income before the reform, in euros per tax household and year/)).toBeInTheDocument();
+  expect(within(screen.getByLabelText("By")).getAllByRole("option").map((option) => option.textContent).slice(0, 2))
+    .toEqual(["Tenth of tax households", "Single person, couple or widowed person"]);
+  await userEvent.selectOptions(screen.getByLabelText("Look at"), "State budget");
+  expect(await screen.findByText(/compared with the situation before the reform/)).toBeInTheDocument();
   // The words of another policy, except in the title of a table of INSEE
   expect(said.textContent?.match(/VAT|carbon tax|validated|(?<!tax )household(?!s together)/gi)).toBeNull();
 });
@@ -72,6 +77,60 @@ it("the cut of 2020 keeps its name and its source as long as it has its own valu
   expect(simulated().policies[0].extra_params?.source).toBeUndefined();
   type(RATE, "11");
   expect(simulated().policies[0]).toMatchObject({ name: { en: CUT }, extra_params: { source } });
+});
+
+it("values are typed with their unit, and a separator that can be read two ways is refused with both readings", async () => {
+  await openApp("#policies");
+  await add(OWN);
+  type(RATE, "12 %");
+  type(THRESHOLD, "10 500 €");
+  expect(changes()).toEqual({ first_rate: 0.12, first_threshold: 10_500 });
+  expect(field(THRESHOLD)).toHaveValue("10 500 €");
+  type(THRESHOLD, "10.500");
+  expect(screen.getByRole("alert")).toHaveTextContent("Unclear: write 10500 or 10.5");
+  expect(changes()).toEqual({ first_rate: 0.12, first_threshold: null });
+});
+
+const cut = serverAnswers["GET /api/templates"].templates.find(({ name }) => name.en === CUT);
+it.each([
+  ["of the user", { en: OWN, fr: "Réforme de l'impôt sur le revenu" }, { changes: { first_rate: 0.12, first_threshold: 10_500 }, source: "" }, "12"],
+  ["of a template", cut?.name, { changes: cut?.default_policy.changes, source: cut?.default_policy.source }, "11"],
+])("a saved reform %s is marked as modified only while a value differs", async (_whose, name, parameters, rate) => {
+  // As the server gives back a saved set: without the empty parameters of the template
+  const policy = { name, policy_type: "tax_benefit", rate_schedule: {}, parameters };
+  const set = { name: "First band", description: "", policy_count: 1, policies: [policy] };
+  answer({ "GET /api/portfolios": [set], "GET /api/portfolios/First%20band": set });
+  const title = () => screen.getByRole("button", { name: /^Step 1/ }).textContent;
+  await openApp("#policies");
+  await click("Open saved policies");
+  await click(/^First band/);
+  await screen.findByLabelText(RATE);
+  type(RATE, "13");
+  expect(title()).toContain("First band (modified)");
+  type(RATE, rate);
+  expect(title()).toContain("First band");
+  expect(title()).not.toContain("modified");
+});
+
+it("the help and the columns of a table to send are those of tax households", async () => {
+  const help = () => screen.getByText("Help").closest("aside")?.textContent;
+  await openApp("#policies");
+  await add(TAX, "Carbon tax");
+  await click(/^Step 3/);
+  expect(help()).toMatch(/heating/);
+  await click(/^Step 1/);
+  await click(`Remove ${TAX}`);
+  await add(CUT);
+  await click(/^Step 3/);
+  expect(help()).toMatch(/Results kept on the server/);
+  expect(help()).not.toMatch(/cars|heating/);
+
+  await click(/^Step 2/);
+  await click("Upload your own table");
+  const dialog = within(screen.getByRole("dialog"));
+  expect(await dialog.findByRole("table", { name: "One row per tax household, with these columns:" })).toBeInTheDocument();
+  expect(dialog.getByRole("row", { name: /^situation/ })).toHaveTextContent("Who declares: single, couple or widowed, one of these valuesRequired");
+  expect(dialog.queryByRole("row", { name: /^energy_/ })).toBeNull();
 });
 
 it.each([
