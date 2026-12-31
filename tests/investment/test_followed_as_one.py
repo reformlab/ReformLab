@@ -50,10 +50,110 @@ def test_a_limit_on_an_energy_never_cuts_households_followed_as_one(houses: pa.T
     values = [*pump["values"], _value("limit", _LIMIT, "kWh", "barrier")]
     asked = pump | {"values": values, "who": pump["who"] | {"energy_natural_gas": {"at_most": "limit"}}}
     run = _run(houses, asked)
-    rows = run.choices().filter((pc.field("option") == "yes") & (pc.field("year") == _YEARS[0]))
-    ours = [row["before"] * row["weight"] for row in rows.to_pylist() if row["group"]]
     weight = houses["household_weight"].to_numpy()
-    assert ours == pytest.approx(0.1 * np.bincount(run._tenths, weight * under, 11)[1:])
+    assert _pumps(run) == pytest.approx(0.1 * np.bincount(run._tenths, weight * under, 11)[1:])
+
+
+def _pumps(run: InvestmentRun) -> list[float]:
+    """How many buy a pump in the first year under the law, by tenth."""
+    asked = (pc.field("decision") == "pump") & (pc.field("option") == "yes") & (pc.field("year") == _YEARS[0])
+    rows = run.choices().filter(asked).to_pylist()
+    return [row["before"] * row["weight"] for row in rows if row["group"]]
+
+
+def test_nor_does_a_limit_that_an_earlier_choice_moves(houses: pa.Table) -> None:
+    """Half have a new roof after the first choice: the limit is then 2,000 kWh instead of 1,000."""
+    roof, pump = _purchase("roof", 50), _purchase("pump", 10)
+    pump["who"] |= {"energy_natural_gas": {"at_most": "limit"}}
+    by_roof = {"value": {"no": 1000, "yes": 2000}, "by": "roof"}
+    pump["values"].append(_value("limit", 0, "kWh", "barrier") | by_roof)
+    run = _run(houses, roof, pump)
+    gas, weight = houses["energy_natural_gas"].to_numpy(), houses["household_weight"].to_numpy()
+    chance = 0.1 * (0.5 * (gas <= 1000) + 0.5 * (gas <= _LIMIT))
+    assert _pumps(run) == pytest.approx(np.bincount(run._tenths, weight * chance, 11)[1:])
+
+
+def _saves_gas(work: dict[str, Any], kept: float, into: str = "energy_natural_gas") -> dict[str, Any]:
+    """The same work, after which a house burns a part of its gas, or as much of another energy."""
+    work["values"] += [_value("kept", kept, "times"), _value("interest", 0, "%"), _value("life", 1, "years")]
+    work["options"][1]["energy"] = {into: {"column": "energy_natural_gas", "times": "kept"}}
+    return work | {"interest": "interest", "years": "life"}
+
+
+@pytest.mark.parametrize("energy", ["energy_natural_gas", "energy_electricity"])
+def test_nor_does_a_limit_on_an_energy_that_an_earlier_choice_changes(houses: pa.Table, energy: str) -> None:
+    """A new roof divides the gas of 6,000 houses by two, or adds as much electricity: some are then under
+    1,000 kWh. 1,960 and 2,040 kWh of gas are again on each side."""
+    roof, pump = _saves_gas(_purchase("roof", 50), 0.5, energy), _purchase("pump", 10)
+    houses = houses.append_column("energy_electricity", pa.array(np.full(1000, 5000.0)))
+    pump["who"] |= {energy: {"at_most": "limit"}}
+    pump["values"].append(_value("limit", 1000, "kWh", "barrier"))
+    run = _run(houses, roof, pump)
+    gas, weight = houses["energy_natural_gas"].to_numpy(), houses["household_weight"].to_numpy()
+    before = gas if energy == "energy_natural_gas" else np.full(1000, 5000.0)
+    chance = 0.1 * (0.5 * (before <= 1000) + 0.5 * (gas / 2 <= 1000))
+    assert _pumps(run) == pytest.approx(np.bincount(run._tenths, weight * chance, 11)[1:])
+
+
+def test_nor_does_a_limit_cut_what_one_household_may_burn(houses: pa.Table) -> None:
+    """One in five saves 30 % of its gas, and can again the next year: the mean of all it may burn is not
+    what one burns. 100 houses burn 2,000 kWh, so exactly the limit after a first saving."""
+    save, pump = _saves_gas(_purchase("save", 20), 0.7), _purchase("pump", 10)
+    del save["start"], save["options"][1]["sets"]
+    pump["who"] |= {"energy_natural_gas": {"at_most": "limit"}}
+    pump["values"].append(_value("limit", 1400, "kWh", "barrier"))
+    gas = np.where(np.arange(1000) < 100, _LIMIT, houses["energy_natural_gas"].to_numpy())
+    houses = houses.set_column(houses.column_names.index("energy_natural_gas"), "energy_natural_gas", [gas])
+    run = _run(houses, save | {"who": {}}, pump)
+    without = np.zeros((len(_YEARS), 1000))  # chance to have no pump, by number of savings made
+    without[0] = 1
+    for _ in _YEARS[1:]:
+        without = 0.8 * without + 0.2 * np.vstack([np.zeros(1000), without[:-1]])
+        without *= 1 - 0.1 * (gas * 0.7 ** np.arange(len(without))[:, None] <= 1400)
+    owned = run.owned()["own_pump_yes_by_law"].reshape(len(_YEARS), -1)
+    assert owned[-1] == pytest.approx(1 - without.sum(axis=0), rel=1e-9)
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_limits_are_those_of_each_household_followed_alone(
+    houses: pa.Table, seed: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Up to three purchases at random. Each can save gas; a limit can hold for those who buy, for an option
+    or for those who ignore the aid; it can depend on an earlier purchase, and a policy can move it."""
+    drawn = np.random.default_rng(seed)
+    decisions, changes = [], {}
+    for i, name in enumerate(["roof", "pump", "windows"][: drawn.integers(2, 4)]):
+        one = _purchase(name, int(drawn.choice([10, 30])))
+        if drawn.random() < 0.6 or not i:
+            one = _saves_gas(one, float(drawn.choice([0.45, 0.7, 0.9])))
+        first, other = (float(limit) for limit in drawn.choice([900, 1400, 2000, 2800], 2, replace=False))
+        limit = _value("limit", first, "kWh", "barrier")
+        if i and drawn.random() < 0.5:
+            limit |= {"value": {"no": first, "yes": other}, "by": decisions[-1]["id"]}
+        one["values"].append(limit)
+        under = {"energy_natural_gas": {"at_most": "limit"}}
+        where = drawn.choice(["who", "option", "barrier"])
+        if where == "who":
+            one["who"] |= under
+        elif where == "option":
+            more = {"id": "more", "only_if": under, "share": "few"}
+            one["options"].append(one["options"][1] | more)
+            one["values"].append(_value("few", 1, "%", "chosen"))
+        else:
+            one["barriers"] = [{"name": "Not informed", "who": under, "share": "unaware", "ignores": "aid"}]
+            one["values"].append(_value("unaware", 40, "%", "barrier"))
+        decisions.append(one)
+        changes[name] = {"aid": 300} | ({} if drawn.random() < 0.5 else {"limit": other})
+    run = _run(houses, *decisions, **changes)
+    ours, owned = run.choices(), run.owned()
+
+    monkeypatch.setattr("reformlab.investment.run._about", lambda burnt: burnt)
+    alone = _run(houses, *decisions, **changes)
+    theirs = alone.choices()
+    for name in ("before", "after", "more", "weight"):
+        assert ours[name].to_numpy() == pytest.approx(theirs[name].to_numpy(), rel=1e-9, abs=1e-9)
+    for name, of_all in alone.owned().items():
+        assert owned[name] == pytest.approx(of_all, rel=1e-9, abs=1e-9)
 
 
 def test_what_each_household_can_expect_to_own_year_after_year(houses: pa.Table) -> None:
