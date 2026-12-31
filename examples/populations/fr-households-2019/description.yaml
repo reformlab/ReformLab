@@ -309,6 +309,18 @@ warnings:
   fr: >-
     Tous les ménages d'un groupe dépensent autant : lisez les dépenses par groupe, jamais leur dispersion entre
     ménages.
+- en: >-
+    Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. As in fr-types-2019, the
+    effect of a move of 50 to 250 EUR is right to within 3,000 households and 0.3 million EUR, compared here with a
+    table three times larger. That is the calculation alone. Another reasonable way to spread incomes between the
+    published deciles was tried on fr-types-2019 only: from 1% more to 6% fewer households. This is on top of the
+    range.
+  fr: >-
+    Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Comme dans fr-types-2019,
+    l'effet d'un déplacement de 50 à 250 € est juste à 3 000 ménages et 0,3 million d'euros près, comparé ici à une
+    table trois fois plus grande. C'est la précision du calcul seul. Une autre façon raisonnable de répartir les
+    revenus entre les déciles publiés n'a été essayée que sur fr-types-2019 : de 1 % de ménages en plus à 6 % en
+    moins. Cette erreur s'ajoute à la fourchette.
 
 names:
   age_of_budget: {en: Age of the reference person, fr: Âge de la personne de référence}

@@ -335,6 +335,8 @@ Mémoire : 0,6 Go. Deux années aux mêmes taux ne sont calculées qu'une fois d
 | `fr-households-2019` contre `fr-types-2019`, ménages ayant droit au chèque | 5 115 000 | 4 975 000 (-2,8 %) | 2 % |
 | Perdants du 1er dixième, taxe à 100 €/t et chèque doublé, `fr-types-2019` contre `fr-households-2019` | 24,6 % | 28,6 % | 3 points |
 
+**Depuis, la France détaillée a été refaite** par une description, comme `fr-types-2019` (`design/synthetic.md`). Les deux dernières lignes comparaient avec l'ancienne table : elles ont disparu avec elle. Le contrôle des perdants n'est pas remplacé : rien de publié ne le permet.
+
 **Taxe à 100 €/t et chèque doublé, `fr-types-2019`, règle de 2025** (remplace l'illustration de la section 3) :
 
 | Dixième | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |

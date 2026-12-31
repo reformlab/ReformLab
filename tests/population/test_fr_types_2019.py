@@ -175,7 +175,7 @@ def test_the_checks_that_fail_are_known_with_their_value() -> None:
         "Households of tenth 2 entitled to the energy voucher in 2021": (74.5, 59.9),
         "Households of tenth 3 entitled to the energy voucher in 2021": (6.8, 19.6),
     }
-    assert len(checks) == 27
+    assert len(checks) == 26
     for check in failed.values():
         assert check["explanation"]["en"].startswith(("Not explained", "Known error", "Known gap"))
         assert check["explanation"]["fr"].startswith(("Écart", "Erreur connue"))
