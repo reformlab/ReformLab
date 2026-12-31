@@ -30,7 +30,9 @@ from french_figures import (
     OTHER_DISTRIBUTION,
     POPULATIONS,
     SOURCES,
+    Compared,
     carbon_tax_checks,
+    explained,
     households_adjust,
     national_figures,
     write_variants,
@@ -176,12 +178,21 @@ def living_standards(table: pa.Table) -> tuple[float, float, float]:
 
 def checks_of(table: pa.Table) -> list[Check]:
     """Compare the households with published figures that they were not made from."""
+    return [
+        *explained(income_figures(table), {}),
+        *carbon_tax_checks(table, table["income_decile"].to_numpy(), known_gaps()),
+        *checks_with_published_figures(table),
+    ]
+
+
+def income_figures(table: pa.Table) -> list[Compared]:
+    """Compare the incomes with published figures. The deciles are given, and not these means."""
     weights = household_weights(table)
     income = float(np.average(table["income"].to_numpy(), weights=weights))
     euros, survey = Text("EUR a year", "€ par an"), Text("R, figure 1, 2019", "R, figure 1, 2019")
     mean, top_fifth, top_tenth = living_standards(table)
     return [
-        Check(
+        Compared(
             Text("Mean disposable income", "Revenu disponible moyen"),
             round(income),
             NATIONAL["mean_disposable_income"],
@@ -189,22 +200,20 @@ def checks_of(table: pa.Table) -> list[Check]:
             Text("S6, figure 2, 2018", "S6, figure 2, 2018"),
             0.10,
         ),
-        Check(
+        Compared(
             Text("Mean living standard of all persons", "Niveau de vie moyen de toutes les personnes"),
             *(round(mean), NATIONAL["mean_living_standard"], euros, survey, 0.10),
         ),
-        Check(
+        Compared(
             Text("Part of the total that the top fifth has", "Part du total qu'a le cinquième le plus aisé"),
             *(round(top_fifth, 1), NATIONAL["top_fifth_of_living_standards"], Text("%", "%"), survey, 0.10),
         ),
-        Check(
+        Compared(
             Text("Mean living standard of the top tenth", "Niveau de vie moyen du dixième le plus aisé"),
             *(round(top_tenth), NATIONAL["living_standard_of_top_tenth_2018"], euros),
             Text("S7, figure 1, 2018: not published for 2019", "S7, figure 1, 2018 : non publié pour 2019"),
             0.10,
         ),
-        *carbon_tax_checks(table, table["income_decile"].to_numpy(), known_gaps()),
-        *checks_with_published_figures(table),
     ]
 
 
