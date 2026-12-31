@@ -23,6 +23,8 @@ import numpy as np
 _GOLDEN = (5**0.5 - 1) / 2
 # No household is richer than one in a million, or poorer: beyond, a curve gives amounts without limit
 _RAREST = 1e-6
+# Where else in its kind each household is put, to know how many the tables expect under each amount
+PLACES_TRIED = 16
 
 Shape = Literal["even", "logistic"]
 
@@ -127,6 +129,19 @@ def pick(shares: np.ndarray, kind: np.ndarray, places: np.ndarray) -> tuple[np.n
     return case, np.clip(inside, 0, 1)
 
 
+def without_lumps(amounts: np.ndarray, tried: np.ndarray, group: np.ndarray) -> np.ndarray:
+    """Give the households of each group, in the same order, the amounts that the tables expect at their rank.
+
+    ``tried`` has ``PLACES_TRIED`` columns: the amount of each household at other places of its kind. Each of
+    the hundreds of kinds holds whole households, so by chance a few too many can be just above a threshold.
+    All the places tried together have no such lumps.
+    """
+    every, ranked = tried.ravel(), np.empty(len(amounts))
+    order = np.lexsort([every, np.repeat(group, PLACES_TRIED)])
+    ranked[np.lexsort([amounts, group])] = every[order][PLACES_TRIED // 2 :: PLACES_TRIED]
+    return ranked
+
+
 def _evenly(count: int) -> np.ndarray:
     return np.clip((0.5 + _GOLDEN * np.arange(count)) % 1, 1e-12, 1 - 1e-12)
 
@@ -174,6 +189,21 @@ class Curve:
             return _follow(shares, self.shares, self.amounts)
         kept = np.clip(shares, _RAREST, 1 - _RAREST)
         return np.asarray(np.exp(_follow(_logit(kept), _logit(self.shares), np.log(self.amounts))))
+
+
+def tail_with_mean(start: float, mean: float, above: np.ndarray, counts: np.ndarray) -> float:
+    """Return the slope of the Pareto curve above ``start`` that gives this mean. ``above`` is from 0 to 1."""
+    low, high = 1.0, 1e3
+    for _ in range(60):
+        slope = (low + high) / 2
+        reached = np.average(pareto(start, slope, above), weights=counts)
+        low, high = (slope, high) if reached > mean else (low, slope)
+    return high
+
+
+def pareto(start: float, slope: float, above: np.ndarray) -> np.ndarray:
+    """Return the amount that this share of the households above ``start`` is under."""
+    return np.asarray(start * np.maximum(1 - above, _RAREST) ** (-1 / slope))
 
 
 def _logit(shares: np.ndarray) -> np.ndarray:

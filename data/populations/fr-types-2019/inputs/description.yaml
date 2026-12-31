@@ -103,6 +103,20 @@ assumptions:
   unit: {en: households, fr: ménages}
   range: {en: "28.8 million homes in the census of 2020 (G), without those of students alone", fr: "28,8 millions de logements dans le recensement de 2020 (G), sans ceux d'étudiants seuls"}
   source: {en: "B, table 1, sum of the ten tenths", fr: "B, tableau 1, somme des dix dixièmes"}
+- name: living_of_the_top_tenth
+  label:
+    en: "Mean living standard of the top tenth of persons"
+    fr: "Niveau de vie moyen du dixième de personnes le plus aisé"
+  value: 61700
+  unit: {en: EUR a year, fr: € par an}
+  range: {en: "60,400 to 62,300", fr: "de 60 400 à 62 300"}
+  source: {en: x, fr: x}
+- name: most_km
+  label: {en: The most that a car is driven in a year, fr: Le plus qu'une voiture roule en un an}
+  value: 60000
+  unit: {en: km, fr: km}
+  range: {en: "45,000 to 120,000", fr: "de 45 000 à 120 000"}
+  assumption: {en: x, fr: x}
 - name: same_rank
   label:
     en: "Strength of the link between living standard and declared income"
@@ -387,6 +401,7 @@ steps:
   partial: [living_2019_tenure.csv]
   counted: persons
   shape: logistic
+  mean_at_top: living_of_the_top_tenth
 - add: declared
   tables: [declared_2019_all.csv, declared_2019_family.csv, declared_2019_age.csv, declared_2019_tenure.csv, declared_2019_size.csv]
   partial: [declared_2019_tenure.csv]
@@ -405,7 +420,7 @@ steps:
 - {amount: whole}
 - {amount: others, multiply: [others_part], by: others_counted}
 - {mix: holder_part, of: {whole: 1, others: -1}}
-- {amount: tax_income, multiply: [declared_2023, consumption_units, holder_part], by: taxed}
+- {amount: tax_income, multiply: [declared_2023, consumption_units, holder_part], by: taxed, threshold_by: tax_units}
 # The home and its heating
 - {add: cars, tables: [size_cars.csv, tenure_cars.csv, tenth_cars.csv]}
 - {add: dwelling, tables: [size_dwelling.csv, tenure_dwelling.csv, cars_dwelling.csv]}
@@ -419,7 +434,7 @@ steps:
 # The cars: how many drove, how far, and with which fuel
 - {amount: cars_counted, means: [cars_counted.csv]}
 - {amount: cars_driven, when: {cars: {min: 1}}, multiply: [cars_counted], means: [tenth_cars_driven.csv]}
-- {add: km_per_car, when: {cars: {min: 1}}, tables: [km_all.csv, tenth_km.csv], counted: cars_driven}
+- {add: km_per_car, when: {cars: {min: 1}}, tables: [km_all.csv, tenth_km.csv], counted: cars_driven, highest: most_km}
 - {band: km_band, of: km_per_car, classes: {"under 5,000": 0, "5,000 to 9,999": 5000, "10,000 to 14,999": 10000, "15,000 or more": 15000}}
 - {add: car_fuel, when: {cars: {min: 1}}, tables: [km_fuel.csv, tenth_fuel.csv], counted: cars_driven}
 - {amount: km, when: {cars: {min: 1}}, multiply: [km_per_car, cars_driven], means: [tenth_km_mean.csv]}

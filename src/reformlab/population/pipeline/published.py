@@ -3,19 +3,20 @@
 """A table of a source, given to make a population: what it holds, and why it can be refused.
 
 It is a CSV file with one line per case. Its columns have the names of those of the households. There are
-three kinds:
+four kinds:
 
-- ``tenure,cars,count``: how many households, or persons, are in each case. ``share`` does as well: only the
-  proportions between the lines of a group matter.
-- ``tenure,from,to,share``: how many have an amount between two limits, such as the deciles of incomes. An
-  empty ``from`` is 0, an empty ``to`` has no limit.
+- ``tenure,cars,count``: how many households, or persons, are in each case. So also how large each group is.
+- ``tenure,cars,share``: how each group is split. The shares of a group add up to 1, or to 100. When some are
+  left out on purpose, such as those who did not answer, the column is named ``proportion``.
+- ``tenure,from,to,share``, or the two other words: how many have an amount between two limits, such as the
+  deciles of incomes. An empty ``from`` is 0, an empty ``to`` has no limit.
 - ``heating,mean``: the mean amount of a group.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import get_close_matches
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,9 @@ from reformlab.text import Text, listed
 
 Columns = dict[str, np.ndarray]  # each one holds whole numbers, decimal numbers or words
 LOW, HIGH, MEAN = "from", "to", "mean"
-_COUNTS = ("count", "share")
+COUNT, SHARE = "count", "share"
+_COUNTS = (COUNT, SHARE, "proportion")
+_TOTALS = ("total", "all", "ensemble", "tous", "toutes", "todos", "totale", "insgesamt", "gesamt", "totaal")
 _CASES_SHOWN = 3
 _NOTHING = np.empty(0)
 ADD_THE_FILE = Text("Correct the name, or add the file", "Corrigez le nom, ou ajoutez le fichier")
@@ -52,6 +55,7 @@ class PublishedTable:
     cases: np.ndarray  # value of the new characteristic. Empty when the table gives limits, or means
     low: np.ndarray  # limits of the amount. Empty when the table gives no limits
     high: np.ndarray
+    counts: bool = False  # the numbers also compare the groups with each other
 
     def __len__(self) -> int:
         return len(self.numbers)
@@ -76,8 +80,24 @@ class PublishedTable:
             self.name,
             {name: values[kept] for name, values in self.keys.items() if name != column},
             self.numbers[kept],
-            *(values[kept] if len(values) else values for values in (self.cases, self.low, self.high)),
+            self.cases[kept] if len(self.cases) else self.cases,
+            self.low[kept] if len(self.low) else self.low,
+            self.high[kept] if len(self.high) else self.high,
+            self.counts,
         )
+
+    def closed_at(self, highest: float) -> PublishedTable:
+        """Return the table with this limit where the source leaves the last interval open."""
+        high = np.where(np.isinf(self.high), highest, self.high)
+        if (high <= self.low).any():
+            raise self.refusal(
+                Text(
+                    f"Its last interval starts at {self.low.max():g}, and 'highest' is {highest:g}",
+                    f"Son dernier intervalle commence à {self.low.max():g}, et « highest » vaut {highest:g}",
+                ),
+                Text("Give a higher limit", "Donnez une limite plus haute"),
+            )
+        return replace(self, high=high)
 
     def groups(self, households: Columns, size: int) -> tuple[np.ndarray, np.ndarray]:
         """Number the groups of the table. Return the one of each household, or -1, and of each line."""
@@ -86,6 +106,19 @@ class PublishedTable:
         groups, of_line = np.unique(alike[size:], return_inverse=True)
         place = np.minimum(np.searchsorted(groups, alike[:size]), len(groups) - 1)
         return np.where(groups[place] == alike[:size], place, -1), of_line
+
+    def lines_of(self, households: Columns, name: str) -> np.ndarray:
+        """Return the line that each household is in, by its value of ``name`` and by the keys, or -1."""
+        size = len(households[name])
+        if not self.has_limits:
+            every = replace(self, keys={**self.keys, name: self.cases})
+            place, of_line = every.groups(households, size)
+            return np.where(place < 0, -1, np.argsort(of_line)[place])
+        group, of_line = self.groups(households, size)
+        lines, amounts = np.full(size, -1), households[name]
+        for line, (low, high) in enumerate(zip(self.low, self.high, strict=True)):
+            lines[(group == of_line[line]) & (amounts >= low) & (amounts < high)] = line
+        return lines
 
     def refusal(self, why: Text, fix: Text) -> PopulationError:
         """Return the refusal of this table."""
@@ -139,17 +172,20 @@ def read_published(path: Path, adds: str, known: Collection[str], *, mean: bool 
     number = _check_names(path.name, cells.column_names, adds, known, mean)
     _check_cells(path.name, cells, number)
     columns = {name: as_array(cells[name]) for name in cells.column_names}
+    _check_words(path.name, columns)
     keys = {name: values for name, values in columns.items() if name not in (adds, number, LOW, HIGH)}
     numbers = columns[number].astype(float)
     if LOW in columns:
         low, high = columns[LOW].astype(float), columns[HIGH].astype(float)
         low, high = np.where(np.isnan(low), 0.0, low), np.where(np.isnan(high), np.inf, high)
-        table = PublishedTable(path.name, keys, numbers, _NOTHING, low, high)
+        table = PublishedTable(path.name, keys, numbers, _NOTHING, low, high, number == COUNT)
         _check_limits(table)
     else:
         cases = _NOTHING if mean else columns[adds]
-        table = PublishedTable(path.name, keys, numbers, cases, _NOTHING, _NOTHING)
+        table = PublishedTable(path.name, keys, numbers, cases, _NOTHING, _NOTHING, number == COUNT)
         _check_written_once(table, keys if mean else {**keys, adds: cases})
+    if number == SHARE:
+        _check_shares(table)
     return table
 
 
@@ -252,6 +288,69 @@ def _check_cells(name: str, cells: pa.Table, number: str) -> None:
                     "Correct these cells, or remove the lines", "Corrigez ces cellules, ou retirez les lignes"
                 ),
             )
+
+
+def _check_words(name: str, columns: Columns) -> None:
+    """Refuse a line of totals, and a word written in two ways: they would count as one more case."""
+    for column, values in columns.items():
+        if values.dtype.kind != "U":
+            continue
+        plain = np.array([" ".join(value.split()).casefold() for value in values])
+        if (total := np.isin(plain, _TOTALS)).any():
+            where, word = IN_A_CSV.named(total), values[np.argmax(total)]
+            raise _refusal(
+                name,
+                Text(
+                    f"'{word}' in the column '{column}' is a total, and not one more case ({where.en})",
+                    f"« {word} » dans la colonne « {column} » est un total, pas un cas de plus ({where.fr})",
+                ),
+                Text("Remove these lines", "Retirez ces lignes"),
+            )
+        for one in dict.fromkeys(plain):
+            if len(ways := np.unique(values[plain == one])) > 1:
+                both, where = listed([f"'{way}'" for way in ways]), IN_A_CSV.named(plain == one)
+                raise _refusal(
+                    name,
+                    Text(
+                        f"{both.en} in the column '{column}' would be different cases ({where.en})",
+                        f"{both.fr} dans la colonne « {column} » seraient des cas différents ({where.fr})",
+                    ),
+                    Text("Write this value in one way only", "Écrivez cette valeur d'une seule façon"),
+                )
+
+
+def _check_shares(table: PublishedTable) -> None:
+    """Refuse a group whose shares do not add up to 1, or to 100: one of them is wrong, or missing."""
+    group = number_alike(list(table.keys.values()), len(table))
+    total = np.bincount(group, table.numbers)
+    wrong = ~np.isclose(total, 1, rtol=0, atol=0.01) & ~np.isclose(total, 100, rtol=0, atol=1)
+    if wrong.any():
+        lines = group == np.argmax(wrong)
+        found, about = f"{total[np.argmax(wrong)]:.4g}", cases_shown(table.keys, lines)
+        # One share in % among fractions explains the total: name this line alone
+        in_percent = lines & np.isclose(total[group] - 0.99 * table.numbers, 1, rtol=0, atol=0.01)
+        where = IN_A_CSV.named(in_percent if in_percent.any() else lines)
+        why = Text(
+            f"Its shares add up to {found}, not to 1 or 100",
+            f"La somme de ses parts est {found}, et non 1 ou 100",
+        )
+        if table.keys:
+            why = Text(f"{why.en}, for {about.en}", f"{why.fr}, pour {about.fr}")
+        if in_percent.any():
+            why = Text(
+                f"{why.en}: one is in %, among fractions", f"{why.fr} : une est en %, parmi des fractions"
+            )
+        raise table.refusal(
+            Text(f"{why.en} ({where.en})", f"{why.fr} ({where.fr})"),
+            Text(
+                "Correct the wrong line, or add the one that is missing. If a case is left out on purpose, "
+                "such as 'unknown', name the column 'proportion'. If they are numbers of households, or parts "
+                "of all the households, name it 'count'",
+                "Corrigez la ligne fausse, ou ajoutez celle qui manque. Si un cas est laissé de côté exprès, "
+                "comme « inconnu », nommez la colonne « proportion ». Si ce sont des nombres de ménages, ou "
+                "des parts de tous les ménages, nommez-la « count »",
+            ),
+        )
 
 
 def _check_written_once(table: PublishedTable, described: Columns) -> None:

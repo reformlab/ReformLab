@@ -183,6 +183,7 @@ def _value(name: str, value: Any, path: Path) -> Any:
 def _files(start: Start, steps: Collection[Word]) -> list[str]:
     """Return every file that the steps read."""
     files = [start.file] if start.file else []
+    files += [table for some in start.margins.values() for table in some]
     for step in steps:
         if isinstance(step, Match):
             files.append(step.name)

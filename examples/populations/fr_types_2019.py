@@ -105,7 +105,7 @@ def car_tables() -> Iterator[tuple[str, list[str], list[tuple[Any, ...]]]]:
     rows = [(line["tenth"], number, line[name]) for line in tenths for number, name in enumerate(cars)]
     yield "tenth_cars", [*by_tenth, "cars", "share"], rows
     rows = [(line["tenth"], fuel, line[name]) for line in tenths for fuel, name in fuels.items()]
-    yield "tenth_fuel", [*by_tenth, "car_fuel", "share"], rows
+    yield "tenth_fuel", [*by_tenth, "car_fuel", "proportion"], rows  # the fuel of 1 to 4 % is not known
 
     def in_all(line: Mapping[str, float], share: str) -> float:
         return line["households_thousand"] * line[share] / 100

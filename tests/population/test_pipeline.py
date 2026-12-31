@@ -272,6 +272,27 @@ def test_a_rule_limits_an_amount_before_it_is_given(tmp_path: Path) -> None:
     assert (income < 15_000).mean() == pytest.approx(0.25, abs=0.001)
 
 
+def test_the_highest_amounts_have_the_published_mean(tmp_path: Path) -> None:
+    """The limits say nothing of those above the last one: their mean is a table like the others."""
+    change = _both(_step(2, mean_at_top="top"), _number("top", 52_000))
+    built = build(read_description(_region(tmp_path, change)))
+    income = built.table["income"].to_numpy()
+    assert income[income >= 30_000].mean() == pytest.approx(52_000, rel=1e-6)
+    assert (income < 30_000).mean() == pytest.approx(0.75, abs=0.001)
+    assert np.quantile(income, 0.99) > 100_000
+    said = next(step for step in built.steps if "income.csv" in step.description.en)
+    assert "Pareto curve that gives 'top'" in said.description.en
+    # The curve between two limits is supposed, and the recipe has it with the other assumptions
+    assert "logistic_between_limits" in {one.name for one in built.assumptions}
+
+
+def test_an_open_interval_ends_where_the_assumption_says(tmp_path: Path) -> None:
+    change = _both(_step(2, highest="end", shape="even"), _number("end", 50_000))
+    income = build(read_description(_region(tmp_path, change))).table["income"].to_numpy()
+    assert 49_900 < income.max() <= 50_000
+    assert income[income >= 30_000].mean() == pytest.approx(40_000, rel=0.001)
+
+
 # --- What is refused, and what the person reads ---
 
 
@@ -295,7 +316,24 @@ def _both(*changes: Callable[..., None]) -> Callable[..., None]:
     return change
 
 
-_LINE = "tenant,electricity,70\n"
+def _number(name: str, value: float) -> Callable[..., None]:
+    return lambda description, tables: description["assumptions"].append(
+        {"name": name, "value": value, **_NUMBER}
+    )
+
+
+def _also(step: int, name: str, text: str) -> Callable[..., None]:
+    """One more table for a step, with its source."""
+
+    def change(description: dict[str, Any], tables: dict[str, str]) -> None:
+        tables[name] = text
+        description["sources"][0]["tables"].append(name)
+        description["steps"][step]["tables"].append(name)
+
+    return change
+
+
+_HEATING, _LINE = _TABLES["tenure_heating.csv"], "tenant,electricity,70\n"
 REFUSED = {
     "a word of a step": (
         lambda description, tables: description["steps"].insert(0, {"draw": "persons"}),
@@ -327,14 +365,14 @@ REFUSED = {
         ("gas.csv", "next to the description"),
     ),
     "a column that nothing gave": (
-        _table("tenure_heating.csv", _TABLES["tenure_heating.csv"].replace("tenure", "tenur", 1)),
+        _table("tenure_heating.csv", _HEATING.replace("tenure", "tenur", 1)),
         ("tenur", "did you mean 'tenure'"),
     ),
     "a semicolon": (_table("persons.csv", "persons;count\n1;40\n2;60\n"), ("persons.csv", "comma")),
     "an empty cell": (_table("persons.csv", "persons,count\n1,40\n2,\n"), ("persons.csv", "line 3")),
     "a negative number": (_table("persons.csv", "persons,count\n1,40\n2,-6\n"), ("persons.csv", "line 3")),
     "a case written twice": (
-        _table("tenure_heating.csv", _TABLES["tenure_heating.csv"] + _LINE),
+        _table("tenure_heating.csv", _HEATING + _LINE),
         ("tenure_heating.csv", "on several lines: tenure = tenant, heating = electricity (lines 5 and 6)"),
     ),
     "a hole between limits": (
@@ -350,11 +388,7 @@ REFUSED = {
         ("gas.csv", "heating = electricity"),
     ),
     "tables that contradict each other": (
-        _both(
-            _table("national.csv", "heating,count\ngas,80\nelectricity,20\n"),
-            _step(3, tables=["tenure_heating.csv", "national.csv"]),
-            lambda description, tables: description["sources"][0]["tables"].append("national.csv"),
-        ),
+        _also(3, "national.csv", "heating,count\ngas,80\nelectricity,20\n"),
         (
             "national.csv",
             "contradicts national.csv: 32.8 % of the households",
@@ -375,13 +409,53 @@ REFUSED = {
         ("why",),
     ),
     "a link without the order of the words": (
-        _both(
-            _step(3, link={"to": "income", "strength": "strength"}),
-            lambda description, tables: description["assumptions"].append(
-                {"name": "strength", "value": 0.2, **_NUMBER}
-            ),
-        ),
+        _both(_step(3, link={"to": "income", "strength": "strength"}), _number("strength", 0.2)),
         ("order", "gas", "electricity"),
+    ),
+    "a link stronger than 1": (
+        _both(
+            _step(3, link={"to": "income", "strength": "strength", "order": ["gas", "electricity"]}),
+            _number("strength", 4),
+        ),
+        ("The strength of its link is 4", "from -1 to 1"),
+    ),
+    "a share in % among fractions": (
+        _table("income.csv", _TABLES["income.csv"].replace("0.5", "50")),
+        ("income.csv", "line 3", "in %"),
+    ),
+    "shares that miss a case": (
+        _table("tenure_heating.csv", _HEATING.replace("city,70", "city,60")),
+        ("tenure_heating.csv", "add up to 90", "tenure = tenant", "lines 4 and 5", "proportion"),
+    ),
+    "a line of totals": (
+        _table("persons_tenure.csv", _TABLES["persons_tenure.csv"] + "1,Total,40\n2,Total,60\n"),
+        ("persons_tenure.csv", "'Total'", "lines 6 and 7", "Remove these lines"),
+    ),
+    "a word written in two ways": (
+        _table("tenure_heating.csv", _HEATING.replace("tenant,gas", "tenant,Gas")),
+        ("tenure_heating.csv", "'Gas' and 'gas'", "lines 2 and 4", "in one way only"),
+    ),
+    "a word written in two ways in two tables": (
+        _also(3, "national.csv", "heating,count\nGas,45\nelectricity,55\n"),
+        ("national.csv", "Gas"),
+    ),
+    "too few rows": (
+        lambda description, tables: description["start"].update(rows=5),
+        ("With 5 rows", "are not in the case that", "Give more 'rows'"),
+    ),
+    "groups larger than those already made": (
+        _table(
+            "tenure_heating.csv", "tenure,heating,count\nowner,gas,60\ntenant,gas,10\ntenant,electricity,30\n"
+        ),
+        ("tenure_heating.csv", "groups are not as large", "10 % of the households"),
+    ),
+    "a mean at the top under the last limit": (
+        _both(_step(2, mean_at_top="top"), _number("top", 29_000)),
+        ("No curve gives a mean of 29000 above 30000",),
+    ),
+    "an end under the last limit": (
+        _both(_step(2, highest="end"), _number("end", 20_000)),
+        ("income.csv", "20000", "30000"),
     ),
     "a condition that nobody meets": (
         _step(4, when={"heating": "coal"}),

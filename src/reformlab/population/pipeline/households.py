@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import NoReturn
 
@@ -19,6 +19,7 @@ from reformlab.population.pipeline.published import (
     name_it_or_add_it,
     read_published,
 )
+from reformlab.population.synthesis import Assumption, Figure
 from reformlab.population.table import PopulationError
 from reformlab.text import Text, in_both, listed
 
@@ -27,6 +28,20 @@ from reformlab.text import Text, in_both, listed
 MOST_MISPLACED = 5.0
 IDENTIFIER = "household_id"
 _NO_WORD = "none"  # for the households that a step does not concern; an amount is then 0
+
+
+_CORRECT_THE_FILE = Text(
+    "It comes from the file of 'start'. To bring this file to a published table, name the table in "
+    "'margins', in 'start'. The page 'Make a population' of the documentation shows how",
+    "Elle vient du fichier de « start ». Pour ramener ce fichier à un tableau publié, nommez le tableau dans "
+    "« margins », dans « start ». La page « Make a population » de la documentation montre comment",
+)
+
+
+def misplaced(table: str, percent: float) -> Figure:
+    """Say in the recipe how far the households are from a published table."""
+    label = Text(f"% of households misplaced in {table}", f"% de ménages mal placés dans {table}")
+    return Figure(label, round(float(percent), 3))
 
 
 class Households:
@@ -39,6 +54,9 @@ class Households:
         seen: For each table or survey, the columns that it shows together.
         made_of: For each class or rank, the column it was made from.
         links: For each pair of columns linked by hand, the name of the strength.
+        elsewhere: For each amount given by limits, what the households would have further in their kind.
+        assumed: What the steps suppose by themselves, for the recipe.
+        of_file: The columns of the file that the households come from.
     """
 
     def __init__(
@@ -52,6 +70,9 @@ class Households:
         self.seen: list[set[str]] = []
         self.made_of: dict[str, str] = {}
         self.links: dict[frozenset[str], str] = {}
+        self.elsewhere: dict[str, Callable[[float], np.ndarray]] = {}
+        self.assumed: dict[str, Assumption] = {}
+        self.of_file: Collection[str] = ()
         self.now = ""  # the step that runs, for a refusal
         self._numbers, self._names = numbers, names
 
@@ -167,7 +188,9 @@ class Households:
         if name in self.columns:
             self.refuse(
                 Text(f"The households already have '{name}'", f"Les ménages ont déjà « {name} »"),
-                Text("Give the new column another name", "Donnez un autre nom à la nouvelle colonne"),
+                _CORRECT_THE_FILE
+                if name in self.of_file
+                else Text("Give the new column another name", "Donnez un autre nom à la nouvelle colonne"),
             )
 
     def refuse(self, why: Text, fix: Text) -> NoReturn:
