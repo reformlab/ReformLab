@@ -12,7 +12,7 @@ type Bands = [low: number, high: number, step: number];
 
 /** `by` takes `year`, `decile` and columns of the population: two at most, the second one for the colours. */
 export interface ViewRequest {
-  view: "means" | "spread" | "distribution" | "points" | "budget";
+  view: "means" | "spread" | "distribution" | "points" | "aid" | "budget";
   by: string[];
   year: number;
   bands?: Bands;
@@ -36,6 +36,8 @@ export interface ViewResponse {
     colours?: Value[];
     /** A group of fewer rows says little, unless each row is the average of many households. */
     few_rows?: number;
+    /** Why these figures have no range. */
+    no_range?: Written;
     averages?: boolean;
     /** The column on which the effect depends more than on the tenth, and the lowest and highest means of its groups. */
     depends_more_on?: { column: string; lowest: number; highest: number };

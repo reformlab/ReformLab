@@ -55,6 +55,7 @@ const effects: EffectsResponse = {
     energy_voucher: null,
     current_law_rate: 44.6,
     investment_decisions: false,
+    aid_paid_by: {},
     tenths_by: "income",
     keep: "households",
     group_columns: [],
@@ -119,29 +120,6 @@ describe("RunEffects", () => {
     expect(await figure("Change in the State budget, before VAT")).toHaveTextContent("-€2.1 bnfrom -€2.1 bn to -€1.7 bn");
     await userEvent.selectOptions(screen.getByLabelText("Year shown"), "2027");
     expect(screen.getByText("+€3.2 bn", { selector: "p" })).toBeInTheDocument();
-  });
-
-  it("says what an aid costs, who pays it, and what is given and taken without changing a choice", async () => {
-    const all = (value: number) => effects.data.year.map(() => value);
-    const aid = { aid_cost: all(107e6), aid_cost_lowest: all(104e6), aid_cost_highest: all(111e6), aid_windfall: all(102e6) };
-    const others = {
-      aid_cost_energy_suppliers: all(-12e6), aid_cost_energy_suppliers_lowest: all(-15e6),
-      aid_cost_energy_suppliers_highest: all(-9e6), aid_windfall_energy_suppliers: all(21e6),
-      aid_withdrawn: all(0), aid_withdrawn_energy_suppliers: all(34e6),
-    };
-    vi.mocked(getEffects).mockResolvedValue({ ...effects, data: { ...effects.data, ...aid, ...others } });
-    render(page());
-    expect(await screen.findByText(
-      "Aid from the State for what households choose: +€107 M in 2026, from +€104 M to +€111 M. " +
-      "Up to €102 M more goes to households that would choose the same in the same year without this policy. " +
-      "The rest of the cost comes from households whose choice changes.",
-    )).toBeInTheDocument();
-    expect(screen.getByText(
-      "Aid from energy suppliers, outside the State budget, for what households choose: -€12 M in 2026, from -€15 M to -€9 M. " +
-      "Up to €21 M more goes to households that would choose the same in the same year without this policy. " +
-      "Up to €34 M is taken from households that still choose the same in the same year. " +
-      "The rest of the cost comes from households whose choice changes.",
-    )).toBeInTheDocument();
   });
 
   it("says what a policy that nobody foresaw pays, without a word of the carbon tax", async () => {

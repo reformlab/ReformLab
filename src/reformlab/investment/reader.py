@@ -17,6 +17,8 @@ and barriers.
 - An ``aid`` is a number, that the State pays, or a list with each payer: ``{"paid_by": "energy_suppliers",
   "amount": "premium"}`` and ``{"paid_by": "state", "amount": "bonus"}``. Households count the sum, and the
   budget of the State its own part only. With a ``share``, a part of those who take the option receive it.
+- ``hurdle``: what else holds some households back, such as a flat where a car is hard to charge. In euros, as
+  if the option cost that much more: nobody pays it, and a policy can lower it.
 - ``only_if``: the households that can take an option, when some cannot.
 - ``sales_if_10_percent_cheaper``: how much more is sold when all options cost 10 % less. Or ``sensitivity``:
   how a cost of 1,000 euros changes the choice, in log-odds.
@@ -355,7 +357,8 @@ class _Reader:
     REACTION = ("sales_if_10_percent_cheaper", "sensitivity")
     NUMBERS = ("rate", *REACTION, "interest", "years", "bill_weight", "aid_weight")
     WAY = ("id", "name", "group", "observed_in", "options", *NUMBERS)
-    OPTION = ("id", "name", "share", "by_year", "price", "aid", "bill", "energy", "uses", "sets", "only_if")
+    COSTS = ("price", "hurdle", "aid", "bill")
+    OPTION = ("id", "name", "share", "by_year", *COSTS, "energy", "uses", "sets", "only_if")
     OWN = (
         *("ways", "who", "prices", "barriers", "classes", "start", "first_year", "owned", "shown"),
         *("values", "variants", "assumptions", "check", "by_group", "words"),
@@ -436,7 +439,10 @@ class _Reader:
         costs = [
             cost
             for option in decision.options
-            for cost in (option.price, option.bill, *(aid.amount for aid in option.aid.values()))
+            for cost in (
+                *(option.price, option.hurdle, option.bill),
+                *(aid.amount for aid in option.aid.values()),
+            )
         ]
         if not decision.energies and all(cost == ZERO for cost in costs):
             raise wrong(
@@ -490,6 +496,7 @@ class _Reader:
             sets=sets,
             only_if=self._if_given(self._condition, data, "only_if") or Condition({}),
             price=self._if_given(self._number, data, "price") or ZERO,
+            hurdle=self._if_given(self._number, data, "hurdle") or ZERO,
             aid=self._if_given(self._aid, data, "aid") or {},
             bill=self._if_given(self._number, data, "bill") or ZERO,
         )

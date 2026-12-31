@@ -16,11 +16,13 @@ interface DialogProps {
   title: string;
   onClose: () => void;
   busy?: boolean;
+  /** For a window where a lot is typed: a click outside does not close it. */
+  form?: boolean;
   className?: string;
   children: ReactNode;
 }
 
-export function Dialog({ title, onClose, busy = false, className, children }: DialogProps) {
+export function Dialog({ title, onClose, busy = false, form = false, className, children }: DialogProps) {
   const titleId = useId();
   const windowRef = useRef<HTMLDivElement>(null);
 
@@ -39,7 +41,7 @@ export function Dialog({ title, onClose, busy = false, className, children }: Di
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/30" onClick={busy ? undefined : onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-black/30" onClick={busy || form ? undefined : onClose} aria-hidden="true" />
       <div
         ref={windowRef}
         role="dialog"

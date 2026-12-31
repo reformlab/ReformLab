@@ -33,6 +33,7 @@ from reformlab.orchestrator.panel import kinds_of_household
 from reformlab.orchestrator.panel import values_of as values_of_column
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
 from reformlab.templates.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
+from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.purchase_aid import AID_RECEIVED, STATE
 from reformlab.templates.schema import CarbonTaxParameters, PolicyParameters
 from reformlab.templates.sensitivity import (
@@ -401,9 +402,18 @@ class InvestmentRun:
         return InvestmentAdapter(adapter, after), InvestmentAdapter(adapter, before)
 
     def sensitivity(
-        self, variants: Sequence[Variant], reference: Sequence[PolicyParameters]
+        self,
+        variants: Sequence[Variant],
+        reference: Sequence[PolicyParameters],
+        made_again: Mapping[str, pa.Table] = MappingProxyType({}),
     ) -> dict[int, list[VariantResult]]:
-        """Compute the effects of each year with every variant of the data, then of the decisions."""
+        """Compute the effects of each year with every variant of the data, then of the decisions.
+
+        Another file of incomes, in ``made_again``, has other households. It only changes the vouchers,
+        which change no choice: they are computed apart.
+        """
+        incomes = [variant for variant in variants if variant.data]
+        variants = [variant for variant in variants if not variant.data]
         results: dict[int, list[VariantResult]] = {year: [] for year in self.years}
         for entry, outcome in chain([(None, self._central)], self._variants(Followed.keep, self._central)):
             for year in self.years:
@@ -428,6 +438,16 @@ class InvestmentRun:
                     replace(effect, budget=effect.budget - cost, paid={**effect.paid, "purchase_aid": paid})
                     for effect in effects
                 ]
+
+        vouchers, in_force = (
+            [one for one in given if "incomes" in POLICIES[one.policy_type].depends_on]
+            for given in (self.policies, reference)
+        )
+        apart = household_sensitivity(
+            self.population, vouchers, self.years, incomes, reference=in_force, made_again=made_again
+        )
+        for year, (before, *others) in apart.items():
+            results[year] += [results[year][0].with_change(before, after) for after in others]
         return results
 
     def aid_received(self) -> dict[str, np.ndarray]:
