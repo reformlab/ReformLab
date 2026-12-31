@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the checks side by side. One line per check, and the end of the log of those that fail.
-#   bash .claude/check.sh         what a change must pass before each push
+#   bash .claude/check.sh         once, at the end of a lot; GitHub runs the same at each push
 #   bash .claude/check.sh full    also the real OpenFisca, large populations and public downloads
 case "$1" in
   "" | full) ;;
@@ -46,7 +46,7 @@ if [ "$1" = "full" ]; then
   start openfisca uv run pytest -q -n 2 -m integration tests/computation
   start web-build npm --prefix frontend run build
   finish
-  start large uv run pytest -q -m "scale or nightly" tests/benchmarks tests/orchestrator
+  start large uv run pytest -q -m "scale or nightly" tests
   finish
 fi
 

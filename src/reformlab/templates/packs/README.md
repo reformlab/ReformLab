@@ -22,7 +22,7 @@ The formula is in `templates/carbon_tax/compute.py`, and the emission factors wi
 
 ## Family benefits: simulated with OpenFisca
 
-`family-allowances-same-for-all` pays the allocations familiales in full whatever the income, with the law of 2019: an illustration, without an official text or costing. It needs a table of families with children: that of the user, or `fr-families-2019`, built by a script of `examples/populations/`, where the money paid is 10 to 29 % below the published one. It is simulated alone. `templates/family_benefits.py` lists the parameters that a user can change. The bounds are ours, without a source.
+`family-allowances-same-for-all` pays the allocations familiales in full whatever the income, with the law of 2019: an illustration, without an official text or costing. It needs a table of families with children: that of the user, or `fr-families-2019`, built by a script of `examples/populations/`, where the money paid is 10 to 26 % below the published one. It is simulated alone. `templates/family_benefits.py` lists the parameters that a user can change. The bounds are ours, without a source.
 
 ## Aid for a purchase: simulated
 

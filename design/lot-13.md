@@ -1,6 +1,6 @@
 # Lots 13 et 14 : la table des familles, et ce qui la jugera
 
-Étude du 31 décembre 2026. Les chiffres du juge et les tolérances ont été enregistrés (`18c742a`) avant de compter les familles du recensement et avant les essais des sections 3 à 5. Depuis, aucune tolérance n'a changé. **La table est construite** (`fr-families-2019`, section 4). Elle suit le recensement ligne à ligne et l'historique git ne s'efface pas : elle n'est donc pas publiée. Le script suffit. **Les quatre prestations ont été calculées une fois, et les huit totaux, familles et dépense, sont hors tolérance** (section 6). Une réforme y tourne, avec cet écart écrit à côté du résultat.
+Étude du 31 décembre 2026. Les chiffres du juge et les tolérances ont été enregistrés (`18c742a`) avant de compter les familles du recensement et avant les essais des sections 3 à 5. Depuis, aucune tolérance n'a changé. **La table est construite** (`fr-families-2019`, section 4). Elle suit le recensement ligne à ligne et l'historique git ne s'efface pas : elle n'est donc pas publiée. Le script suffit. **Les huit totaux des quatre prestations, familles et dépense, sont hors tolérance** (section 6). Comme la table n'est pas publiée, cette note n'en donne que les écarts aux chiffres publiés. Une réforme y tourne, avec cet écart écrit à côté du résultat.
 
 **En neuf lignes**
 
@@ -11,8 +11,8 @@
 5. **La table est faite** : 100 000 familles, 14 contrôles sur 23 dans leur tolérance. Quatre autres ont servi à construire. Les couples les plus pauvres n'y sont pas assez pauvres.
 6. **Le calcul est léger** : 24 s et 1,1 Go pour 100 000 familles et l'année entière.
 7. **Le premier contrôle passe de peu** : 4,6 % de familles de deux enfants ou plus en moins que d'allocataires, pour 5 % permis. Il dépend d'une hypothèse sur les enfants qui travaillent.
-8. **Deux corrections pour le lot 14** : comparer avant CRDS et non après ; OpenFisca paie 4,31 € de trop par mois à une partie des bébés de 2019.
-9. **Verdict du lot 14** : il manque 10 à 29 % de la dépense, selon la prestation. Rien n'a été ajusté.
+8. **OpenFisca s'écarte de la loi à plusieurs endroits**, surtout pour les mois où un droit commence et finit. Le lot 14 les corrige en un seul endroit, et compare avant CRDS.
+9. **Verdict du lot 14** : il manque 10 à 26 % de la dépense, selon la prestation. Rien n'a été ajusté.
 
 ## 1. Le juge : les chiffres publiés de 2019
 
@@ -158,7 +158,7 @@ L'ordre des étapes déplace les médianes d'environ 3 %. Les écarts, eux, rest
 
 Tableau du juge de la table, recopié avant de calculer une prestation.
 
-**Pour les quatre.** Un total dans la tolérance dit que les données publiques et la loi donnent le bon ordre de grandeur. Il ne dit pas que les revenus sont justes. On suppose que tous demandent : un excédent ne s'explique pas par le non-recours, qui n'est pas mesuré. Un résultat se donne avec sa fourchette ; si un bout sort de la tolérance, le dire à côté. Rien sur les familles proches d'un plafond, ni sur un plafond déplacé de moins de 210 € (couples) ou 450 € (parents seuls) par unité de consommation. Âge du parent : « non vérifié » s'il échoue, sans échanger les parents.
+**Pour les quatre.** Un total dans la tolérance dit que les données publiques et la loi donnent le bon ordre de grandeur. Il ne dit pas que les revenus sont justes. On suppose que tous demandent : un excédent ne s'explique pas par le non-recours, qui n'est pas mesuré. Un résultat se donne avec sa fourchette ; si un bout sort de la tolérance, le dire à côté. Rien sur les familles proches d'un plafond, ni sur un plafond déplacé de quelques centaines d'euros par unité de consommation. Âge du parent : « non vérifié » s'il échoue, sans échanger les parents.
 
 | | On peut conclure | On ne peut pas |
 |---|---|---|
@@ -174,7 +174,7 @@ Tableau du juge de la table, recopié avant de calculer une prestation.
 **À fixer encore avant le lot 14, sans regarder de résultat :**
 
 1. **Le rang des familles.** Les classer selon les seuils nationaux de niveau de vie, pas entre elles : la table n'a pas les ménages sans enfant. *Fait autrement* : un dixième est un dixième des familles avec enfants, selon leur revenu déclaré par unité de consommation, et l'écran le dit. Des seuils nationaux du revenu déclaré demanderaient une source de plus.
-2. **Le jour de naissance.** Le 15, dans la fonction qui crée les personnes. Les droits commencent alors le mois suivant, comme dans la loi, mais finissent un mois trop tard.
+2. **Le jour de naissance.** Le 15, dans la fonction qui crée les personnes. *Depuis*, seul le mois compte : un droit commence le mois qui suit la naissance et finit avant le mois de l'anniversaire (`src/reformlab/computation/openfisca_corrections.py`).
 
 **Des familles aux personnes** : `src/reformlab/computation/families.py`. Un couple ni marié ni pacsé fait deux foyers fiscaux.
 
@@ -182,7 +182,7 @@ Tableau du juge de la table, recopié avant de calculer une prestation.
 
 ## 5. La taille
 
-**100 000 familles, 360 000 personnes** : une ligne pour 84 familles. Le plus petit groupe jugé qui compte (parents seuls de deux enfants au CF, 14 500 familles) a 170 lignes. Un plafond d'ARS déplacé de 1 % touche environ 400 lignes ; il en faut 100 pour connaître le changement à 10 % près (`design/synthetic.md`).
+**100 000 familles, 360 000 personnes** : une ligne pour 84 familles. Il faut 100 lignes pour connaître un changement à 10 % près (`design/synthetic.md`) : le plus petit groupe jugé qui compte, les parents seuls de deux enfants au CF, et un plafond d'ARS déplacé de 1 % en ont plus.
 
 | Familles inventées, année 2019, quatre prestations | Temps | Mémoire |
 |---|---|---|
@@ -192,22 +192,36 @@ Tableau du juge de la table, recopié avant de calculer une prestation.
 
 Un processus. Doubler le temps pour comparer une réforme à la loi. Vider la mémoire après chaque bloc (`gc.collect`) : sans cela, 200 000 familles ont pris 5,4 Go.
 
-**OpenFisca en 2019, allocation de base de la Paje.** Pour un enfant né avant avril 2018, il donne 189,85 € en décembre 2019. L'instruction officielle donne **185,54 €**, montant gelé [9], et les fichiers de la CNAF aussi. J'estime l'excès à 1 ou 2 % de la dépense de l'année, à mesurer sur la table. À annoncer ou à corriger dans le lot 14. Sans effet en 2026.
+**OpenFisca en 2019, allocation de base de la Paje.** Pour un enfant né avant avril 2018, il donne 189,85 € en décembre 2019. L'instruction officielle donne **185,54 €**, montant gelé [9], et les fichiers de la CNAF aussi. Corrigé dans le lot 14. Sans effet en 2026.
 
-## 6. Les quatre prestations, calculées une fois
+## 6. Les quatre prestations, comparées à celles de la CNAF
 
-Le 31 décembre 2026, avec `validation/family_benefits_2019/study.py`, enregistré avant le calcul (`470d15e`). Les 54 chiffres sont dans [`result.md`](../validation/family_benefits_2019/result.md) : 33 dans leur tolérance, 21 en dehors. **Les huit totaux, familles et dépense, sont en dehors : aucune des quatre prestations n'est vérifiée.** Rien n'a été ajusté, ni avant ni après.
+Le 31 décembre 2026, avec `validation/family_benefits_2019/study.py`, enregistré avant le premier calcul (`470d15e`). Les 54 écarts sont dans [`result.md`](../validation/family_benefits_2019/result.md) : 34 dans leur tolérance, 20 en dehors. **Les huit totaux, familles et dépense, sont en dehors : aucune des quatre prestations n'est vérifiée.** Rien n'a été ajusté.
 
-| 2019, métropole, avant CRDS | Familles, milliers | Écart | Dépense, M€ | Écart | Permis | Bouts de la fourchette, dépense |
-|---|---|---|---|---|---|---|
-| Allocations familiales | 4 511,7 pour 4 798,8 | -6,0 % | 10 923 pour 12 186 | **-10,4 %** | 5 % | 10 592 à 11 077 |
-| Complément familial | 642,6 pour 870,8 | -26,2 % | 1 609 pour 2 254 | **-28,6 %** | 10 % | 1 534 à 1 657 |
-| Rentrée scolaire | 2 294,8 pour 2 956,8 | -22,4 % | 1 510 pour 1 930 | **-21,8 %** | 10 % | 1 463 à 1 543 |
-| Base de la Paje | 1 384,6 pour 1 555,1 | -11,0 % | 2 715 pour 3 236 | **-16,1 %** | 10 % | 2 680 à 2 754 |
+| 2019, métropole, avant CRDS | Familles, écart | Dépense, écart | Permis | Bouts de la fourchette, dépense |
+|---|---|---|---|---|
+| Allocations familiales | -6,2 % | **-10,4 %** | 5 % | -13,1 à -9,2 % |
+| Complément familial | -23,9 % | **-26,4 %** | 10 % | -29,3 à -24,2 % |
+| Rentrée scolaire | -22,2 % | **-21,5 %** | 10 % | -23,9 à -19,8 % |
+| Base de la Paje | -21,1 % | **-24,3 %** | 10 % | -25,1 à -23,1 % |
 
 Aucun bout de la fourchette ne ramène une dépense dans sa tolérance. L'hypothèse sur les parents seuls (`gap_*`) ne décide donc de rien.
 
-**Le calcul n'est pas en cause, autant que je peux le voir.** Les allocations familiales comptées à la main dans la table, sans OpenFisca, donnent 4 508 milliers de familles et 10 888 M€. Les montants de la loi sont vérifiés sur huit familles écrites à la main (`tests/computation/test_family_benefits.py`).
+**Il y a eu deux calculs.** Le premier, le même jour, payait la base de la Paje avant la naissance de l'enfant. Il donnait -16,1 % pour cette dépense et -28,6 % pour celle du complément familial. Un relecteur a trouvé l'erreur en refaisant tout le calcul depuis les textes, sans OpenFisca. Le second corrige cette erreur et les autres, d'après la loi et non d'après l'écart : celui de la Paje a grandi. Les tolérances et la table n'ont pas changé. Le calcul du relecteur donne maintenant les mêmes huit écarts, au dixième de point.
+
+### Ce qui est corrigé dans OpenFisca
+
+Tout est dans `src/reformlab/computation/openfisca_corrections.py`, avec l'article de chaque règle, et sert à tous les calculs du projet. Une vingtaine de familles calculées à la main le vérifient (`tests/computation/test_family_benefits.py`).
+
+- **Les mois.** Un enfant compte à partir du mois qui suit sa naissance, et jusqu'au mois qui précède l'anniversaire où le droit finit : 3, 20 ou 21 ans. OpenFisca versait la base de la Paje avant la naissance, et chaque prestation un mois de trop.
+- **Les enfants nés ensemble** ont chacun leur allocation de base (article L. 531-3).
+- **Un enfant né avant avril 2018** garde le montant gelé de 185,54 €.
+- **Deux enfants du même âge, à partir de 14 ans** : l'un des deux donne la majoration (article L. 521-3).
+- **Un enfant de 20 ans** compte aussi dans les plafonds qui réduisent son montant forfaitaire (article D. 521-2).
+- **Un emploi avant 16 ans** ne retire aucun droit (article L. 512-3).
+- **La rentrée scolaire** suit l'âge atteint dans l'année civile, sauf pour ceux qui ont 18 ans au 15 septembre (articles D. 543-1 et R. 543-2).
+
+**Pas certain** : si un autre enfant naît après des jumeaux, ils gardent ici leurs deux allocations. La loi ne le dit pas en toutes lettres.
 
 ### D'où vient l'écart
 
@@ -216,49 +230,50 @@ Quatre causes possibles, regardées après le calcul et sans changer un résulta
 **1. Le champ est le même. La date, non.** Les deux comptent la métropole et tous les régimes, MSA comprise : avec l'outre-mer, la CNAF en compte 5 101,2 milliers, et 4 639,4 avec les seules CAF de métropole. Mais :
 
 - le chiffre annuel de la CNAF est celui de juin (section 1). Le nôtre est la moyenne des douze mois ;
-- notre table décrit le 1er janvier 2020. Un enfant parti de chez ses parents en 2019 y manque dès janvier 2019. Nos familles montent donc d'environ 4 450 milliers en janvier à 4 568 en décembre, quand celles de la CNAF restent stables (4 920 et 4 909, CAF, France entière). C'est une limite de la table.
+- notre table décrit le 1er janvier 2020. Un enfant parti de chez ses parents en 2019 y manque dès janvier 2019. Le nombre de familles payées y monte donc de janvier à décembre, quand celui de la CNAF reste stable (4 920 et 4 909 milliers, CAF, France entière). C'est une limite de la table.
 
-| Allocations familiales, à la même date | La table | CNAF | Écart |
-|---|---|---|---|
-| Comme jugé : moyenne de l'année contre chiffre annuel | 4 511,7 | 4 798,8 | -6,0 % |
-| Juin contre juin | 4 506,1 | 4 798,8 | -6,1 % |
-| Décembre contre décembre, estimé | 4 568,3 | environ 4 771 | -4,2 % |
-| Dépense de décembre, estimée, M€ | 932,6 | environ 1 014 | -8,0 % |
+| Allocations familiales, à la même date | CNAF | Écart |
+|---|---|---|
+| Comme jugé : moyenne de l'année contre chiffre annuel, milliers | 4 798,8 | -6,2 % |
+| Juin contre juin, milliers | 4 798,8 | -6,3 % |
+| Décembre contre décembre, estimé, milliers | environ 4 771 | -4,4 % |
+| Dépense de décembre, estimée, M€ | environ 1 014 | -8,1 % |
 
 La CNAF ne publie décembre que pour les CAF : je l'ai relevé au total des régimes par le rapport des deux totaux de l'année. **En décembre, le nombre de familles serait dans la tolérance, la dépense non.** Le verdict ne change pas, et le tableau du juge n'est pas corrigé ici.
 
 **2. Les parents séparés : c'est là que manquent les familles des AF.** En décembre, même estimation (`study.py` l'affiche) :
 
-| Familles qui touchent les AF, milliers | La table | CNAF | Écart |
-|---|---|---|---|
-| Couple, 2 enfants | 2 570,0 | 2 551,4 | +0,7 % |
-| Couple, 3 enfants ou plus | 1 161,5 | 1 181,1 | -1,7 % |
-| Parent seul, 2 enfants | 606,5 | 675,6 | -10,2 % |
-| Parent seul, 3 enfants ou plus | 229,0 | 290,3 | -21,1 % |
-| Moins de 2 enfants à charge, d'après la CNAF | 1,3 | 72,4 | |
+| Familles qui touchent les AF | CNAF, milliers | Écart |
+|---|---|---|
+| Couple, 2 enfants | 2 551,4 | +0,6 % |
+| Couple, 3 enfants ou plus | 1 181,1 | -1,9 % |
+| Parent seul, 2 enfants | 675,6 | -10,5 % |
+| Parent seul, 3 enfants ou plus | 290,3 | -21,4 % |
+| Moins de 2 enfants à charge, d'après la CNAF | 72,4 | la table n'en a presque pas |
 
 Les couples sont presque justes, à cette date. Il manque des parents seuls. La source ne dit pas qui sont les familles de moins de deux enfants à charge : des parents qui se partagent des enfants peuvent en faire partie. Le recensement met un enfant en résidence alternée dans un seul logement. La CNAF compte ses deux parents quand ils partagent les AF : **119 800 familles et 239 000 enfants fin 2017**, CAF, France entière, en hausse d'environ 11 % par an depuis 2015 [13]. Je n'ai pas trouvé le chiffre de 2019. Il manquerait donc à la table jusqu'à une famille sur deux de celles-là, soit 60 000 en 2017, un peu plus de 1 % des AF. Cela touche peu la dépense : chaque parent ne reçoit que sa part.
 
 **3. Les familles de deux enfants : la table a bien le nombre du recensement.** L'INSEE publie 3 541 400 familles de deux enfants de moins de 25 ans en métropole en 2019, et 1 620 300 de trois ou plus [14]. Le fichier de 2020 dont vient la table, compté de la même façon, en a 3 519 700 et 1 602 900, soit 0,6 et 1,1 % de moins un an plus tard (`census_2020.csv`). La table garde ce nombre : 4 605 100 familles de deux enfants ou plus de moins de 20 ans, dans le fichier comme dans la table. **L'écart est donc dans ce que chacun appelle une famille, et non dans la construction.** Autre différence de définition : le recensement compte un étudiant majeur là où il loge [15], alors qu'il peut rester à charge pour la CNAF, avant 20 ans, tant qu'il n'est pas lui-même allocataire [16]. Le recensement a environ 354 000 étudiants de 18 et 19 ans qui vivent sans parent. On ne sait pas combien ouvrent encore un droit.
 
-**4. Les revenus.** La dépense manque plus que les familles : par famille, les AF sont trop basses d'environ 4 %, car trop de familles dépassent un plafond (14,0 % pour 10,0 %) et trop peu ont un enfant de 14 ans. Pour les trois prestations sous plafond, c'est l'inverse : trop peu de familles sont en dessous. Le haut et le bas sont donc tous deux trop aisés, ce que les contrôles de la table disaient déjà pour les couples sans emploi (+43 %). Une règle y ajoute, qu'OpenFisca n'applique pas : après une séparation, la CNAF ne compte plus le revenu du parent parti, et elle réduit de 30 % ou ignore les salaires d'un chômeur [17]. L'effet n'est pas mesuré.
+**4. Les revenus.** La dépense manque plus que les familles : par famille, les AF sont trop basses d'environ 4,5 %, car trop de familles dépassent un plafond (4,0 points de plus que les 10,0 % de la CNAF) et trop peu ont un enfant de 14 ans (2,0 points de moins). Pour les trois prestations sous plafond, c'est l'inverse : trop peu de familles sont en dessous. Le haut et le bas sont donc tous deux trop aisés, ce que les contrôles de la table disaient déjà pour les couples sans emploi (+43 %). Une règle y ajoute, qu'OpenFisca n'applique pas : après une séparation, la CNAF ne compte plus le revenu du parent parti, et elle réduit de 30 % ou ignore les salaires d'un chômeur [17]. L'effet n'est pas mesuré.
 
 **Un excédent ou un manque ne dit rien du non-recours**, qui n'est pas mesuré : ici, tous demandent, et il manque quand même des familles.
 
 ### Ce qu'une réforme vaut sur cette table
 
-Une réforme y tourne, comme sur toute table de familles, et reste marquée « non vérifiée ». Faut-il la lire en % plutôt qu'en euros ? Deux réformes que les chiffres de la CNAF permettent de calculer à la main, en décembre (`study.py`) :
+Une réforme y tourne, comme sur toute table de familles, et reste marquée « non vérifiée ». Peut-on se fier à ce qu'elle ajoute à la dépense ? Quatre réformes que les chiffres de la CNAF permettent de calculer à la main, en décembre (`study.py`) :
 
-| Ce que la réforme ajoute à la dépense de la prestation | La table | Chiffres de la CNAF | Le même en euros, par an : la table, puis la CNAF |
+| Ce que la réforme ajoute à la dépense de la prestation | Chiffres de la CNAF | Écart de la table sur ce % | Écart de la table en euros |
 |---|---|---|---|
-| Compléments familiaux majorés augmentés de 10 % | 5,7 % | 6,5 % | 92 M€, pour 147 : 38 % de moins |
-| Allocations familiales entières à tous les revenus | 9,9 % | 6,3 % | 1 082 M€, pour 767 : 41 % de trop |
+| Complément familial majoré augmenté de 10 % | 6,5 % | -13 % | -36 % |
+| Complément familial simple augmenté de 10 % | 3,4 % | +32 % | -2 % |
+| Allocations familiales entières à tous les revenus | 6,3 % | +58 % | +41 % |
+| Trois quarts des allocations, au lieu de la moitié, entre les deux plafonds | 1,2 % | +77 % | +59 % |
 
-**Non, pas toujours.** Pour un montant, la variation en % est bien plus proche que le coût en euros (13 % d'écart au lieu de 38 %). **Pour un plafond, c'est l'inverse** : trop de familles sont ici au-dessus, et le % est encore plus faux que les euros (58 % de trop au lieu de 41 %). Le conseil écrit à côté d'un résultat distingue donc les deux. Il ne repose que sur ces deux réformes : la CNAF ne publie pas de quoi en vérifier d'autres.
+- **Ni le % ni les euros n'est toujours le plus juste.** L'écran ne conseille donc plus l'un plutôt que l'autre : il dit seulement l'écart des dépenses avant la réforme.
+- **Changer ce qui est versé au-dessus d'un plafond est moins sûr que changer un montant** : trop de familles sont ici au-dessus. L'écran le dit. Pour un plafond déplacé, il le dit aussi, par prudence : la CNAF ne publie pas de quoi le vérifier.
 
-La dernière colonne applique le % de décembre, connu pour les seules CAF, à la dépense de l'année de tous les régimes : c'est une estimation.
-
-Deux erreurs connues d'OpenFisca sont affichées. Sur cette table, elles pèsent peu : 32 M€ de trop pour les bébés nés avant avril 2018 (537 000 familles en décembre), 30 M€ de moins pour 40 000 familles de deux enfants jumeaux de 14 ans ou plus.
+L'écart en euros applique le % de décembre, connu pour les seules CAF, à la dépense de l'année de tous les régimes : c'est une estimation.
 
 **Pour se rapprocher des totaux**, il faudrait : les familles à la date jugée ; les deux parents d'un enfant en résidence alternée ; les étudiants avec leurs parents ; des revenus plus bas pour les couples sans emploi. Avec de nouvelles tolérances, fixées avant.
 

@@ -194,7 +194,8 @@ def obtained(table: pa.Table, months: Mapping[str, np.ndarray] | None = None) ->
 def _born_together(table: pa.Table) -> np.ndarray:
     """Give how many children under 3 have the same birth in December: each of them has an allowance."""
     years, months = (
-        np.stack([np.asarray(table[f"{name}_{child}"]) for child in range(1, 7)]) for name in ("born", "month")
+        np.stack([np.asarray(table[f"{name}_{child}"]) for child in range(1, 7)])
+        for name in ("born", "month")
     )
     births = 12 * years + months
     young = (births < 12 * 2019 + 12) & (births > 12 * 2016 + 12)

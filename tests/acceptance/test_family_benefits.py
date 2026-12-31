@@ -27,8 +27,8 @@ SENT = json.loads((FIXTURES / "benefits-run.json").read_text(encoding="utf-8"))
 YEAR = 3 * 411.92 + 9 * 413.16  # the monthly bases of the twelve months of 2019
 # 0.40 instead of 0.32 for two children or more: a year for four families, six months for the twins of June
 ALLOWANCES = [0.08 * YEAR, 0.08 * YEAR, 0, 0.08 * YEAR, 0.08 * 6 * 413.16, 0.08 * YEAR]
-# 0.20 instead of 0.4165 for a child under 3: seven months for the one born in May 2019. For the twins of June,
-# six months and two halves, as their parents are over the first ceiling
+# 0.20 instead of 0.4165 for a child under 3: seven months for the one born in May 2019. For the twins of
+# June, six months and two halves, as their parents are over the first ceiling
 BABIES = [0, 0, (0.20 - 0.4165) * 7 * 413.16, 0, (0.20 - 0.4165) * 6 * 413.16, 0]
 EACH = 1_000  # families that one row stands for
 GAINS = [one + other for one, other in zip(ALLOWANCES, BABIES, strict=True)]

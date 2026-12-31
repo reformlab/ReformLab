@@ -9,12 +9,12 @@ Turnkey microsimulation of environmental policies on public data: "given today's
 - **Carbon taxes**, alone or several together, on a table with one row per household: revenue, effect on income by tenth of households, range of sensitivity. The effect is the difference with the carbon tax in force in France, or with none if the user chooses so. A run keeps every household, or only its results by group (`indicators/groups.py`).
 - **Energy voucher** (`energy_voucher`), alone or with carbon taxes: the French scale of 2025, which the user can multiply by year, or change one ceiling or amount at a time. Only for a population with `tax_income` and `tax_units`. Not verified: no official costing. Say "households entitled", with the number of vouchers really sent next to it (`design/lot-10.md`).
 - **Investment decisions**, if the user turns them on: households buy electric cars and leave gas and oil over the years, a little faster with a higher tax (`investment/`). Households that burn the same energy to two digits are followed as one. Only for a population with a folder `decisions/`: one JSON file per decision, which gives each value with its source or its range. A user or an assistant can also send a decision with a run, with any number of options and conditions: `investment/examples/solar_panels.json` is a short one.
-- **Aid for a purchase** (`purchase_aid`), alone or with the others: it changes the price, the aid or a barrier of one decision, so the chance of each option. The State budget counts the aid, with the part that goes at most to those who would choose the same anyway. Not verified: no official costing. `fr-types-2019` has a decision on electric cars, whose example is an aid under an income ceiling (`design/lot-10.md`, 5.9); what was checked is in `validation/README.md`.
+- **Aid for a purchase** (`purchase_aid`), alone or with the others: it changes the price, the aid or a barrier of one decision, so the chance of each option. From the screen too: the aid in step 1, the decisions turned on, copied or written in step 3. The State budget counts the aid, with the part that goes at most to those who would choose the same anyway. Not verified: no official costing. `fr-types-2019` has a decision on electric cars, whose example is an aid under an income ceiling (`design/lot-10.md`, 5.9); what was checked is in `validation/README.md`.
 - **Reform of the French income tax** (`tax_benefit`), alone, for 2019, computed by OpenFisca on tax households, compared with an official costing (`design/lot-9.md`). From the screen, Python and the server. The gap to the costing is shown only for the exact values of the cut of 2020: any other reform is marked not verified.
 - Everything else (subsidy, rebate, feebate, vehicle malus, energy poverty aid) is refused with a reason.
 - **Populations** are folders with `data.*` and `recipe.json`: sources, steps, assumptions, checks against published figures. `fr-deciles-2017` (ten average households) and `fr-types-2019` (200,000 households made from published tables only, as `inputs/description.yaml` says) are compared with published amounts, gaps included (`tests/acceptance/test_published_figures.py`). `fr-foyers-2019` holds 153,761 types of tax households. A script builds `fr-households-2019`, 485,602 lines, outside the repository. A user can also upload a table: `population/table.py` holds its columns, units and refusals. Small tables for tests are in `tests/fixtures/populations/`.
 - **Results** in full or by group: a run keeps every household, or only sums by tenth and up to three columns of the population.
-- **Charts**: seven views of one run, alone or beside others, each with its question in the title, its range, a CSV and an image (`design/charts.md`).
+- **Charts**: eight views of one run, alone or beside others, each with its question in the title, its range, a CSV and an image (`design/charts.md`).
 - **An assistant** such as Claude tries up to 60 combinations of policies in one call, through a local MCP server. Same functions, figures and runs as the screen. How to connect it: `docs/src/content/docs/mcp.mdx`.
 
 ## Where things are
@@ -44,8 +44,9 @@ branding/        colours and logos, used by the frontend build
 ## Commands
 
 ```bash
-bash .claude/check.sh                             # before each push, about 4 minutes; GitHub adds the build, coverage and the Docker images
-bash .claude/check.sh full                        # also real OpenFisca, large populations, downloads
+uv run pytest tests/investment/test_car_aid.py    # while you write: the tests of the files you change, and no others
+bash .claude/check.sh                             # once, at the end of a lot; or push, and GitHub runs the same, with the build, coverage and the Docker images
+bash .claude/check.sh full                        # also real OpenFisca, large populations, downloads. GitHub runs them, except the downloads, each night and in each pull request that changes code or data (slow-tests.yml)
 
 uv sync --locked --all-extras --dev
 uv run pytest -n auto                             # default suite on every core; drop -n for a single file
@@ -76,7 +77,7 @@ cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm ru
 
 - `.claude/cloud-setup.sh` installs the packages at the start of the session.
 - Choose the environment named ReformLab: it reaches the whole internet. Default blocks INSEE, Eurostat and data.gouv.fr, which only `check.sh full` needs.
-- Push after each commit: the machine is erased at the end. One agent at a time runs `check.sh`, which uses all 4 cores.
+- Push after each commit: the machine is erased at the end. The full suite runs on GitHub, whose machines are free: here, `check.sh` uses all 4 cores, so one agent at a time.
 - Files that git ignores are not there: grant application, deployment secrets, `*.local.md`.
 
 ## Frontend traps

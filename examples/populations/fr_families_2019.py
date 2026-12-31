@@ -406,18 +406,14 @@ WHY_BENEFITS = {
     "ab": _INCOMES,
 }
 
-# What is said beside the result of a reform. Both reforms are measured by the study, ``two_reforms``
+# What is said beside the result of a reform. The study measures the second sentence: ``four_reforms``
 GAP = Text(
-    "With the law of 2019, before any reform, the money paid here is 10 to 29% below what the CNAF counts, "
-    "depending on the benefit. If the reform changes an amount, read its change in % rather than in euros: "
-    "10% more on the higher family supplement adds 5.7% here, and about 6.5% with the published figures. If "
-    "it moves a ceiling, neither is right: the family allowances in full at every income add 9.9% here, and "
-    "about 6.3% with the published figures.",
-    "Avec la loi de 2019, avant toute réforme, la dépense est ici 10 à 29 % sous celle que compte la CNAF, "
-    "selon la prestation. Si la réforme change un montant, lisez sa variation en % plutôt qu'en euros : 10 % "
-    "de plus sur le complément familial majoré ajoutent ici 5,7 %, contre environ 6,5 % avec les chiffres "
-    "publiés. Si elle déplace un plafond, ni l'une ni l'autre n'est juste : les allocations familiales "
-    "entières à tous les revenus ajoutent ici 9,9 %, contre environ 6,3 % avec les chiffres publiés.",
+    "With the law of 2019, before any reform, the money paid here is 10 to 26% below what the CNAF counts, "
+    "depending on the benefit. A change of a ceiling, or of the share paid over it, is less sure than a "
+    "change of an amount: too many families here are over the ceilings of the family allowances.",
+    "Avec la loi de 2019, avant toute réforme, la dépense est ici 10 à 26 % sous celle que compte la CNAF, "
+    "selon la prestation. Changer un plafond, ou la part versée au-dessus, donne un résultat moins sûr que "
+    "changer un montant : trop de familles dépassent ici les plafonds des allocations familiales.",
 )
 
 
@@ -433,7 +429,7 @@ def benefits_judged(table: pa.Table) -> list[Check]:
         total, about = group in ("families", "spending"), names[benefit]
         unit = {"families": THOUSAND_FAMILIES, "spending": MILLION_EUR}.get(group, PERCENT_OF_FAMILIES)
         ours, theirs = (
-            round(value, 1 if total else 2) for value in (obtained[benefit, group], line.published)
+            round(value, 1 if total else 4) for value in (obtained[benefit, group], line.published)
         )
         within = abs(obtained[benefit, group] - line.published) <= line.tolerance
         check = Check(

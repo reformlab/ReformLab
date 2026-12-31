@@ -45,7 +45,7 @@ export function figuresOf(rows: AidOfYear[], year: number): AidFigure[] {
     ...(brought?.more && brought.more_so_far ? [{
       label: t.choices.more(first, year),
       value: signedCount(brought.more_so_far[0]),
-      about: [about(brought.more_so_far, signedCount), year > first ? t.choices.moreInYear(year, signedCount(brought.more[0])) : null].filter(Boolean).join("\n") || null,
+      about: [about(brought.more_so_far, signedCount), year > first ? t.choices.moreInYear(year, signedCount(brought.more[0])) : null, t.choices.moreOf].filter(Boolean).join("\n") || null,
     }] : []),
     ...paid.filter(({ windfall }) => windfall[0] > 0).map(({ paid_by, windfall }): AidFigure => ({
       label: paid.length > 1 ? t.choices.windfallFrom[paid_by] : t.choices.windfall,

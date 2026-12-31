@@ -379,16 +379,19 @@ def test_the_benefits_are_computed_again(built: Path) -> None:
 
 
 def test_the_benefits_are_those_of_the_published_study(built: Path) -> None:
-    """``result.md`` is in the repository: each figure and each verdict are those of the table built here."""
+    """``result.md`` is in the repository: each gap and each verdict are those of the table built here."""
     result = Path(__file__).parents[2] / "validation" / "family_benefits_2019" / "result.md"
     lines = [line for line in result.read_text(encoding="utf-8").splitlines() if "CNAF; " in line]
     checks = _checks(_recipe(built), benefits=True)
 
-    assert (len(checks), sum(check["passed"] for check in checks)) == (54, 33)
+    assert (len(checks), sum(check["passed"] for check in checks)) == (54, 34)
     for line, check in zip(lines, checks, strict=True):
-        _, _, published, obtained, *_ = (cell.strip() for cell in line.split("|"))
+        _, name, published, gap, *_ = (cell.strip() for cell in line.split("|"))
+        found = check["obtained"] - check["published"]
+        if not name.endswith("% of families"):
+            found *= 100 / check["published"]
         assert float(published) == pytest.approx(check["published"], abs=0.06), line
-        assert float(obtained) == pytest.approx(check["obtained"], abs=0.06), line
+        assert float(gap.removesuffix("%").removesuffix(" points")) == pytest.approx(found, abs=0.06), line
         assert ("**out of**" in line) != check["passed"], line
     totals = [check for check in checks if check["name"]["en"].endswith((": families", ": spending"))]
     assert len(totals) == 8 and not any(check["passed"] for check in totals)
@@ -423,11 +426,13 @@ def test_a_reform_of_benefits_runs_with_its_gap_beside_it(
     run = {"run_id": answer.json()["run_id"]}
     about = api.post("/api/indicators/effects", json=run).json()["metadata"]["family_benefits"]
     assert about["gap"] == _recipe(built)["family_benefits"]["gap"]
+    # The benefits before the reform are those of the study
+    checks = _checks(_recipe(built), benefits=True)
+    spent = [one["obtained"] for one in checks if one["name"]["en"].endswith(": spending")]
+    assert [one["by_law"] / 1e6 for one in about["benefits"]] == pytest.approx(spent, rel=1e-4)
+    # Too many families are over the ceilings here: this reform adds 6.3% with the figures of the CNAF
     allowances = about["benefits"][0]
-    assert allowances["by_law"] / 1e6 == pytest.approx(10_923.2, abs=1)
-    # What the words beside the result say of this very reform
-    assert allowances["with_policy"] / allowances["by_law"] - 1 == pytest.approx(0.099, abs=5e-4)
-    assert "add 9.9% here" in about["gap"]["en"] and "ajoutent ici 9,9 %" in about["gap"]["fr"]
+    assert allowances["with_policy"] / allowances["by_law"] - 1 > 1.5 * 0.063
 
 
 def test_the_real_deciles_and_medians_are_the_published_ones(built: Path) -> None:
@@ -449,19 +454,17 @@ def test_the_checks_that_fail_are_known_with_their_value(built: Path) -> None:
     checks = _checks(_recipe(built), benefits=False)
     failed = {check["name"]["en"]: check for check in checks if not check["passed"]}
 
-    assert {name: (check["obtained"], check["published"]) for name, check in failed.items()} == {
-        "Children under 18: couple, neither works": (634.7, 678.8),
-        "Children under 18: one parent, who does not work": (857.3, 915.1),
-        "Median living standard: couple, 4 children or more": (16918, 15170.0),
-        "Median living standard: couple, nobody works": (15989, 11210.0),
-        "Median living standard: couple, one person works": (18675, 16870.0),
-        "Median living standard: one parent, nobody works": (12336, 11210.0),
-        "Income of a couple, over that of a couple with two jobs at full time: only the man works": (
-            54.1,
-            66.0,
-        ),
-        "What the woman brings to the income of a couple: 3 children or more under 18": (32.7, 27.0),
-        "Couples where the woman has no income: 3 children or more under 18": (16.9, 27.0),
+    gaps = {name: 100 * (check["obtained"] / check["published"] - 1) for name, check in failed.items()}
+    assert {name: round(gap, 1) for name, gap in gaps.items()} == {
+        "Children under 18: couple, neither works": -6.5,
+        "Children under 18: one parent, who does not work": -6.3,
+        "Median living standard: couple, 4 children or more": 11.5,
+        "Median living standard: couple, nobody works": 42.6,
+        "Median living standard: couple, one person works": 10.7,
+        "Median living standard: one parent, nobody works": 10.0,
+        "Income of a couple, over that of a couple with two jobs at full time: only the man works": -18.0,
+        "What the woman brings to the income of a couple: 3 children or more under 18": 21.1,
+        "Couples where the woman has no income: 3 children or more under 18": -37.4,
     }
     assert len(checks) == 23
     for check in failed.values():

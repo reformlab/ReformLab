@@ -223,7 +223,11 @@ def test_nobody_burns_less_than_nothing(api: TestClient) -> None:
 
 
 def test_a_mistake_of_the_policy_is_not_blamed_on_a_variant(api: TestClient) -> None:
-    for aid, why in {-500: "'aid' is -500", 9500: "is 9,500 EUR, more than its price, 9,000 EUR"}.items():
+    whys = {
+        -500: "'Aid for 3 kWp' is -500, and must be 0 or more",
+        9500: "is 9,500 EUR, more than its price, 9,000 EUR",
+    }
+    for aid, why in whys.items():
         policies = [_aid("solar_panels", small_aid=aid)]
         problem = _post(api, _HOMES, decisions=[_solar_panels()], policies=policies).json()
         assert problem["what"]["en"] == "The decision 'Solar panels' cannot be used"
@@ -341,17 +345,17 @@ def _in(part: str, **changed: Any) -> Callable[[dict[str, Any]], None]:
         (_in("option", colour="red"), "no 'colour' here"),
         (_in("option", only_if={"charger": "none"}), "needs the list of the values"),
         # Impossible numbers
-        (_in("pace", value=150), "'rate' is 1.5"),
-        (_in("pace", value=-5), "'rate' is -0.05"),
+        (_in("pace", value=150), "is 150%, and must be between 0 and 100%"),
+        (_in("pace", value=-5), "is -5%, and must be"),
         (_in("pace", value=0), "'rate' is 0"),
         (_in("pace", value=[1, 2, 3]), "there are ten tenths"),
         (_in("pace", value="ten"), "is not a number"),
-        (_in("slow", value=95), "add up to 1"),
+        (_in("slow", value=95), "add up to"),
         (_in("reaction", value=0.5), "must be 0 or less"),
         (_in("option", id="none"), "'none' is twice in 'options'"),
         # What a policy cannot change, or must not
         (_in("request", policies=[_aid("charger", slow=50)]), "cannot change slow"),
-        (_in("request", policies=[_aid("charger", aid=-500)]), "'aid' is -500"),
+        (_in("request", policies=[_aid("charger", aid=-500)]), "is -500, and must be 0 or more"),
         (_in("request", policies=[_aid("charger", aid={"value": 5, "for": "all"})]), "has a 'for'"),
         (_in("request", policies=[_aid("boat", aid=500)]), "This population does not have it"),
         (_in("request", start_year=2022, policies=[_tax(100, (2022, 2027))]), "known from 2023"),
@@ -381,4 +385,4 @@ def test_a_variant_that_is_impossible_is_named(api: TestClient) -> None:
     assert problem["what"]["en"] == (
         "The decision 'Solar panels, Buyers of solar panels react half as much' cannot be used"
     )
-    assert "'sales_if_10_percent_cheaper' is -0.05" in problem["why"]["en"]
+    assert "sold in addition when they cost 10 % less' is -5%, and must be 0 or more" in problem["why"]["en"]

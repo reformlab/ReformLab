@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 
 import type { Decision, Offer, WrittenDecision } from "@/api/types";
+import { loadScenario } from "@/utils/storage";
 import aidAnswers from "../fixtures/aid-answers.json";
 import aidRun from "../fixtures/aid-run.json";
 import serverAnswers from "../fixtures/server-answers.json";
@@ -69,6 +70,7 @@ it("a user gives 1,000 euros for solar panels, and reads what it costs, what it 
 
   await waitFor(() => { expect(main()).toHaveTextContent("Cost for the State in 2026€108 Mfrom €106 M to €113 M"); });
   expect(main()).toHaveTextContent("More purchases in 2026+4,800from +2,400 to +9,500");
+  expect(main()).toHaveTextContent("So a household that would have taken another one is counted too.");
   expect(main()).toHaveTextContent("at most €103 M");
   expect(main()).toHaveTextContent("Cost for the State of each one more€22,566");
   expect(main()).toHaveTextContent("Not verified: ReformLab has no official costing to compare this result with.");
@@ -96,6 +98,32 @@ it("an aid is written in euros or as a part of the price, for all or by tenth", 
   expect(run().policies[0].extra_params.changes).toEqual({
     small_aid: { value: [20, 20, 20, 20, 20, 20, 20, 20, 20, 0], by: "", percent_of: "small_price" },
   });
+});
+
+it("an aid is for some households by any column of the population, said in its words", async () => {
+  const tenure = { name: "tenure", meaning: text("Owner or tenant"), values: ["owner", "private tenant"], labels: { owner: text("owner"), "private tenant": text("private tenant") } };
+  answer({ "GET /api/runs/group-columns?population_id=fr-types-2019": { rows: 1680, columns: [tenure] } });
+  await openApp("#population");
+  await chooseTypes();
+  await click(/^Step 1/);
+  await click("Aid for a purchase");
+  await click(`Add ${PANELS}`);
+  const amount = "Small installation, 3 kWp, Aid of the State";
+  await userEvent.selectOptions(screen.getByLabelText(`The same for all or not: ${amount}`), "by owner or tenant");
+  type(`${amount}, owner`, "0");
+  await click(/^Step 3/);
+  expect(main()).toHaveTextContent(/Aid for 3 kWp: owner: €0 · private tenant: €1,000 instead of €0/);
+  answer({ "POST /api/runs": aidAnswers["GET /api/results/run-1"] });
+  await click("Run the simulation");
+  expect(run().policies[0].extra_params.changes).toMatchObject({ small_aid: { value: { owner: 0, "private tenant": 1000 }, by: "tenure" } });
+
+  // Another population can say it otherwise: some households would have no amount
+  answer({ "GET /api/runs/group-columns?population_id=fr-types-2019": { rows: 1680, columns: [{ ...tenure, values: ["owner", "tenant"] }] } });
+  await click(/^Step 1/);
+  await waitFor(() => { expect(main()).toHaveTextContent("The population does not have these groups of households"); });
+  await click(/^Step 3/);
+  await waitFor(() => { expect(main()).toHaveTextContent("“Aid: solar panels” depends on groups that this population does not have"); });
+  expect(button("Run the simulation")).toBeDisabled();
 });
 
 it("a decision that the population cannot take is shown with its reason, and with those that can", async () => {
@@ -134,7 +162,8 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
   fireEvent.change(kit.getByLabelText("Share who choose it each year today"), { target: { value: "0.5" } });
   fireEvent.change(kit.getByLabelText("Price"), { target: { value: "700" } });
   for (let left = kit.queryAllByRole("button", { name: /^No source/ }); left.length > 0; left = kit.queryAllByRole("button", { name: /^No source/ })) await userEvent.click(left[0]);
-  await userEvent.selectOptions(kit.getByLabelText("Add a condition: Balcony kit"), "Surface");
+  await userEvent.click(kit.getByText("Add a condition"));
+  await userEvent.click(kit.getByRole("button", { name: "Surface" }));
   expect(kit.getByRole("alert")).toHaveTextContent("Tick at least one value.");
   await userEvent.click(kit.getByLabelText("under 60 m²"));
   await waitFor(() => { expect(editor.getByRole("status")).toHaveTextContent(/^This decision can be used with: French households from published tables/); });
@@ -142,11 +171,11 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
 
   // A copy takes the place of its original
   expect(await screen.findByRole("checkbox", { name: "Panels or balcony kit" })).toBeChecked();
-  expect(main()).toHaveTextContent("It is kept with the scenario, and turned on.");
+  expect(main()).toHaveTextContent("It is part of the scenario, and turned on.");
   expect(screen.getByRole("checkbox", { name: "Solar panels" })).not.toBeChecked();
   await click("Give an aid: Panels or balcony kit");
   type("Balcony kit, Aid of the State", "200");
-  expect(shown).toEqual(["decision-solar_panels_2", "Aid: panels or balcony kit"]); // on a phone, both are far down
+  expect(shown).toEqual([`decision-${loadScenario()!.ownDecisions[0].id}`, "Aid: panels or balcony kit"]); // on a phone, both are far down
   await click(/^Step 3/);
   answer({ "POST /api/runs": aidAnswers["GET /api/results/run-1"] });
   await click("Run the simulation");

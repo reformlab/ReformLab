@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -102,18 +102,16 @@ def _described(
 ) -> DecisionItem:
     """Describe a decision for the screen, and check it with each population, or with the one it is ``of``."""
     problems = {}
-    words: dict[str, Text] = {}  # of this decision, and of those before it: it can read their columns
+    words: dict[str, Mapping[str, Text]] = {}  # for each column, those of the decision that fills it
     checked = [one for one in populations if of in (None, one.id)]
     for one in checked:
         try:
             taken = decisions_taken(asked, one.decisions)
-            words |= {name: word for other in taken for name, word in other.words.items()}
+            words |= {column: other.words for other in taken for column in other.fills}
             check_together(taken, (), [*one.columns, TENTH])
         except Refusal as exc:
             problems[one.id] = exc.why
     written, parameters = decision.written, parameters_of([decision])
-    groups = {word for one in parameters if isinstance(one.value, dict) for word in (one.by, *one.value)}
-    known = _words({one.by for one in parameters if one.by}, {}, populations)
     ways = written.get("ways", [written])
     return DecisionItem(
         id=decision.id,
@@ -136,11 +134,12 @@ def _described(
         ],
         parameters=parameters,
         classes={name: [label for label, _ in rules] for name, rules in decision.classes.items()},
-        words={word: said_so for word, said_so in known.items() if word in groups} | dict(decision.words),
+        words=dict(decision.words),
+        columns={column: _words(column, {}, checked) for one in checked for column in one.words},
         assumptions=[*([decision.check] if decision.check else []), *assumptions_of([decision])],
         populations=[one.id for one in checked if one.id not in problems],
         problems=problems,
-        written=dict(written),
+        written=dict(decision.written),
     )
 
 
@@ -156,22 +155,20 @@ def _values_of_aid(aid: Any) -> dict[str, str]:
     return {part["paid_by"]: name for part in parts if (name := _value_behind(part["amount"]))}
 
 
-def _words(
-    columns: Collection[str], own: Mapping[str, Text], populations: Sequence[_Known]
-) -> dict[str, Text]:
-    """Say columns and what they hold, in the words of the decisions, else in those of the populations."""
-    words = {column: name for column in columns if (name := meaning(column))}
-    for column in columns:
-        for one in populations:
-            words |= {value: Text(**word) for value, word in one.words.get(column, {}).items()}
+def _words(column: str, own: Mapping[str, Text], populations: Sequence[_Known]) -> dict[str, Text]:
+    """Say a column and what it holds, in the words of the decision that fills it, else of the populations."""
+    name = meaning(column)
+    words = {column: name} if name else {}
+    for one in populations:
+        words |= {value: Text(**word) for value, word in one.words.get(column, {}).items()}
     return words | dict(own)
 
 
-def _who(decision: Decision, words: Mapping[str, Text], populations: Sequence[_Known]) -> Text:
+def _who(decision: Decision, words: Mapping[str, Mapping[str, Text]], populations: Sequence[_Known]) -> Text:
     """Say which households decide: "Households with “Type of dwelling” = house and “Heating” = gas"."""
     said_so = []
     for column, accepted in decision.who.accepted.items():
-        labels = _words([column], words, populations)
+        labels = _words(column, words.get(column, decision.words), populations)
         name = labels.get(column, Text.same(column))
         if not isinstance(accepted, tuple):
             said_so.append(Text(f"“{name.en}” below a limit", f"« {name.fr} » sous une limite"))
