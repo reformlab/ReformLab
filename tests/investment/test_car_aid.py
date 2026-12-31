@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ import pytest
 
 from reformlab.investment import Decision, InvestmentRun, load_decisions
 from reformlab.templates.current_law import current_law
+from reformlab.templates.schema import CarbonTaxParameters
 
 _FOLDER = Path(__file__).parents[2] / "data" / "populations" / "fr-types-2019"
 _UNDER, _ABOVE = "under_ceiling", "above_ceiling"
@@ -119,3 +121,28 @@ def test_what_energy_suppliers_pay_is_not_public_money(car: Decision, households
     assert _paid(run, "state")["cost"] == [0, 0, 0]
     lost, _, _ = _paid(run, "energy_suppliers")["cost"]
     assert -1000e6 < lost < -600e6
+
+
+def test_households_that_burn_about_the_same_are_followed_as_one(
+    car: Decision, households: pa.Table, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Eight times fewer for the whole table, which else fills the memory. The results are the same."""
+    years = range(2026, 2031)
+    tax = CarbonTaxParameters(dict.fromkeys(years, 200.0), covered_categories=("transport_fuel",))
+    some = households.take(np.arange(0, households.num_rows, 40))
+    aid = {"car": {"state_aid": {_UNDER: 3000, _ABOVE: 0}}}
+
+    def results() -> tuple[int, list[float], np.ndarray]:
+        run = InvestmentRun((replace(car, variants=()),), some, (tax,), years, changes=aid)
+        burnt = run._scales(run._central, run._central.policies)[2030]["energy_transport_diesel"]
+        state = _paid(run, "state")
+        return len(run._central.weight), [state[name][0] for name in ("cost", "windfall", "more")], burnt
+
+    kinds, paid, burnt = results()
+    monkeypatch.setattr("reformlab.investment.run._about", lambda amounts: amounts)
+    each, exact, burnt_exactly = results()
+    assert kinds < each
+    assert paid == pytest.approx(exact, rel=1e-4)
+    diesel = some["household_weight"].to_numpy() * some["energy_transport_diesel"].to_numpy()
+    assert diesel @ burnt == pytest.approx(diesel @ burnt_exactly, rel=1e-6)
+    assert burnt == pytest.approx(burnt_exactly, abs=1e-3)
