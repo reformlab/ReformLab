@@ -21,6 +21,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { Select } from "@/components/ui/select";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
+import { cn } from "@/lib/utils";
 import { eachDecision } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
 import {
@@ -97,7 +98,9 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
     ) : null;
   };
 
-  const columns = useConditionColumns(others);
+  // The conditions are those of the population chosen, or else of the first one that can take the decision copied
+  const possibleWith = known.find(({ id }) => id === from)?.populations ?? (scenario.populationId ? [] : known.flatMap((one) => one.populations));
+  const columns = useConditionColumns(others, possibleWith.includes(scenario.populationId) ? scenario.populationId : possibleWith[0] ?? scenario.populationId);
   const own = ownColumns(draft);
   const options = draft.options ?? [];
   const inOptions = new Set(options.flatMap((option) => FIELDS.flatMap((field) => behind(option[field]) ?? [])));
@@ -163,11 +166,12 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
                     </button>
                   ) : null;
                 })}
-                {columns.length > 0 || option.only_if ? (
+                {(columns.length > 0 && option.share !== undefined) || option.only_if ? (
                   <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
                     <p className="pt-1 font-medium text-slate-900">{t.editor.onlyFor}</p>
                     <Conditions condition={option.only_if} columns={columns} own={own} label={name} empty={t.editor.allWhoChoose}
                       onChange={(only_if) => { setDraft({ ...draft, options: options.map((other) => (other === option ? { ...option, only_if } : other)) }); }} />
+                    {option.only_if && option.share !== undefined ? <p className="text-slate-600 sm:col-start-2">{t.editor.shareOfAll}</p> : null}
                   </div>
                 ) : null}
                 <Refusal of={at(`options.${i}`)} />
@@ -247,12 +251,16 @@ function ValueFields({ draft, value, label, signed, onChange }: {
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Input aria-label={t.editor.sourceOf(label)} placeholder={t.editor.source} className="h-7 min-w-40 flex-1 text-xs" value={say(value.source)}
+          <Input aria-label={t.editor.sourceOf(label)} placeholder={t.editor.source} aria-invalid={say(value.source) === ""} value={say(value.source)}
+            className={cn("h-7 min-w-40 flex-1 text-xs", say(value.source) === "" && "border-red-400")}
             onChange={(event) => { onChange(withValue(draft, name, { source: event.target.value })); }} />
           {say(value.source) === "" ? (
             <button type="button" className="text-blue-700 underline" onClick={() => { onChange(withValue(draft, name, { source: t.editor.noSource })); }}>{t.editor.noSource}</button>
           ) : null}
         </div>
+        {say(value.source) === t.editor.noSource && single && value.value && (["low", "high"] as const).some((which) => rangeEnd(draft, name, which) === undefined) ? (
+          <p className="text-amber-800">{t.editor.giveRange}</p>
+        ) : null}
       </div>
     </div>
   );

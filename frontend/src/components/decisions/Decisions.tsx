@@ -117,6 +117,7 @@ function DecisionLine({ decision, own, on, taken, aid, onTurn, onWrite, onDelete
             </button>
           ) : null}
         </div>
+        {own ? <DeleteButton name={name} onDelete={onDelete} /> : null}
       </div>
       {taken && !impossible ? (
         <>
@@ -131,7 +132,6 @@ function DecisionLine({ decision, own, on, taken, aid, onTurn, onWrite, onDelete
         {own ? <Button size="sm" variant="outline" aria-label={t.decisions.edit(name)} onClick={() => { onWrite({ own }); }}><Pencil className="h-3.5 w-3.5" /> {t.decisions.editIt}</Button> : null}
         <Button size="sm" variant="ghost" aria-label={t.decisions.copy(name)} onClick={() => { onWrite({ copy: decision }); }}><Copy className="h-3.5 w-3.5" /> {t.decisions.copyIt}</Button>
         <Button size="sm" variant="ghost" aria-label={t.decisions.export(name)} onClick={() => { exportDecision(decision); }}><Download className="h-3.5 w-3.5" /> {t.decisions.exportIt}</Button>
-        {own ? <DeleteButton name={name} onDelete={onDelete} /> : null}
       </div>
     </li>
   );

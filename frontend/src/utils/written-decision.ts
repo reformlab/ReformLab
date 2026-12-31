@@ -77,7 +77,7 @@ function valueOf(option: WrittenOption, field: Field): WrittenValue {
 }
 
 const labelOf = (field: Field, option: WrittenOption): string =>
-  t.editor.ofOption({ share: t.editor.share, price: t.editor.priceOf, aid: t.editor.aidOf, bill: t.editor.billOf }[field], say(option.name));
+  t.editor.ofOption(t.editor.labels[field], say(option.name));
 
 const HOW_MUCH_MORE = "more_sales";
 
@@ -206,9 +206,10 @@ export function withRangeEnd(draft: Draft, name: string, end: End, number: numbe
   return { ...draft, variants: number === undefined ? others : known ? variants.map((variant) => (variant === known ? made : variant)) : [...others, made] };
 }
 
-/** Whether every number can be read and every condition accepts someone: the server is asked only then. */
+/** Whether every number can be read and has a source, and every condition accepts someone: the server is asked only then. */
 export const isComplete = ({ who, options = [], values, variants = [] }: Draft): boolean =>
   ![who, ...options.map(({ only_if }) => only_if)].some((condition) => Object.values(condition ?? {}).some((accepted) => Array.isArray(accepted) && accepted.length === 0))
+  && values.every(({ source }) => say(source) !== "")
   && ![...values.map(({ value }) => value), ...variants.flatMap(({ set }) => Object.values(set))]
     .some((value) => value === null || (value instanceof Object && Object.values(value).includes(null)));
 

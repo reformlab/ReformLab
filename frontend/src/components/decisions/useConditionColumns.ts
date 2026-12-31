@@ -4,7 +4,6 @@
 
 import { getGroupColumns } from "@/api/runs";
 import type { Decision } from "@/api/types";
-import { useAppState } from "@/contexts/AppContext";
 import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import { say, t } from "@/language";
 import { wordOf } from "@/utils/decisions";
@@ -19,10 +18,12 @@ export interface ConditionColumn {
   values: { value: unknown; title: string }[];
 }
 
-/** What the other decisions fill, then what the population says of its households. */
-export function useConditionColumns(others: Decision[]): ConditionColumn[] {
-  const { scenario } = useAppState();
-  const about = useAboutPopulation(scenario.populationId, getGroupColumns);
+const sortedBy = <Value,>(order: string[], values: Value[]): Value[] =>
+  [...values].sort((one, other) => order.indexOf(String(one)) - order.indexOf(String(other)));
+
+/** What the other decisions fill, then what a population says of its households. */
+export function useConditionColumns(others: Decision[], populationId: string): ConditionColumn[] {
+  const about = useAboutPopulation(populationId, getGroupColumns);
   return [
     ...others.flatMap(({ name, words, written }) => ownColumns(written as Draft).map((column): ConditionColumn => {
       const { start = {}, options = [] } = written as Draft;
@@ -35,7 +36,8 @@ export function useConditionColumns(others: Decision[]): ConditionColumn[] {
     ...(about?.columns ?? []).map((column): ConditionColumn => ({
       name: column.name,
       title: columnLabel(column),
-      values: column.values.filter((value) => value !== null).map((value) => ({ value, title: labelOf(column.labels, value) })),
+      // In the order of the population: "under 30 m²" comes before "30 to 39 m²"
+      values: sortedBy(Object.keys(column.labels), column.values.filter((value) => value !== null)).map((value) => ({ value, title: labelOf(column.labels, value) })),
     })),
   ];
 }
