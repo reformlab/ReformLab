@@ -1,0 +1,14 @@
+
+
+def test_the_aid_for_heating_works_of_2024_has_the_documented_gaps() -> None:
+    """``result.md`` holds what ReformLab gives today: two checks pass, three fail and are shown."""
+    folder = _STUDIES / "heating_aid_2024"
+    study = runpy.run_path(str(folder / "study.py"))
+    ours = study["obtained"]()
+    row = runpy.run_path(str(_STUDIES / "report.py"))["Figure"]
+    lines = [row(*line, how="see `published.json`").row() for line in study["figures"](ours)]
+    assert lines == (folder / "result.md").read_text(encoding="utf-8").splitlines()[-len(lines) :]
+
+    # Known errors, explained in validation/README.md: neither the tolerances nor the model move
+    out = {name: round(gap, 1) for name, gap in study["missed"](ours).items()}
+    assert out == MISSED

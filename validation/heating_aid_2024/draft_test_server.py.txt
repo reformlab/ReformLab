@@ -1,0 +1,27 @@
+
+
+def test_the_state_that_pays_again_for_heat_pumps_is_shown_with_its_failed_check(api: TestClient) -> None:
+    """The scale of MaPrimeRénov' of September 2026, on top of the certificates of today."""
+    scale = {"very modest": 5000, "modest": 4000, "intermediate": 3000, "higher": 0}
+    request = {
+        "population_id": "fr-types-2019",
+        "start_year": 2027,
+        "end_year": 2027,
+        "investment_decisions": True,
+        "decision_changes": {"heating": {"state_aid": scale}},
+    }
+    run = api.post("/api/runs", json=request)
+    assert run.status_code == 200, run.text
+    run_id = run.json()["run_id"]
+
+    choices = _indicator(api, "choices", run_id)["metadata"]
+    state = next(
+        row for row in choices["aid"] if (row["decision"], row["paid_by"]) == ("heating", "state")
+    )
+    # Suppliers already pay up to the ceiling of both aids together: little is left for the State
+    assert 5e6 < state["cost"][0] < 20e6
+    effects = _indicator(api, "effects", run_id)["data"]
+    assert effects["budget"][0] == pytest.approx(-state["cost"][0], rel=0.02)
+    # The user reads that the number of heat pumps is not reliable, and that tenths are not to be compared
+    assert any("137,100" in text["en"] for text in choices["checks"])
+    assert any("tenth" in text["en"] for text in choices["by_group"])

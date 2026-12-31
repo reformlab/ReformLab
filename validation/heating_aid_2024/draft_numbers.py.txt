@@ -1,0 +1,19 @@
+"""All figures of the text, once the table is final. Run from the tree that holds the final population."""
+import sys; from pathlib import Path; from dataclasses import replace; import numpy as np, pyarrow.parquet as pq, json, runpy
+from reformlab.investment import InvestmentRun, load_decisions, with_variant
+from reformlab.templates.current_law import current_law
+F=Path("data/populations/fr-types-2019"); d=next(x for x in load_decisions(F) if x.id=="heating"); t=pq.read_table(F/"data.parquet")
+four=lambda a,b,c,e:{"very modest":a,"modest":b,"intermediate":c,"higher":e}; S=four(5000,4000,3000,0); N=four(0,0,0,0)
+def one(name,ch,y=2027,dec=d):
+    r=InvestmentRun((dec,),t,(current_law((y,)),),(y,),changes={"heating":ch}); print("\n##",name)
+    c=[x for x in r.choices().to_pylist() if x["option"]=="heat_pump" and x["group"]==0][0]
+    print("  share",{k:round(100*c[k],2) for k in("before","after","effect","effect_lowest","effect_highest")},"choose",round(c["weight"]),"pumps before",round(c["weight"]*c["before"]))
+    for x in r.entry["value"]["aid"]:
+        if x["decision"]=="heating": print("  ",x["paid_by"],{k:[round(float(n)/(1e6 if k in("cost","windfall") else 1),1) for n in v] for k,v in x.items() if isinstance(v,(list,tuple)) and k!="more_so_far"})
+one("State pays again, certificates of today",{"state_aid":S})
+one("State pays again, certificates of before",{"state_aid":S,"fixed_certificates":N})
+one("no premium of suppliers",{"certificate_price":N})
+g=runpy.run_path("validation/heating_aid_2024/study.py")
+base=with_variant(d,{"set":{**g["values_of"](g["SCALE"]["highest_income"])}})
+today={k:next(v["value"] for v in d.values if v["name"]==k) for k in("state_aid","certificate_multiplier","fixed_certificates","most_certificates","certificate_price")}
+one("from the aid of 2022-2023 to that of today",today,2023,replace(base,variants=()))
