@@ -30,7 +30,7 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 11 | Aide à l'achat d'une voiture | Acceptée par le juge ; attend le 10 bis pour être intégrée |
 | 11 bis | Malus automobile | Bloqué : le service de l'Agence européenne pour l'environnement était en panne les 30 et 31 décembre 2026. À réessayer |
 | 12 | Aide au chauffage. L'État ne paie plus les pompes à chaleur par MaPrimeRénov' depuis le 10 décembre 2026 : les certificats des fournisseurs d'énergie les remplacent | Juge écrit, calcul en cours |
-| 13 | Une population avec personnes, familles et foyers fiscaux | Préparé, à coder : tableaux, recette et taille dans `design/lot-13.md` |
+| 13 | Une population avec personnes, familles et foyers fiscaux | Table des familles construite, chez le juge ; sa publication est à décider par Lucas |
 | 14 | Prestations familiales | Juge et tolérances fixés avant le calcul (`design/lot-13.md`), à coder après le 13 |
 | 15 | Aides au logement | Chiffres du juge en préparation |
 | 16 | RSA, puis prime d'activité | Chiffres du juge en préparation ; dire si les données ouvertes suffisent |
@@ -99,6 +99,8 @@ Un travail bloqué : écrire ici pourquoi, puis passer à un autre de la liste.
 **Téléchargements.** Le fichier `robots.txt` de l'INSEE ferme aux programmes ses `.xls`, `.xlsx`, `.csv` et `.zip` ; ceux de data.caf.fr et de data.drees.solidarites-sante.gouv.fr ferment `/api/` et `/explore/dataset/*/download` (lus le 31 décembre 2026). Des agents en ont téléchargé avant de lire cette règle. Depuis, aucun agent n'en prend de nouveau : utiliser les copies déjà là, avec leur date et leur empreinte, ou celles que data.gouv.fr sert lui-même. **À décider par Lucas** : `examples/populations/fr_foyers_2019.py` et `design/lot-13/judge.py` peuvent-ils garder ces téléchargements, quand une personne les lance à la main ?
 
 Le travail en cours de chaque agent est sauvegardé toutes les 20 minutes dans une branche `claude/wip-…` (accord de Lucas). Elles se fusionnent dans la branche de travail quand leur lot est fini. Le cloud n'a pas le droit de supprimer une branche (refus 403) : celles qui ne servent plus restent, à supprimer par Lucas sur GitHub : d'abord `claude/wip-decisions-code`, puis `claude/wip-openfisca`, `claude/wip-decisions`, `claude/wip-corrections-8bis`, `claude/wip-synthetic`. Aucun fichier de données tiré de `fr-households-2019`, même en moyennes, ne part dans le dépôt : ni commit, ni sauvegarde. Ne pas en ouvrir de pull request vers `master`.
+
+**À décider par Lucas : publier `fr-families-2019` ?** Chaque ligne suit une famille du fichier du recensement que l'INSEE publie sous Licence Ouverte 2.0, sans aucun lieu, avec l'âge des parents par tranche de 5 ans, et avec un revenu fabriqué. La licence semble le permettre, mais `fr-households-2019`, semblable, n'est pas publiée. En attendant : script seulement, et la table reste hors du dépôt. **Erreur** : la sauvegarde automatique l'a envoyée le 31 décembre à 02:24 dans `claude/wip-lot-13`, branche publique. Elle n'y est plus depuis 04:30, mais reste dans l'historique de la branche : si la réponse est non, supprimer cette branche.
 
 ### Le juge
 
