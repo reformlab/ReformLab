@@ -334,6 +334,10 @@ def test_each_region_has_its_own_limits(tmp_path: Path) -> None:
         assert (homes["income"][there] < median).mean() == pytest.approx(0.5, abs=0.001)
         owners = there & (homes["tenure"] == "owner")
         assert (homes["income"][owners] < median).mean() == pytest.approx(owners_below, abs=0.002)
+    # The recipe says how precise the whole is, then the worst region
+    said = {count.label.en: count.value for step in built.steps for count in step.counts}
+    whole = said["% of households misplaced in income_tenure.csv"]
+    assert whole < said["% of households misplaced in income_tenure.csv, largest by 'region'"] < 0.2
 
 
 def test_a_rule_limits_an_amount_before_it_is_given(tmp_path: Path) -> None:

@@ -186,6 +186,21 @@ assumptions:
   assumption:
     en: "An answer below 3 or above 15 litres per 100 km counts as none."
     fr: "Une réponse inférieure à 3 ou supérieure à 15 litres aux 100 km compte comme une absence de réponse."
+- name: labels_of_2024
+  label: {en: Energy labels given to the homes of the census, fr: Étiquettes énergie données aux logements du recensement}
+  value: {en: "the shares of 2024, in each group of homes", fr: "les parts de 2024, dans chaque groupe de logements"}
+  unit: null
+  range: *not_tested
+  source: {en: "T: only the shares of each group are used, not its size", fr: "T : seules les parts de chaque groupe servent, pas sa taille"}
+  assumption:
+    en: >-
+      T counts the homes in another way and four years later: 1 to 4% of them are in another region, surface or
+      heating than in the census, and 9% in another period of construction. The homes renovated or built since then
+      are not told apart.
+    fr: >-
+      T compte les logements autrement et quatre ans plus tard : 1 à 4 % d'entre eux ont une autre région, surface ou
+      chauffage que dans le recensement, et 9 % une autre période de construction. Les logements rénovés ou
+      construits depuis ne sont pas distingués.
 - name: years_of_building
   label: {en: Year when a building was finished, fr: Année d'achèvement d'un immeuble}
   value: {en: spread evenly in each period of the census, fr: répartie également dans chaque période du recensement}

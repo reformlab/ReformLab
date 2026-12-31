@@ -309,17 +309,16 @@ _REGIONS = {
 
 
 def labels(path: Path) -> Iterator[Table]:
-    """Give the thousands of main homes with each energy label, on 1 January 2024, by group of homes."""
+    """Give the share of the main homes with each energy label, on 1 January 2024, by group of homes."""
 
     def table(keys: list[str], found: list[tuple[tuple[Any, ...], list[Any]]], expected: int) -> Table:
         if len(found) != expected:
             raise ValueError(f"{len(found)} groups of homes by {keys} instead of {expected} in {path.name}")
-        rows = [
-            (*key, letter, float(count or 0))
-            for key, line in found
-            for letter, count in zip(LETTERS, line[1:8], strict=True)
-        ]
-        return "label_" + "_".join(keys), [*keys, "energy_label", "count"], rows
+        rows = []
+        for key, line in found:
+            counts = [float(count or 0) for count in line[1:8]]
+            rows += [(*key, letter, n / sum(counts)) for letter, n in zip(LETTERS, counts, strict=True)]
+        return "label_" + "_".join(keys), [*keys, "energy_label", "share"], rows
 
     named = {str(line[0]): line for line in sheet(path, "LogementsRésidencesPrincipales") if line}
     for key, words in _LABELLED.items():
