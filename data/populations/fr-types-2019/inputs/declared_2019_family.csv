@@ -1,0 +1,61 @@
+"family","from","to","share"
+"man alone",,3770,0.1
+"man alone",3770,10500,0.1
+"man alone",10500,14760,0.1
+"man alone",14760,17480,0.1
+"man alone",17480,19980,0.1
+"man alone",19980,22680,0.1
+"man alone",22680,26150,0.1
+"man alone",26150,31190,0.1
+"man alone",31190,40890,0.1
+"man alone",40890,,0.1
+"woman alone",,7020,0.1
+"woman alone",7020,11710,0.1
+"woman alone",11710,14660,0.1
+"woman alone",14660,16890,0.1
+"woman alone",16890,19180,0.1
+"woman alone",19180,21710,0.1
+"woman alone",21710,24650,0.1
+"woman alone",24650,28820,0.1
+"woman alone",28820,36560,0.1
+"woman alone",36560,,0.1
+"couple",,14090,0.1
+"couple",14090,17810,0.1
+"couple",17810,20750,0.1
+"couple",20750,23500,0.1
+"couple",23500,26220,0.1
+"couple",26220,29410,0.1
+"couple",29410,33380,0.1
+"couple",33380,39120,0.1
+"couple",39120,50000,0.1
+"couple",50000,,0.1
+"couple with children",,8300,0.1
+"couple with children",8300,13030,0.1
+"couple with children",13030,16600,0.1
+"couple with children",16600,19470,0.1
+"couple with children",19470,22210,0.1
+"couple with children",22210,25240,0.1
+"couple with children",25240,28990,0.1
+"couple with children",28990,34450,0.1
+"couple with children",34450,45210,0.1
+"couple with children",45210,,0.1
+"one parent",,960,0.1
+"one parent",960,5690,0.1
+"one parent",5690,9080,0.1
+"one parent",9080,11850,0.1
+"one parent",11850,14430,0.1
+"one parent",14430,17190,0.1
+"one parent",17190,20510,0.1
+"one parent",20510,24890,0.1
+"one parent",24890,32260,0.1
+"one parent",32260,,0.1
+"other",,6290,0.1
+"other",6290,10150,0.1
+"other",10150,13490,0.1
+"other",13490,16620,0.1
+"other",16620,19640,0.1
+"other",19640,22740,0.1
+"other",22740,26190,0.1
+"other",26190,30700,0.1
+"other",30700,38790,0.1
+"other",38790,,0.1

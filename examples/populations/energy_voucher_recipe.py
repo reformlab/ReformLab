@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Write a population with the columns of the energy voucher, its range, and what is known about them.
+"""Write a population with the two columns of the energy voucher, its range, and what is known about them.
 
-``tax_income_of_homes.py`` computes the columns, and the one of the aid to buy a car. Here are the words:
-sources, assumptions, warnings, and the comparison with published figures, those that fail included.
+``tax_income_of_homes.py`` computes the columns. Here are the words: sources, assumptions, warnings, and the
+comparison with published figures, those that fail included.
 """
 
 from __future__ import annotations
@@ -19,13 +19,7 @@ import pyarrow as pa
 from census_2020_tax_households import HOMES_FILE
 from french_figures import INSEE_LICENCE, POPULATIONS, in_french, national_figures, write_variants
 from tax_income_of_homes import FOLDER as TYPES
-from tax_income_of_homes import (
-    HIGHEST_CEILING,
-    TAX_INCOME_PER_PART,
-    Choices,
-    spread,
-    with_tax_income_per_part,
-)
+from tax_income_of_homes import HIGHEST_CEILING, Choices, spread
 
 from reformlab.data.weights import household_weights
 from reformlab.governance.hashing import hash_file
@@ -49,8 +43,6 @@ from reformlab.text import Text, number
 STUDY = POPULATIONS.parents[1] / "validation" / "energy_voucher_2021" / "study.py"
 POLICY = "energy_voucher"
 YEAR = 2026
-FIFTH_DECILE = 16_880  # EUR by part, source Q, on the incomes of 2024
-TO_2024 = 1.036  # from the incomes of 2023: income_ratio of the decision on cars
 
 _READ = "2026-12-30"
 _QUOTED = Text("not given: the figures are quoted", "non donnée : les chiffres sont cités")
@@ -136,20 +128,46 @@ SOURCES = [
         _READ,
         _QUOTED,
     ),
-    Source(
-        "Q",
-        "Service-public.gouv.fr, Prime « coup de pouce Véhicules particuliers électriques » (F39188)",
-        "https://www.service-public.gouv.fr/particuliers/vosdroits/F34014",
-        "2026-11-20",
-        "2026-12-31",
-        _QUOTED,
-    ),
 ]
 
-_NO_FILE = Text(
+NO_FILE = Text(
     "assumption: no open file gives this value", "hypothèse : aucun fichier ouvert ne donne cette valeur"
 )
-# The range of the results: each one makes the population again, in the file of its name
+# The range of who is entitled to the voucher: the assumptions that each one changes in a description
+RANGE: dict[str, tuple[dict[str, float], Text]] = {
+    "voucher_all_income": (
+        {"others_counted": 0},
+        Text(
+            "In a home with several tax households, the one with the electricity contract has all the income",
+            "Dans un logement où vivent plusieurs foyers fiscaux, celui du contrat d'électricité a tout le "
+            "revenu",
+        ),
+    ),
+    "voucher_taxed_85": (
+        {"taxed": 0.85},
+        Text(
+            "The reference tax income is 85% of the declared income, instead of 90%",
+            "Le revenu fiscal de référence est de 85 % du revenu déclaré, au lieu de 90 %",
+        ),
+    ),
+    "voucher_taxed_95": (
+        {"taxed": 0.95},
+        Text(
+            "The reference tax income is 95% of the declared income, instead of 90%",
+            "Le revenu fiscal de référence est de 95 % du revenu déclaré, au lieu de 90 %",
+        ),
+    ),
+    "voucher_other_ranks": (
+        {"same_rank": 0.67},
+        Text(
+            "Households do not have the same rank by declared income and by living standard: strength of the "
+            "link 0.67, a correlation of 0.9",
+            "Les ménages n'ont pas le même rang selon le revenu déclaré et selon le niveau de vie : force du "
+            "lien 0,67, soit une corrélation de 0,9",
+        ),
+    ),
+}
+# The same for fr_households_2019.py, until it has a description. Each one makes the population again
 VARIANTS = {
     "voucher_half_of_income": (
         Choices(holder=0.5),
@@ -171,14 +189,14 @@ VARIANTS = {
     "voucher_taxed_85": (
         Choices(taxed=0.85),
         Text(
-            "The reference tax income is 85 % of the declared income, instead of 90 %",
+            "The reference tax income is 85% of the declared income, instead of 90%",
             "Le revenu fiscal de référence est de 85 % du revenu déclaré, au lieu de 90 %",
         ),
     ),
     "voucher_taxed_95": (
         Choices(taxed=0.95),
         Text(
-            "The reference tax income is 95 % of the declared income, instead of 90 %",
+            "The reference tax income is 95% of the declared income, instead of 90%",
             "Le revenu fiscal de référence est de 95 % du revenu déclaré, au lieu de 90 %",
         ),
     ),
@@ -206,7 +224,7 @@ ASSUMPTIONS = [
             "0,85 à 0,95 : variantes voucher_taxed_85 et voucher_taxed_95",
         ),
         assumption=Text(
-            "Wages and pensions lose the usual allowance of 10 %. Other incomes and the highest allowance "
+            "Wages and pensions lose the usual allowance of 10%. Other incomes and the highest allowance "
             "are not counted.",
             "Les salaires et les pensions ont l'abattement habituel de 10 %. Les autres revenus et le "
             "plafond de l'abattement ne sont pas comptés.",
@@ -287,34 +305,6 @@ ASSUMPTIONS = [
         ),
     ),
     Assumption(
-        TAX_INCOME_PER_PART,
-        Text(
-            "Tax income of a home by tax part, for the aid to buy a car",
-            "Revenu fiscal d'un ménage par part, pour l'aide à l'achat d'une voiture",
-        ),
-        Text(
-            "the income of all the tax households of the home, over all their parts",
-            "le revenu de tous les foyers fiscaux du logement, divisé par toutes leurs parts",
-        ),
-        None,
-        Text(
-            "a reference tax income of 85 to 95 % of the declared income, tested by the decision on cars",
-            "un revenu fiscal de référence de 85 à 95 % du revenu déclaré, testé par la décision sur les "
-            "voitures",
-        ),
-        source=Text("Q for the rule, G for the persons", "Q pour la règle, G pour les personnes"),
-        assumption=Text(
-            "An adult has 1 part, a child 0.5, or 1 from the third one, and a parent who lives alone 0.5 "
-            "more. Other half parts are not counted. The incomes are those of 2023: Q asks for those of two "
-            "years before the purchase. For 6 homes in 100, the census does not tell if there is a spouse or "
-            "one more child: we count a child.",
-            "Un adulte a 1 part, un enfant 0,5, ou 1 à partir du troisième, et un parent qui vit seul 0,5 de "
-            "plus. Les autres demi-parts ne sont pas comptées. Les revenus sont ceux de 2023 : Q demande "
-            "ceux de deux ans avant l'achat. Pour 6 logements sur 100, le recensement ne dit pas s'il y a un "
-            "conjoint ou un enfant de plus : nous comptons un enfant.",
-        ),
-    ),
-    Assumption(
         "voucher_received",
         Text("Households that receive the voucher", "Ménages qui reçoivent le chèque"),
         Text("all those entitled to it", "tous ceux qui y ont droit"),
@@ -358,8 +348,7 @@ def with_the_voucher(
     ``not_by`` names the columns that say nothing about who is entitled to the voucher.
     """
     folder.mkdir(parents=True, exist_ok=True)
-    split = make(Choices())
-    table = with_tax_income_per_part(split, ["income_decile", *not_by])
+    table = make(Choices())
     write_numbered(folder / DATA_FILE, table)
     files = {name: folder / f"{name}.parquet" for name in VARIANTS}
     for name, (choices, _) in VARIANTS.items():
@@ -369,12 +358,12 @@ def with_the_voucher(
         [
             *variants,
             *(
-                {"name": name, "label": label, "source": _NO_FILE, "data": files[name].name}
+                {"name": name, "label": label, "source": NO_FILE, "data": files[name].name}
                 for name, (_, label) in VARIANTS.items()
             ),
         ],
     )
-    step, checks, warnings, precision = describe(split)
+    step, checks, warnings, precision = describe(table)
     again = Step(
         Text("Make the population again for the range", "Population refaite pour la fourchette"),
         Text(
@@ -386,7 +375,7 @@ def with_the_voucher(
     complete = replace(
         recipe,
         sources=[*recipe.sources, *SOURCES],
-        steps=[*recipe.steps, *_homes_steps(), step, _by_part(table), again],
+        steps=[*recipe.steps, *_homes_steps(), step, again],
         assumptions=[*recipe.assumptions, *ASSUMPTIONS],
         checks=[*recipe.checks, *checks],
         warnings=[*recipe.warnings, *warnings, precision],
@@ -394,6 +383,23 @@ def with_the_voucher(
     )
     write_recipe(folder, complete, DATA_FILE)
     return table
+
+
+def made_again(folder: Path) -> Step:
+    """Say that the files of ``RANGE`` were made by the same steps, with their fingerprints."""
+    return Step(
+        Text("Make the population again for the range", "Population refaite pour la fourchette"),
+        Text(
+            "The same steps with another assumption: sensitivity.json says which one. Each file holds the "
+            "only column that changes, the tax income.",
+            "Les mêmes étapes avec une autre hypothèse : sensitivity.json dit laquelle. Chaque fichier ne "
+            "contient que la colonne qui change, le revenu fiscal.",
+        ),
+        [
+            Figure(_fingerprint_of(path), hash_file(path))
+            for path in (folder / f"{name}.parquet" for name in RANGE)
+        ],
+    )
 
 
 def in_a_cell(lines: Text) -> Text:
@@ -458,40 +464,6 @@ def _homes_steps() -> list[Step]:
     ]
 
 
-def _by_part(table: pa.Table) -> Step:
-    """Say how each line got a tax income by part, and what it is worth."""
-    under = household_weights(table) @ (table[TAX_INCOME_PER_PART].to_numpy() * TO_2024 <= FIFTH_DECILE)
-    return Step(
-        Text("Add the tax income by part", "Ajout du revenu fiscal par part"),
-        Text(
-            "In each tenth, households get the tax incomes by part of the homes of the census "
-            f"(assumption {TAX_INCOME_PER_PART}), in the order of their tax income by tax unit. All types of "
-            "households of a tenth get the same ones, except by chance in the draw of fr-households-2019. A "
-            "line with more than 5 % of its type is first cut into equal ones. So a ceiling can be moved: "
-            "the share of a tenth under it is within 1 point of that of the census, and the change of this "
-            "share within 2 points.",
-            "Dans chaque dixième, les ménages reçoivent les revenus fiscaux par part des logements du "
-            f"recensement (hypothèse {TAX_INCOME_PER_PART}), dans l'ordre de leur revenu fiscal par unité. "
-            "Tous les types de ménages d'un dixième ont les mêmes, sauf hasard du tirage dans "
-            "fr-households-2019. Une ligne de plus de 5 % de son type est d'abord coupée en lignes égales. "
-            "Un plafond peut donc bouger : la part d'un dixième sous le plafond est à 1 point près celle du "
-            "recensement, et le changement de cette part à 2 points près.",
-        ),
-        [
-            Figure(Text("lines", "lignes"), table.num_rows),
-            Figure(
-                Text(
-                    f"% of households with {FIFTH_DECILE:,} EUR by part or less, the ceiling of the fifth "
-                    "decile of incomes in Q, once incomes are brought to 2024",
-                    f"% des ménages à {number(FIFTH_DECILE, ',.0f').fr} € par part au plus, le plafond du 5e "
-                    "décile de revenus dans Q, revenus portés à 2024",
-                ),
-                round(100 * float(under / household_weights(table).sum()), 1),
-            ),
-        ],
-    )
-
-
 def entitled(households: pa.Table) -> tuple[np.ndarray, np.ndarray]:
     """Return the voucher of each row under the scale in force, and the households entitled to it."""
     voucher, _ = simulate_energy_voucher(households, voucher_in_force([YEAR]), YEAR)
@@ -521,7 +493,7 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
     this population, with the rule and the incomes of 2021.
     """
     study = runpy.run_path(str(STUDY))
-    ours, other_ranks, published = study["obtained"](), study["obtained"](0.9), study["published"]()
+    ours, other_ranks, published = study["obtained"](), study["obtained"](0.67), study["published"]()
     thousands, euros = Text("thousand households", "milliers de ménages"), Text("EUR a year", "€ par an")
     share = Text("% of the households", "% des ménages")
     mainland = Text(
@@ -538,7 +510,7 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
         return Text(
             "Known error, not corrected. In a kind of home, the declared and the disposable incomes give "
             "the same order here. In real life benefits change it, so that vouchers go beyond tenth 2. "
-            f"With a correlation of 0.9 between the two orders, this figure would be {value.en} %. The "
+            f"With a correlation of 0.9 between the two orders, this figure would be {value.en}%. The "
             "published one is itself the result of a model.",
             "Erreur connue, non corrigée. Dans un type de logement, le revenu déclaré et le revenu "
             "disponible donnent ici le même ordre. En réalité, les prestations le changent, et des chèques "
@@ -637,14 +609,15 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
             Text("our calculation on fr-households-2019", "notre calcul sur fr-households-2019"),
             3 / losers,  # 3 points
             Text(
-                "Known error, not corrected. Here every type of household of a tenth has the same tax "
-                "incomes. fr-households-2019 gives them by number of persons, tenure and age. The "
-                "tolerance is 3 points.",
-                "Erreur connue, non corrigée. Ici, tous les types de ménages d'un dixième ont les mêmes "
-                "revenus fiscaux. fr-households-2019 les donne selon le nombre de personnes, le statut "
-                "d'occupation et l'âge. La tolérance est de 3 points.",
+                "Known gap: fr-households-2019 has no link between income and heating. With the link chosen "
+                "here, fewer homes of tenth 1 have gas, so fewer lose. Without it, it would be 24%. "
+                "No published figure says which one is right. The tolerance is 3 points.",
+                "Écart connu : fr-households-2019 n'a pas de lien entre le revenu et le chauffage. Avec le "
+                "lien choisi ici, moins de ménages du 1er dixième ont le gaz, donc moins sont perdants. Sans "
+                "lui, ce chiffre serait de 24 %. Aucun chiffre publié ne dit lequel est juste. La tolérance "
+                "est de 3 points.",
             ),
-            POLICY,
+            policy=POLICY,
             ours=True,
         ),
     ]

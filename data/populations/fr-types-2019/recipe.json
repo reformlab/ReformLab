@@ -1,46 +1,76 @@
 {
   "id": "fr-types-2019",
   "title": {
-    "en": "French households in 1,680 types, 2019",
-    "fr": "Ménages français en 1 680 types, 2019"
+    "en": "French households from published tables, 2019",
+    "fr": "Ménages français d'après des tableaux publiés, 2019"
   },
   "description": {
-    "en": "Households of mainland France by standard of living, number of cars, home and heating. A type stands for up to 208,000 households that burn as much. Each type is then split between tax incomes, for the energy voucher: one line for each. Built from tables published by SDES and INSEE, and from the census, so it does not show the other differences inside a type.",
-    "fr": "Ménages de France métropolitaine selon leur niveau de vie, leur nombre de voitures, leur logement et leur chauffage. Un type représente jusqu'à 208 000 ménages, qui consomment tous autant. Chaque type est ensuite réparti entre des revenus fiscaux, pour le chèque énergie : une ligne pour chacun. Construite à partir de tableaux publiés par le SDES et l'INSEE, et du recensement : elle ne montre donc pas les autres différences à l'intérieur d'un type."
+    "en": "200,000 households of mainland France, each with its persons, home, heating, cars, energy and incomes. No real household is copied: they are made so as to give, all at once, the tables that INSEE and SDES publish. One link that no table shows is assumed, between income and heating. The others are left out, and the recipe says which pairs.",
+    "fr": "200 000 ménages de France métropolitaine, chacun avec ses personnes, son logement, son chauffage, ses voitures, son énergie et ses revenus. Aucun ménage réel n'est copié : ils sont faits pour redonner tous à la fois les tableaux publiés par l'INSEE et le SDES. Un lien qu'aucun tableau ne montre est supposé, entre le revenu et le chauffage. Les autres sont laissés de côté, et la recette dit pour quels couples."
   },
   "years": [
     2019
   ],
   "sources": [
     {
-      "id": "A",
-      "title": "SDES, Enquête mobilité des personnes 2018-2019, données individuelles anonymisées",
-      "url": "https://www.statistiques.developpement-durable.gouv.fr/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019",
-      "published": "2024-12-16",
+      "id": "G",
+      "title": "INSEE, recensement de la population 2020, individus localisés au canton-ou-ville",
+      "url": "https://www.insee.fr/fr/statistiques/7706119",
+      "published": "2023-10-24",
       "downloaded": "2026-12-30",
-      "licence": "Licence Ouverte (https://www.statistiques.developpement-durable.gouv.fr/mentions-legales)",
-      "file": "https://www.statistiques.developpement-durable.gouv.fr/media/5052/download?inline",
-      "sha256": "bf8bf76fcdf4b7700701ff91832e484ec79a0651be53dda9d753069d1be450e3"
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": "https://static.data.gouv.fr/resources/recensement-de-la-population-fichiers-detail-individus-localises-au-canton-ou-ville-2020-1/20231023-122841/fd-indcvi-2020.parquet",
+      "sha256": "f6f79f42b3d27b5e2fd94addafd5473354f6260c80e3829780737769a6fddc38"
+    },
+    {
+      "id": "H",
+      "title": "INSEE, Filosofi 2019, déciles et indice de Gini du revenu déclaré et du revenu disponible par unité de consommation, France métropolitaine",
+      "url": "https://www.insee.fr/fr/statistiques/6036907",
+      "published": "2022-01-17",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": "https://www.insee.fr/fr/statistiques/fichier/6036907/indic-struct-distrib-revenu-2019-SUPRA_csv.zip",
+      "sha256": "8d22206f90f9d624e9402940d51fdfa2a6bbbe771b151fc276fe623219dca052"
+    },
+    {
+      "id": "R",
+      "title": "INSEE, Niveaux de vie en 2019, France, portrait social, édition 2021, figure 1",
+      "url": "https://www.insee.fr/fr/statistiques/5432467",
+      "published": "2021-11-25",
+      "downloaded": "2026-12-31",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": null,
+      "sha256": null
+    },
+    {
+      "id": "I",
+      "title": "INSEE, Niveau de vie et pauvreté en 2023, Insee Première 2063, tableau complémentaire 1",
+      "url": "https://www.insee.fr/fr/statistiques/8600989",
+      "published": "2025-07-07",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": "https://www.insee.fr/fr/statistiques/fichier/8600989/IP2063.xlsx",
+      "sha256": "0dea3c4c18360c6437f77662735b67b51aebd3b359663514341a596421b1c8e3"
+    },
+    {
+      "id": "J",
+      "title": "INSEE, Indice des prix à la consommation, base 2015, ensemble des ménages, série 001759970",
+      "url": "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/001759970?startPeriod=2019&endPeriod=2025",
+      "published": "2026-01-15",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": null,
+      "sha256": null
     },
     {
       "id": "B",
-      "title": "SDES, Équipement des ménages en véhicules - EMP 2019, tableaux 1, 2, 4.2 et 4.3",
+      "title": "SDES, Équipement des ménages en véhicules - EMP 2019, tableaux 1, 2, 4.1, 4.2 et 4.3",
       "url": "https://www.statistiques.developpement-durable.gouv.fr/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019",
       "published": "2021-12-22",
       "downloaded": "2026-12-30",
       "licence": "Licence Ouverte (https://www.statistiques.developpement-durable.gouv.fr/mentions-legales)",
       "file": "https://www.statistiques.developpement-durable.gouv.fr/media/5038/download?inline",
       "sha256": "1ab2d7876ae719dd1bbb789adcf6a60e84d0449ec611389c84bccd8c70624c28"
-    },
-    {
-      "id": "C",
-      "title": "INSEE, Logements ordinaires en 2023, recensement de la population, fichier détail",
-      "url": "https://www.insee.fr/fr/statistiques/9070285",
-      "published": "2026-10-15",
-      "downloaded": "2026-12-30",
-      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
-      "file": "https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemt.parquet",
-      "sha256": "5c3c036df350bb21b4a5109f647f1609683c540ecc5c7d193a801f512bf2e137"
     },
     {
       "id": "D",
@@ -51,6 +81,26 @@
       "licence": "Licence Ouverte (https://www.statistiques.developpement-durable.gouv.fr/mentions-legales)",
       "file": "https://www.statistiques.developpement-durable.gouv.fr/media/6410/download?inline",
       "sha256": "ac766d1f06f1d51c3a2a666fe298d5e78f7d0927acd8e7d1597bda2a8923e7cc"
+    },
+    {
+      "id": "Q",
+      "title": "INSEE, enquête Budget de famille 2017, tableau TM106, dépenses selon le niveau de vie, France métropolitaine",
+      "url": "https://www.insee.fr/fr/statistiques/4648319",
+      "published": "2020-09-15",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
+      "file": "https://www.insee.fr/fr/statistiques/fichier/4648319/TM106.csv",
+      "sha256": "53ffa2cdf70f66787ceab316199e5b111398d395f61e6b72b5a5276aa2bfeb78"
+    },
+    {
+      "id": "A",
+      "title": "SDES, Enquête mobilité des personnes 2018-2019, données individuelles anonymisées",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019",
+      "published": "2024-12-16",
+      "downloaded": "2026-12-30",
+      "licence": "Licence Ouverte (https://www.statistiques.developpement-durable.gouv.fr/mentions-legales)",
+      "file": "https://www.statistiques.developpement-durable.gouv.fr/media/5052/download?inline",
+      "sha256": "bf8bf76fcdf4b7700701ff91832e484ec79a0651be53dda9d753069d1be450e3"
     },
     {
       "id": "E",
@@ -148,49 +198,6 @@
       "sha256": null
     },
     {
-      "id": "G",
-      "title": "INSEE, recensement de la population 2020, individus localisés au canton-ou-ville",
-      "url": "https://www.insee.fr/fr/statistiques/7706119",
-      "published": "2023-10-24",
-      "downloaded": "2026-12-30",
-      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
-      "file": "https://static.data.gouv.fr/resources/recensement-de-la-population-fichiers-detail-individus-localises-au-canton-ou-ville-2020-1/20231023-122841/fd-indcvi-2020.parquet",
-      "sha256": "f6f79f42b3d27b5e2fd94addafd5473354f6260c80e3829780737769a6fddc38"
-    },
-    {
-      "id": "H",
-      "title": "INSEE, Filosofi 2019, déciles du revenu déclaré et du revenu disponible par unité de consommation, France métropolitaine",
-      "url": "https://www.insee.fr/fr/statistiques/6036907",
-      "published": {
-        "en": "not given",
-        "fr": "date non donnée"
-      },
-      "downloaded": "2026-12-30",
-      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
-      "file": "https://www.insee.fr/fr/statistiques/fichier/6036907/indic-struct-distrib-revenu-2019-SUPRA_csv.zip",
-      "sha256": "8d22206f90f9d624e9402940d51fdfa2a6bbbe771b151fc276fe623219dca052"
-    },
-    {
-      "id": "I",
-      "title": "INSEE, Niveau de vie et pauvreté en 2023, Insee Première 2063, tableau complémentaire 1",
-      "url": "https://www.insee.fr/fr/statistiques/8600989",
-      "published": "2025-07-07",
-      "downloaded": "2026-12-30",
-      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
-      "file": "https://www.insee.fr/fr/statistiques/fichier/8600989/IP2063.xlsx",
-      "sha256": "0dea3c4c18360c6437f77662735b67b51aebd3b359663514341a596421b1c8e3"
-    },
-    {
-      "id": "J",
-      "title": "INSEE, Indice des prix à la consommation, base 2015, ensemble des ménages, série 001759970",
-      "url": "https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/001759970?startPeriod=2019&endPeriod=2025",
-      "published": "2026-01-15",
-      "downloaded": "2026-12-30",
-      "licence": "Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)",
-      "file": null,
-      "sha256": null
-    },
-    {
       "id": "K",
       "title": "Service-public.gouv.fr, Chèque énergie (F33667)",
       "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F33667",
@@ -254,228 +261,589 @@
       },
       "file": null,
       "sha256": null
-    },
-    {
-      "id": "Q",
-      "title": "Service-public.gouv.fr, Prime « coup de pouce Véhicules particuliers électriques » (F39188)",
-      "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F34014",
-      "published": "2026-11-20",
-      "downloaded": "2026-12-31",
-      "licence": {
-        "en": "not given: the figures are quoted",
-        "fr": "non donnée : les chiffres sont cités"
-      },
-      "file": null,
-      "sha256": null
     }
   ],
   "steps": [
     {
       "method": {
-        "en": "Litres = cars x kilometres x litres per 100 km",
-        "fr": "Litres = voitures x kilomètres x litres aux 100 km"
+        "en": "The first households",
+        "fr": "Les premiers ménages"
       },
       "description": {
-        "en": "One line per tenth and number of cars, from B. Cars that did not drive in the year and cars without petrol or diesel burn nothing.",
-        "fr": "Une ligne par dixième et par nombre de voitures, d'après B. Les voitures qui n'ont pas roulé dans l'année et celles qui n'utilisent ni essence ni gazole ne consomment rien."
+        "en": "Take 200,000 homes at even distance in homes_2020.parquet, sorted by 'Family', 'Age of the reference person', 'Tenure', 'Persons, 8 for 8 or more', 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Tax parts of all the persons of the home' and 'Part of the earners in other tax households'. Nothing is drawn at random. Values and amounts are given by an even sequence over the households sorted by their other characteristics, so an amount between two limits is never put at the middle.",
+        "fr": "Prendre 200 000 logements à intervalle régulier dans homes_2020.parquet, triés par « Famille », « Âge de la personne de référence », « Statut d'occupation », « Personnes, 8 pour 8 ou plus », « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Parts fiscales de toutes les personnes du logement » et « Part des personnes ayant un revenu dans d'autres foyers fiscaux ». Rien n'est tiré au hasard. Les valeurs et les montants sont donnés par une suite régulière sur les ménages triés selon leurs autres caractéristiques : un montant entre deux limites n'est donc jamais mis au milieu."
       },
       "counts": [
         {
           "label": {
-            "en": "lines",
+            "en": "rows",
             "fr": "lignes"
           },
-          "value": 40
+          "value": 200000
         },
         {
           "label": {
-            "en": "households",
-            "fr": "ménages"
+            "en": "real households for each row",
+            "fr": "ménages réels par ligne"
           },
-          "value": 29253125
+          "value": 146.2656
         }
       ],
       "seed": null
     },
     {
       "method": {
-        "en": "Scale each tenth to a tenth of the households",
-        "fr": "Ajustement de chaque dixième à un dixième des ménages"
+        "en": "Classes of 'Persons, 8 for 8 or more'",
+        "fr": "Classes de « Personnes, 8 pour 8 ou plus »"
       },
       "description": {
-        "en": "One factor per tenth on the weights, because the tenths of the survey are uneven.",
-        "fr": "Un coefficient par dixième sur les poids, car les dixièmes de l'enquête sont inégaux."
+        "en": "Put 'Persons, 8 for 8 or more' into 5 classes: 'Persons, 5 for 5 or more'.",
+        "fr": "Répartir « Personnes, 8 pour 8 ou plus » en 5 classes : « Personnes, 5 pour 5 ou plus »."
+      },
+      "counts": [],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Classes of 'Age of the reference person'",
+        "fr": "Classes de « Âge de la personne de référence »"
+      },
+      "description": {
+        "en": "Put 'Age of the reference person' into 6 classes: 'Age of the reference person'.",
+        "fr": "Répartir « Âge de la personne de référence » en 6 classes : « Âge de la personne de référence »."
+      },
+      "counts": [],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Add 'Living standard'",
+        "fr": "Ajouter « Niveau de vie »"
+      },
+      "description": {
+        "en": "Give each household its 'Living standard', with the shares that come closest to living_2019_all.csv, living_2019_family.csv, living_2019_age.csv, living_2019_tenure.csv and living_2019_size.csv. The last one is given exactly, the others as closely as they agree. The highest amounts follow a Pareto curve that gives 'Mean living standard of the top tenth of persons'.",
+        "fr": "Donner à chaque ménage « Niveau de vie », avec les parts qui respectent au mieux living_2019_all.csv, living_2019_family.csv, living_2019_age.csv, living_2019_tenure.csv et living_2019_size.csv. Le dernier est respecté exactement, les autres au mieux. Les montants les plus élevés suivent une courbe de Pareto qui donne « Niveau de vie moyen du dixième de personnes le plus aisé »."
       },
       "counts": [
         {
           "label": {
-            "en": "factor of tenth 1",
-            "fr": "coefficient du 1er dixième"
+            "en": "% of households misplaced in living_2019_all.csv",
+            "fr": "% de ménages mal placés dans living_2019_all.csv"
           },
-          "value": 0.9634
+          "value": 0.033
         },
         {
           "label": {
-            "en": "factor of tenth 2",
-            "fr": "coefficient du 2e dixième"
+            "en": "% of households misplaced in living_2019_family.csv",
+            "fr": "% de ménages mal placés dans living_2019_family.csv"
           },
-          "value": 1.0397
+          "value": 0.082
         },
         {
           "label": {
-            "en": "factor of tenth 3",
-            "fr": "coefficient du 3e dixième"
+            "en": "% of households misplaced in living_2019_age.csv",
+            "fr": "% de ménages mal placés dans living_2019_age.csv"
           },
-          "value": 0.9728
+          "value": 0.058
         },
         {
           "label": {
-            "en": "factor of tenth 4",
-            "fr": "coefficient du 4e dixième"
+            "en": "% of households misplaced in living_2019_tenure.csv",
+            "fr": "% de ménages mal placés dans living_2019_tenure.csv"
           },
-          "value": 1.0187
+          "value": 0.044
         },
         {
           "label": {
-            "en": "factor of tenth 5",
-            "fr": "coefficient du 5e dixième"
+            "en": "% of households misplaced in living_2019_size.csv",
+            "fr": "% de ménages mal placés dans living_2019_size.csv"
           },
-          "value": 1.0168
+          "value": 0.063
         },
         {
           "label": {
-            "en": "factor of tenth 6",
-            "fr": "coefficient du 6e dixième"
+            "en": "smallest move of a threshold that this table can answer, between the first and last deciles",
+            "fr": "plus petit déplacement d'un seuil auquel ce tableau répond, entre premier et dernier déciles"
           },
-          "value": 0.9944
-        },
-        {
-          "label": {
-            "en": "factor of tenth 7",
-            "fr": "coefficient du 7e dixième"
-          },
-          "value": 0.7187
-        },
-        {
-          "label": {
-            "en": "factor of tenth 8",
-            "fr": "coefficient du 8e dixième"
-          },
-          "value": 1.5487
-        },
-        {
-          "label": {
-            "en": "factor of tenth 9",
-            "fr": "coefficient du 9e dixième"
-          },
-          "value": 1.0236
-        },
-        {
-          "label": {
-            "en": "factor of tenth 10",
-            "fr": "coefficient du 10e dixième"
-          },
-          "value": 1.0129
+          "value": 61.0
         }
       ],
       "seed": null
     },
     {
       "method": {
-        "en": "Bring the homes back to 2019",
-        "fr": "Retour aux logements de 2019"
+        "en": "Add 'Declared income of 2019 by consumption unit'",
+        "fr": "Ajouter « Revenu déclaré de 2019 par unité de consommation »"
       },
       "description": {
-        "en": "One factor by heating energy on the homes of the census (C), whose middle year is 2023: the share of this energy among the main homes in 2019, over its share in 2023 (D).",
-        "fr": "Un coefficient par énergie de chauffage sur les logements du recensement (C), dont l'année centrale est 2023 : la part de cette énergie parmi les résidences principales en 2019, divisée par sa part en 2023 (D)."
+        "en": "Give each household its 'Declared income of 2019 by consumption unit', with the shares that come closest to declared_2019_all.csv, declared_2019_family.csv, declared_2019_age.csv, declared_2019_tenure.csv and declared_2019_size.csv. The last one is given exactly, the others as closely as they agree. Linked with 'Living standard': strength 1, on a scale from -1 to 1.",
+        "fr": "Donner à chaque ménage « Revenu déclaré de 2019 par unité de consommation », avec les parts qui respectent au mieux declared_2019_all.csv, declared_2019_family.csv, declared_2019_age.csv, declared_2019_tenure.csv et declared_2019_size.csv. Le dernier est respecté exactement, les autres au mieux. Lien avec « Niveau de vie » : force 1, sur une échelle de -1 à 1."
       },
       "counts": [
         {
           "label": {
-            "en": "factor, gas",
-            "fr": "coefficient, gaz"
+            "en": "% of households misplaced in declared_2019_all.csv",
+            "fr": "% de ménages mal placés dans declared_2019_all.csv"
           },
-          "value": 1.0061
+          "value": 0.015
         },
         {
           "label": {
-            "en": "factor, heating oil or bottled gas",
-            "fr": "coefficient, fioul ou gaz en bouteille"
+            "en": "% of households misplaced in declared_2019_family.csv",
+            "fr": "% de ménages mal placés dans declared_2019_family.csv"
           },
-          "value": 1.3281
+          "value": 0.047
         },
         {
           "label": {
-            "en": "factor, other",
-            "fr": "coefficient, autre"
+            "en": "% of households misplaced in declared_2019_age.csv",
+            "fr": "% de ménages mal placés dans declared_2019_age.csv"
           },
-          "value": 0.9443
+          "value": 0.055
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in declared_2019_tenure.csv",
+            "fr": "% de ménages mal placés dans declared_2019_tenure.csv"
+          },
+          "value": 0.038
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in declared_2019_size.csv",
+            "fr": "% de ménages mal placés dans declared_2019_size.csv"
+          },
+          "value": 0.06
+        },
+        {
+          "label": {
+            "en": "smallest move of a threshold that this table can answer, between the first and last deciles",
+            "fr": "plus petit déplacement d'un seuil auquel ce tableau répond, entre premier et dernier déciles"
+          },
+          "value": 73.0
         }
       ],
       "seed": null
     },
     {
       "method": {
-        "en": "Split by shares",
-        "fr": "Répartition selon des parts observées"
+        "en": "Add 'Declared income of 2023 by consumption unit'",
+        "fr": "Ajouter « Revenu déclaré de 2023 par unité de consommation »"
       },
       "description": {
-        "en": "Each line becomes one line per dwelling (house or flat), heating energy and surface band, with the shares of these homes among households with the same number of cars. The last of these is dropped while fewer than 100 census lines are alike.",
-        "fr": "Chaque ligne devient une ligne par logement (maison ou appartement), énergie de chauffage et tranche de surface, selon la part de ces logements parmi les ménages qui se ressemblent par : nombre de voitures. Le dernier de ces critères est abandonné tant que moins de 100 lignes du recensement se ressemblent."
+        "en": "Give each household its 'Declared income of 2023 by consumption unit', with the shares that come closest to declared_2023_all.csv, declared_2023_family.csv, declared_2023_age.csv, declared_2023_tenure.csv and declared_2023_size.csv. The last one is given exactly, the others as closely as they agree. Linked with 'Declared income of 2019 by consumption unit': strength 1, on a scale from -1 to 1.",
+        "fr": "Donner à chaque ménage « Revenu déclaré de 2023 par unité de consommation », avec les parts qui respectent au mieux declared_2023_all.csv, declared_2023_family.csv, declared_2023_age.csv, declared_2023_tenure.csv et declared_2023_size.csv. Le dernier est respecté exactement, les autres au mieux. Lien avec « Revenu déclaré de 2019 par unité de consommation » : force 1, sur une échelle de -1 à 1."
       },
       "counts": [
         {
           "label": {
-            "en": "lines",
-            "fr": "lignes"
+            "en": "% of households misplaced in declared_2023_all.csv",
+            "fr": "% de ménages mal placés dans declared_2023_all.csv"
           },
-          "value": 1680
+          "value": 0.015
         },
         {
           "label": {
-            "en": "lines split this way",
-            "fr": "lignes réparties ainsi"
+            "en": "% of households misplaced in declared_2023_family.csv",
+            "fr": "% de ménages mal placés dans declared_2023_family.csv"
           },
-          "value": 40
+          "value": 0.046
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in declared_2023_age.csv",
+            "fr": "% de ménages mal placés dans declared_2023_age.csv"
+          },
+          "value": 0.052
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in declared_2023_tenure.csv",
+            "fr": "% de ménages mal placés dans declared_2023_tenure.csv"
+          },
+          "value": 0.042
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in declared_2023_size.csv",
+            "fr": "% de ménages mal placés dans declared_2023_size.csv"
+          },
+          "value": 0.058
+        },
+        {
+          "label": {
+            "en": "smallest move of a threshold that this table can answer, between the first and last deciles",
+            "fr": "plus petit déplacement d'un seuil auquel ce tableau répond, entre premier et dernier déciles"
+          },
+          "value": 86.0
         }
       ],
       "seed": null
     },
     {
       "method": {
-        "en": "Scale to a total",
-        "fr": "Ajustement à un total publié"
+        "en": "Rank by 'Living standard'",
+        "fr": "Classer selon « Niveau de vie »"
       },
       "description": {
-        "en": "Gas and oil are proportional to the surface of the homes heated with them, with one factor each so that the national total of 2019 is the published one (D).",
-        "fr": "Le gaz et le fioul sont proportionnels à la surface des logements qu'ils chauffent, avec un coefficient pour chacun afin que le total national de 2019 soit le total publié (D)."
+        "en": "Sort the households by 'Living standard' and cut them into 10 equal groups: 'Tenth of living standard'.",
+        "fr": "Trier les ménages selon « Niveau de vie » et les couper en 10 groupes égaux : « Dixième de niveau de vie »."
+      },
+      "counts": [],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Compute 'Disposable income before the policy'",
+        "fr": "Calculer « Revenu disponible avant la politique »"
+      },
+      "description": {
+        "en": "'Disposable income before the policy' = 'Living standard' x 'Consumption units of the household'.",
+        "fr": "« Revenu disponible avant la politique » = « Niveau de vie » x « Unités de consommation du ménage »."
       },
       "counts": [
         {
           "label": {
-            "en": "m³ of gas per m²",
-            "fr": "m³ de gaz par m²"
+            "en": "mean",
+            "fr": "moyenne"
           },
-          "value": 15.316
-        },
-        {
-          "label": {
-            "en": "litres of oil per m²",
-            "fr": "litres de fioul par m²"
-          },
-          "value": 16.276
+          "value": 38431.7
         }
       ],
       "seed": null
     },
     {
       "method": {
-        "en": "Scale to a total",
-        "fr": "Ajustement à un total publié"
+        "en": "Compute 'Whole income'",
+        "fr": "Calculer « Revenu entier »"
       },
       "description": {
-        "en": "Income is the mean standard of living of the tenth (S7) times the consumption units of the household, with one factor so that the mean income is the published one of 2018 (S6).",
-        "fr": "Le revenu est le niveau de vie moyen du dixième (S7) multiplié par les unités de consommation du ménage, avec un coefficient afin que le revenu moyen soit celui publié pour 2018 (S6)."
+        "en": "'Whole income' = the same for all.",
+        "fr": "« Revenu entier » = le même pour tous."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "mean",
+            "fr": "moyenne"
+          },
+          "value": 1.0
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Compute 'Part of the income that other tax households have'",
+        "fr": "Calculer « Part du revenu qu'ont d'autres foyers fiscaux »"
+      },
+      "description": {
+        "en": "'Part of the income that other tax households have' = 'Part of the earners in other tax households' x 'Income of the other tax households of a home, over their part of its earners'.",
+        "fr": "« Part du revenu qu'ont d'autres foyers fiscaux » = « Part des personnes ayant un revenu dans d'autres foyers fiscaux » x « Revenu des autres foyers fiscaux d'un logement, rapporté à leur part des personnes ayant un revenu »."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "mean",
+            "fr": "moyenne"
+          },
+          "value": 0.0801864
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Compute 'Part of the income that the contract holder has'",
+        "fr": "Calculer « Part du revenu qu'a le titulaire du contrat »"
+      },
+      "description": {
+        "en": "'Part of the income that the contract holder has' = 'Whole income' - 'Part of the income that other tax households have'.",
+        "fr": "« Part du revenu qu'a le titulaire du contrat » = « Revenu entier » - « Part du revenu qu'ont d'autres foyers fiscaux »."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "mean",
+            "fr": "moyenne"
+          },
+          "value": 0.919814
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Compute 'Reference tax income of the tax household with the electricity contract'",
+        "fr": "Calculer « Revenu fiscal de référence du foyer fiscal qui a le contrat d'électricité »"
+      },
+      "description": {
+        "en": "'Reference tax income of the tax household with the electricity contract' = 'Declared income of 2023 by consumption unit' x 'Consumption units of the household' x 'Part of the income that the contract holder has' x 'Reference tax income over declared income'. Among households with the same 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', each one keeps its rank and gets the amount that the tables expect there: no lump of households is left just above a threshold.",
+        "fr": "« Revenu fiscal de référence du foyer fiscal qui a le contrat d'électricité » = « Revenu déclaré de 2023 par unité de consommation » x « Unités de consommation du ménage » x « Part du revenu qu'a le titulaire du contrat » x « Revenu fiscal de référence rapporté au revenu déclaré ». Parmi les ménages de même « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », chacun garde son rang et reçoit le montant que les tableaux y attendent : il ne reste pas de paquet de ménages juste au-dessus d'un seuil."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "change made by this, for half of the households at most",
+            "fr": "changement ainsi fait, pour la moitié des ménages au plus"
+          },
+          "value": 6.1
+        },
+        {
+          "label": {
+            "en": "smallest move of a threshold that this table can answer, between the first and last deciles",
+            "fr": "plus petit déplacement d'un seuil auquel ce tableau répond, entre premier et dernier déciles"
+          },
+          "value": 130.0
+        },
+        {
+          "label": {
+            "en": "mean",
+            "fr": "moyenne"
+          },
+          "value": 35479.7
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Compute 'Reference tax income of the other tax households of the home'",
+        "fr": "Calculer « Revenu fiscal de référence des autres foyers fiscaux du logement »"
+      },
+      "description": {
+        "en": "'Reference tax income of the other tax households of the home' = 'Declared income of 2023 by consumption unit' x 'Consumption units of the household' x 'Part of the income that other tax households have' x 'Reference tax income over declared income'.",
+        "fr": "« Revenu fiscal de référence des autres foyers fiscaux du logement » = « Revenu déclaré de 2023 par unité de consommation » x « Unités de consommation du ménage » x « Part du revenu qu'ont d'autres foyers fiscaux » x « Revenu fiscal de référence rapporté au revenu déclaré »."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "mean",
+            "fr": "moyenne"
+          },
+          "value": 3852.9
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Compute 'Reference tax income of all the persons of the home'",
+        "fr": "Calculer « Revenu fiscal de référence de toutes les personnes du logement »"
+      },
+      "description": {
+        "en": "'Reference tax income of all the persons of the home' = 'Reference tax income of the tax household with the electricity contract' + 'Reference tax income of the other tax households of the home'.",
+        "fr": "« Revenu fiscal de référence de toutes les personnes du logement » = « Revenu fiscal de référence du foyer fiscal qui a le contrat d'électricité » + « Revenu fiscal de référence des autres foyers fiscaux du logement »."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "mean",
+            "fr": "moyenne"
+          },
+          "value": 39332.6
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Compute 'Reference tax income of the home by tax part'",
+        "fr": "Calculer « Revenu fiscal de référence du logement par part »"
+      },
+      "description": {
+        "en": "'Reference tax income of the home by tax part' = ('Reference tax income of all the persons of the home') / 'Tax parts of all the persons of the home'.",
+        "fr": "« Revenu fiscal de référence du logement par part » = (« Revenu fiscal de référence de toutes les personnes du logement ») / « Parts fiscales de toutes les personnes du logement »."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "mean",
+            "fr": "moyenne"
+          },
+          "value": 21043.0
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Add 'Cars, 3 for 3 or more'",
+        "fr": "Ajouter « Voitures, 3 pour 3 ou plus »"
+      },
+      "description": {
+        "en": "Give each household its 'Cars, 3 for 3 or more', with the shares that come closest to size_cars.csv, tenure_cars.csv and tenth_cars.csv. The last one is given exactly, the others as closely as they agree.",
+        "fr": "Donner à chaque ménage « Voitures, 3 pour 3 ou plus », avec les parts qui respectent au mieux size_cars.csv, tenure_cars.csv et tenth_cars.csv. Le dernier est respecté exactement, les autres au mieux."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "% of households misplaced in size_cars.csv",
+            "fr": "% de ménages mal placés dans size_cars.csv"
+          },
+          "value": 3.299
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in tenure_cars.csv",
+            "fr": "% de ménages mal placés dans tenure_cars.csv"
+          },
+          "value": 3.299
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in tenth_cars.csv",
+            "fr": "% de ménages mal placés dans tenth_cars.csv"
+          },
+          "value": 0.315
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Add 'House or flat'",
+        "fr": "Ajouter « Maison ou appartement »"
+      },
+      "description": {
+        "en": "Give each household its 'House or flat', with the shares that come closest to size_dwelling.csv, tenure_dwelling.csv and cars_dwelling.csv. The last one is given exactly, the others as closely as they agree.",
+        "fr": "Donner à chaque ménage « Maison ou appartement », avec les parts qui respectent au mieux size_dwelling.csv, tenure_dwelling.csv et cars_dwelling.csv. Le dernier est respecté exactement, les autres au mieux."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "% of households misplaced in size_dwelling.csv",
+            "fr": "% de ménages mal placés dans size_dwelling.csv"
+          },
+          "value": 0.467
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in tenure_dwelling.csv",
+            "fr": "% de ménages mal placés dans tenure_dwelling.csv"
+          },
+          "value": 0.467
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in cars_dwelling.csv",
+            "fr": "% de ménages mal placés dans cars_dwelling.csv"
+          },
+          "value": 3.299
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Add 'Surface'",
+        "fr": "Ajouter « Surface »"
+      },
+      "description": {
+        "en": "Give each household its 'Surface', with the shares that come closest to size_surface_band.csv, tenure_surface_band.csv and dwelling_surface_band.csv. The last one is given exactly, the others as closely as they agree.",
+        "fr": "Donner à chaque ménage « Surface », avec les parts qui respectent au mieux size_surface_band.csv, tenure_surface_band.csv et dwelling_surface_band.csv. Le dernier est respecté exactement, les autres au mieux."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "% of households misplaced in size_surface_band.csv",
+            "fr": "% de ménages mal placés dans size_surface_band.csv"
+          },
+          "value": 0.237
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in tenure_surface_band.csv",
+            "fr": "% de ménages mal placés dans tenure_surface_band.csv"
+          },
+          "value": 0.235
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in dwelling_surface_band.csv",
+            "fr": "% de ménages mal placés dans dwelling_surface_band.csv"
+          },
+          "value": 0.467
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Add 'Heating'",
+        "fr": "Ajouter « Chauffage »"
+      },
+      "description": {
+        "en": "Give each household its 'Heating', with the shares that come closest to tenure_heating.csv, dwelling_heating.csv, surface_band_heating.csv and heating_2019.csv. The last one is given exactly, the others as closely as they agree. Linked with 'Living standard': strength 0.2, on a scale from -1 to 1.",
+        "fr": "Donner à chaque ménage « Chauffage », avec les parts qui respectent au mieux tenure_heating.csv, dwelling_heating.csv, surface_band_heating.csv et heating_2019.csv. Le dernier est respecté exactement, les autres au mieux. Lien avec « Niveau de vie » : force 0,2, sur une échelle de -1 à 1."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "% of households misplaced in tenure_heating.csv",
+            "fr": "% de ménages mal placés dans tenure_heating.csv"
+          },
+          "value": 3.3
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in dwelling_heating.csv",
+            "fr": "% de ménages mal placés dans dwelling_heating.csv"
+          },
+          "value": 3.166
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in surface_band_heating.csv",
+            "fr": "% de ménages mal placés dans surface_band_heating.csv"
+          },
+          "value": 3.187
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in heating_2019.csv",
+            "fr": "% de ménages mal placés dans heating_2019.csv"
+          },
+          "value": 0.321
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Compute 'Surface'",
+        "fr": "Calculer « Surface »"
+      },
+      "description": {
+        "en": "'Surface' = the same for all. Each group is then brought to its mean in surface.csv.",
+        "fr": "« Surface » = le même pour tous. Chaque groupe est ensuite ramené à sa moyenne dans surface.csv."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "% of the amount misplaced in surface.csv",
+            "fr": "% du montant mal placé dans surface.csv"
+          },
+          "value": 0.0
+        },
+        {
+          "label": {
+            "en": "mean",
+            "fr": "moyenne"
+          },
+          "value": 85.0721
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Compute 'Natural gas'",
+        "fr": "Calculer « Gaz naturel »"
+      },
+      "description": {
+        "en": "'Natural gas' = 'Surface'. One factor for all then gives 'Natural gas burnt at home in 2019'.",
+        "fr": "« Gaz naturel » = « Surface ». Un seul coefficient pour tous donne ensuite « Gaz naturel consommé dans les logements en 2019 »."
       },
       "counts": [
         {
@@ -483,129 +851,324 @@
             "en": "factor",
             "fr": "coefficient"
           },
-          "value": 1.0094
+          "value": 14.5424
         },
         {
           "label": {
-            "en": "mean income in EUR",
-            "fr": "revenu moyen en €"
+            "en": "mean",
+            "fr": "moyenne"
           },
-          "value": 37670.0
+          "value": 1217.23
         }
       ],
       "seed": null
     },
     {
       "method": {
-        "en": "Count the homes by tax household",
-        "fr": "Comptage des logements par foyer fiscal"
+        "en": "Compute 'Heating oil'",
+        "fr": "Calculer « Fioul domestique »"
       },
       "description": {
-        "en": "The census of 2020 (G) is reduced once by census_2020_tax_households.py: homes by family, age, tenure and persons, with the tax household of the reference person.",
-        "fr": "Le recensement de 2020 (G) est réduit une fois par census_2020_tax_households.py : logements par famille, âge, statut d'occupation et nombre de personnes, avec le foyer fiscal de la personne de référence."
+        "en": "'Heating oil' = 'Surface'. One factor for all then gives 'Heating oil and bottled gas burnt at home in 2019'.",
+        "fr": "« Fioul domestique » = « Surface ». Un seul coefficient pour tous donne ensuite « Fioul et gaz en bouteille consommés dans les logements en 2019 »."
       },
       "counts": [
         {
           "label": {
-            "en": "homes",
-            "fr": "logements"
+            "en": "factor",
+            "fr": "coefficient"
           },
-          "value": 28849026
+          "value": 16.8895
         },
         {
           "label": {
-            "en": "SHA-256 of homes_2020.parquet",
-            "fr": "SHA-256 de homes_2020.parquet"
+            "en": "mean",
+            "fr": "moyenne"
           },
-          "value": "91c3b52c11aada4d43e62d6696badf06e2f5091eb2212d12520f89427d7a3d07"
-        },
-        {
-          "label": {
-            "en": "SHA-256 of published_deciles.csv",
-            "fr": "SHA-256 de published_deciles.csv"
-          },
-          "value": "c95c06cec2a1a1fe019de615addf082c1504958ea6d0773830b687179b4ff1ca"
-        },
-        {
-          "label": {
-            "en": "SHA-256 of published_growth.csv",
-            "fr": "SHA-256 de published_growth.csv"
-          },
-          "value": "ceec826cfa55b52cd8370069dbf04ad14d8b60d394113cde31a0838dcbf978c9"
+          "value": 1703.67
         }
       ],
       "seed": null
     },
     {
       "method": {
-        "en": "Spread each kind of home over incomes",
-        "fr": "Répartition de chaque type de logement par revenu"
+        "en": "Compute 'Number of cars'",
+        "fr": "Calculer « Nombre de voitures »"
       },
       "description": {
-        "en": "A tenth of the persons of each family, age, tenure and size is between two deciles of H, for the declared and for the disposable income. Homes of a kind have the same rank by both. The declared income gives the tax income (assumptions tax_income_share, contract_holder and tax_income_year), the disposable income gives the tenth.",
-        "fr": "Un dixième des personnes de chaque famille, âge, statut d'occupation et taille se trouve entre deux déciles de H, pour le revenu déclaré comme pour le revenu disponible. Les logements d'un même type ont le même rang selon les deux. Le revenu déclaré donne le revenu fiscal (hypothèses tax_income_share, contract_holder et tax_income_year), le revenu disponible donne le dixième."
+        "en": "'Number of cars' = the same for all. Each group is then brought to its mean in cars_counted.csv.",
+        "fr": "« Nombre de voitures » = le même pour tous. Chaque groupe est ensuite ramené à sa moyenne dans cars_counted.csv."
       },
       "counts": [
         {
           "label": {
-            "en": "kinds of homes",
-            "fr": "types de logements"
+            "en": "% of the amount misplaced in cars_counted.csv",
+            "fr": "% du montant mal placé dans cars_counted.csv"
           },
-          "value": 327
+          "value": 0.0
         },
         {
           "label": {
-            "en": "largest gap to a published decile, in points",
-            "fr": "plus grand écart à un décile, en points"
+            "en": "mean",
+            "fr": "moyenne"
           },
-          "value": 0.07
+          "value": 1.23919
         }
       ],
       "seed": null
     },
     {
       "method": {
-        "en": "Split each type by tax income",
-        "fr": "Répartition de chaque type par revenu fiscal"
+        "en": "Compute 'Cars driven in the year'",
+        "fr": "Calculer « Voitures qui ont roulé dans l'année »"
       },
       "description": {
-        "en": "Each type is split like the homes of its tenth: by size of the tax household and by tax income, in cells of 250 EUR by tax unit. The number of households of a type does not change, nor what they burn. A share under 0.01 % of a tenth is left to the others. The lines of a cell are then spread evenly between its two limits, and lines alike are put far apart: their order follows the multiples of the golden ratio.",
-        "fr": "Chaque type est réparti comme les logements de son dixième : par taille du foyer fiscal et par revenu fiscal, en tranches de 250 € par unité. Le nombre de ménages d'un type ne change pas, ni ce qu'ils consomment. Une part inférieure à 0,01 % d'un dixième est laissée aux autres. Les lignes d'une même tranche sont ensuite réparties régulièrement entre ses deux bornes, et des lignes semblables sont éloignées : leur ordre suit les multiples du nombre d'or."
+        "en": "'Cars driven in the year' = 'Number of cars'. Each group is then brought to its mean in tenth_cars_driven.csv.",
+        "fr": "« Voitures qui ont roulé dans l'année » = « Nombre de voitures ». Chaque groupe est ensuite ramené à sa moyenne dans tenth_cars_driven.csv."
       },
       "counts": [
         {
           "label": {
-            "en": "lines",
-            "fr": "lignes"
+            "en": "% of the amount misplaced in tenth_cars_driven.csv",
+            "fr": "% du montant mal placé dans tenth_cars_driven.csv"
           },
-          "value": 168284
+          "value": 0.0
+        },
+        {
+          "label": {
+            "en": "mean",
+            "fr": "moyenne"
+          },
+          "value": 1.53125
         }
       ],
       "seed": null
     },
     {
       "method": {
-        "en": "Add the tax income by part",
-        "fr": "Ajout du revenu fiscal par part"
+        "en": "Add 'Kilometres of each car'",
+        "fr": "Ajouter « Kilomètres de chaque voiture »"
       },
       "description": {
-        "en": "In each tenth, households get the tax incomes by part of the homes of the census (assumption tax_income_per_part), in the order of their tax income by tax unit. All types of households of a tenth get the same ones, except by chance in the draw of fr-households-2019. A line with more than 5 % of its type is first cut into equal ones. So a ceiling can be moved: the share of a tenth under it is within 1 point of that of the census, and the change of this share within 2 points.",
-        "fr": "Dans chaque dixième, les ménages reçoivent les revenus fiscaux par part des logements du recensement (hypothèse tax_income_per_part), dans l'ordre de leur revenu fiscal par unité. Tous les types de ménages d'un dixième ont les mêmes, sauf hasard du tirage dans fr-households-2019. Une ligne de plus de 5 % de son type est d'abord coupée en lignes égales. Un plafond peut donc bouger : la part d'un dixième sous le plafond est à 1 point près celle du recensement, et le changement de cette part à 2 points près."
+        "en": "Give each household its 'Kilometres of each car', with the shares that come closest to km_all.csv and tenth_km.csv. The last one is given exactly, the others as closely as they agree. The last interval, open in the source, ends at 'The most that a car is driven in a year'.",
+        "fr": "Donner à chaque ménage « Kilomètres de chaque voiture », avec les parts qui respectent au mieux km_all.csv et tenth_km.csv. Le dernier est respecté exactement, les autres au mieux. Le dernier intervalle, ouvert dans la source, s'arrête à « Le plus qu'une voiture roule en un an »."
       },
       "counts": [
         {
           "label": {
-            "en": "lines",
-            "fr": "lignes"
+            "en": "% of households misplaced in km_all.csv",
+            "fr": "% de ménages mal placés dans km_all.csv"
           },
-          "value": 185123
+          "value": 0.159
         },
         {
           "label": {
-            "en": "% of households with 16,880 EUR by part or less, the ceiling of the fifth decile of incomes in Q, once incomes are brought to 2024",
-            "fr": "% des ménages à 16 880 € par part au plus, le plafond du 5e décile de revenus dans Q, revenus portés à 2024"
+            "en": "% of households misplaced in tenth_km.csv",
+            "fr": "% de ménages mal placés dans tenth_km.csv"
           },
-          "value": 41.0
+          "value": 0.086
+        },
+        {
+          "label": {
+            "en": "smallest move of a threshold that this table can answer, between the first and last deciles",
+            "fr": "plus petit déplacement d'un seuil auquel ce tableau répond, entre premier et dernier déciles"
+          },
+          "value": 45.0
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Classes of 'Kilometres of each car'",
+        "fr": "Classes de « Kilomètres de chaque voiture »"
+      },
+      "description": {
+        "en": "Put 'Kilometres of each car' into 4 classes: 'Kilometres of each car'.",
+        "fr": "Répartir « Kilomètres de chaque voiture » en 4 classes : « Kilomètres de chaque voiture »."
+      },
+      "counts": [],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Add 'Fuel of the cars'",
+        "fr": "Ajouter « Énergie des voitures »"
+      },
+      "description": {
+        "en": "Give each household its 'Fuel of the cars', with the shares that come closest to km_fuel.csv and tenth_fuel.csv. The last one is given exactly, the others as closely as they agree.",
+        "fr": "Donner à chaque ménage « Énergie des voitures », avec les parts qui respectent au mieux km_fuel.csv et tenth_fuel.csv. Le dernier est respecté exactement, les autres au mieux."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "% of households misplaced in km_fuel.csv",
+            "fr": "% de ménages mal placés dans km_fuel.csv"
+          },
+          "value": 0.306
+        },
+        {
+          "label": {
+            "en": "% of households misplaced in tenth_fuel.csv",
+            "fr": "% de ménages mal placés dans tenth_fuel.csv"
+          },
+          "value": 0.103
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Compute 'Kilometres of the year'",
+        "fr": "Calculer « Kilomètres de l'année »"
+      },
+      "description": {
+        "en": "'Kilometres of the year' = 'Kilometres of each car' x 'Cars driven in the year'. Each group is then brought to its mean in tenth_km_mean.csv.",
+        "fr": "« Kilomètres de l'année » = « Kilomètres de chaque voiture » x « Voitures qui ont roulé dans l'année ». Chaque groupe est ensuite ramené à sa moyenne dans tenth_km_mean.csv."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "% of the amount misplaced in tenth_km_mean.csv",
+            "fr": "% du montant mal placé dans tenth_km_mean.csv"
+          },
+          "value": 0.0
+        },
+        {
+          "label": {
+            "en": "mean",
+            "fr": "moyenne"
+          },
+          "value": 17197.9
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Compute 'Petrol'",
+        "fr": "Calculer « Essence »"
+      },
+      "description": {
+        "en": "'Petrol' = 'Kilometres of the year' x 'Petrol burnt by kilometre'.",
+        "fr": "« Essence » = « Kilomètres de l'année » x « Essence consommée par kilomètre »."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "mean",
+            "fr": "moyenne"
+          },
+          "value": 863.269
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Compute 'Diesel'",
+        "fr": "Calculer « Gazole »"
+      },
+      "description": {
+        "en": "'Diesel' = 'Kilometres of the year' x 'Diesel burnt by kilometre'.",
+        "fr": "« Gazole » = « Kilomètres de l'année » x « Gazole consommé par kilomètre »."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "mean",
+            "fr": "moyenne"
+          },
+          "value": 1245.48
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "Check each household",
+        "fr": "Contrôler chaque ménage"
+      },
+      "description": {
+        "en": "No household is corrected. Exceptions: INSEE counts incomes near zero, or below.",
+        "fr": "Aucun ménage n'est corrigé. Exceptions : l'INSEE compte des revenus proches de zéro, ou négatifs."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "% of households that break 'No car, no motor fuel'",
+            "fr": "% de ménages hors de la règle « Pas de voiture, pas de carburant »"
+          },
+          "value": 0.0
+        },
+        {
+          "label": {
+            "en": "% of households that break 'One consumption unit or more'",
+            "fr": "% de ménages hors de la règle « Une unité de consommation ou plus »"
+          },
+          "value": 0.0
+        },
+        {
+          "label": {
+            "en": "% of households that break 'A living standard above 1,000 EUR a year'",
+            "fr": "% de ménages hors de la règle « Un niveau de vie supérieur à 1 000 € par an »"
+          },
+          "value": 0.003
+        },
+        {
+          "label": {
+            "en": "% of households that break 'Gas burnt only in homes heated with gas'",
+            "fr": "% de ménages hors de la règle « Du gaz seulement dans les logements chauffés au gaz »"
+          },
+          "value": 0.0
+        },
+        {
+          "label": {
+            "en": "% of households that break 'Oil burnt only in homes heated with oil'",
+            "fr": "% de ménages hors de la règle « Du fioul seulement dans les logements chauffés au fioul »"
+          },
+          "value": 0.0
+        }
+      ],
+      "seed": null
+    },
+    {
+      "method": {
+        "en": "What goes with what",
+        "fr": "Ce qui va avec quoi"
+      },
+      "description": {
+        "en": "'Living standard' and 'Declared income of 2019 by consumption unit': strength 1, assumed. 'Living standard' and 'Heating': strength 0.2, assumed. 'Declared income of 2019 by consumption unit' and 'Declared income of 2023 by consumption unit': strength 1, assumed. No source shows 'Living standard' with 'Consumption units of the household', 'Consumption units of this tax household: 1 for the first person, 0.5 for the second, 0.3 for each other one', 'Tax parts of all the persons of the home', 'Part of the earners in other tax households', 'Declared income of 2023 by consumption unit', 'House or flat' and 'Surface': nothing links them directly.",
+        "fr": "« Niveau de vie » et « Revenu déclaré de 2019 par unité de consommation » : force 1, supposée. « Niveau de vie » et « Chauffage » : force 0,2, supposée. « Revenu déclaré de 2019 par unité de consommation » et « Revenu déclaré de 2023 par unité de consommation » : force 1, supposée. Aucune source ne montre « Niveau de vie » avec « Unités de consommation du ménage », « Unités de consommation de ce foyer fiscal : 1 pour la première personne, 0,5 pour la deuxième, 0,3 pour chacune des autres », « Parts fiscales de toutes les personnes du logement », « Part des personnes ayant un revenu dans d'autres foyers fiscaux », « Revenu déclaré de 2023 par unité de consommation », « Maison ou appartement » et « Surface » : rien ne les lie directement."
+      },
+      "counts": [
+        {
+          "label": {
+            "en": "pairs that a source shows",
+            "fr": "paires qu'une source montre"
+          },
+          "value": 55
+        },
+        {
+          "label": {
+            "en": "pairs estimated",
+            "fr": "paires estimées"
+          },
+          "value": 0
+        },
+        {
+          "label": {
+            "en": "pairs assumed, with a range",
+            "fr": "paires supposées, avec une fourchette"
+          },
+          "value": 3
+        },
+        {
+          "label": {
+            "en": "pairs that nothing links directly",
+            "fr": "paires que rien ne lie directement"
+          },
+          "value": 78
         }
       ],
       "seed": null
@@ -616,44 +1179,37 @@
         "fr": "Population refaite pour la fourchette"
       },
       "description": {
-        "en": "The same steps with another assumption: sensitivity.json says which one.",
-        "fr": "Les mêmes étapes avec une autre hypothèse : sensitivity.json dit laquelle."
+        "en": "The same steps with another assumption: sensitivity.json says which one. Each file holds the only column that changes, the tax income.",
+        "fr": "Les mêmes étapes avec une autre hypothèse : sensitivity.json dit laquelle. Chaque fichier ne contient que la colonne qui change, le revenu fiscal."
       },
       "counts": [
-        {
-          "label": {
-            "en": "SHA-256 of voucher_half_of_income.parquet",
-            "fr": "SHA-256 de voucher_half_of_income.parquet"
-          },
-          "value": "9d473161a5c1488c59288f0078ddb539ca3eec543d3365ad90bc6a80fe71ae1b"
-        },
         {
           "label": {
             "en": "SHA-256 of voucher_all_income.parquet",
             "fr": "SHA-256 de voucher_all_income.parquet"
           },
-          "value": "325fe6dd7e556694dc1b7d3b51fe37a24e1a814cc74a4ea904f64eecf8d7b997"
+          "value": "a2dad69a3a2a9ffa49a9c2cc745aaef43b9e4a3c041c8b2e898296e016b3904f"
         },
         {
           "label": {
             "en": "SHA-256 of voucher_taxed_85.parquet",
             "fr": "SHA-256 de voucher_taxed_85.parquet"
           },
-          "value": "ad0f530b1f50759a34aacedba3cc053b8ec70e2ff41584427253fc9eed922d6e"
+          "value": "18ab99ece633dfbb0cb8f0ee7b5aff18f4c6fdf3aceebee56c8cb15b442c9000"
         },
         {
           "label": {
             "en": "SHA-256 of voucher_taxed_95.parquet",
             "fr": "SHA-256 de voucher_taxed_95.parquet"
           },
-          "value": "e51272c0d8c425bb32dfedb07bf21fcb062afc17a0e88032d2a1182dd7999560"
+          "value": "d109989994dbe30ac9ad20097dabb5d4cab423506d55ddd4b9d91444b265d13f"
         },
         {
           "label": {
             "en": "SHA-256 of voucher_other_ranks.parquet",
             "fr": "SHA-256 de voucher_other_ranks.parquet"
           },
-          "value": "5cfa77d4d6ea9a233468bfcc42015d2c94b41693f69b482f1a136e6b75250988"
+          "value": "2f0fc1dc55720e684b1f0769067c6c68c1d28f8587b8aa81e463d6cceffa0b01"
         }
       ],
       "seed": null
@@ -661,197 +1217,357 @@
   ],
   "assumptions": [
     {
-      "name": "litres_per_100km",
+      "name": "households_in_2019",
       "label": {
-        "en": "Fuel used by the cars of households",
-        "fr": "Consommation des voitures des ménages"
+        "en": "Households in mainland France",
+        "fr": "Ménages en France métropolitaine"
       },
-      "value": [
-        {
-          "label": {
-            "en": "petrol",
-            "fr": "essence"
-          },
-          "value": 6.7
-        },
-        {
-          "label": {
-            "en": "diesel",
-            "fr": "gazole"
-          },
-          "value": 6.34
-        }
-      ],
+      "value": 29253120,
       "unit": {
-        "en": "litres per 100 km",
-        "fr": "litres aux 100 km"
+        "en": "households",
+        "fr": "ménages"
       },
       "range": {
-        "en": "petrol 6.7 to 6.9, diesel 6.0 to 6.34 (E: all cars registered in France in 2019)",
-        "fr": "essence de 6,7 à 6,9, gazole de 6,0 à 6,34 (E : toutes les voitures immatriculées en France en 2019)"
+        "en": "28.8 million homes in the census of 2020 (G), without those of students alone",
+        "fr": "28,8 millions de logements dans le recensement de 2020 (G), sans ceux d'étudiants seuls"
       },
       "source": {
-        "en": "A: mean of the answers of the survey, computed by fr_households_2019.py, because no published table of the survey gives it",
-        "fr": "A : moyenne des réponses à l'enquête, calculée par fr_households_2019.py, car aucun tableau publié de l'enquête ne la donne"
+        "en": "B, table 1, sum of the ten tenths",
+        "fr": "B, tableau 1, somme des dix dixièmes"
+      },
+      "assumption": null
+    },
+    {
+      "name": "living_of_the_top_tenth",
+      "label": {
+        "en": "Mean living standard of the top tenth of persons",
+        "fr": "Niveau de vie moyen du dixième de personnes le plus aisé"
+      },
+      "value": 61700,
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "range": {
+        "en": "60,400 to 62,300. The survey of INSEE (R) gives 60,400: our calculation from the part of the top fifth, 37.9%. The ratio of the top fifth to the bottom fifth in H, 4.4, gives 62,300. It changes neither the tax by tenth nor who is entitled to the voucher",
+        "fr": "de 60 400 à 62 300. L'enquête de l'INSEE (R) donne 60 400 : notre calcul, d'après la part du cinquième le plus aisé, 37,9 %. Le rapport entre le cinquième le plus aisé et le plus modeste dans H, 4,4, donne 62 300. Cela ne change ni la taxe par dixième, ni qui a droit au chèque"
+      },
+      "source": {
+        "en": "H: with it, and the deciles, the Gini index of the households is the published one, 0.292",
+        "fr": "H : avec elle et les déciles, l'indice de Gini des ménages est celui publié, 0,292"
       },
       "assumption": {
-        "en": "The same for every tenth.",
-        "fr": "La même pour chaque dixième."
+        "en": "H gives no mean by tenth. Above the last decile, the living standards follow a Pareto curve.",
+        "fr": "H ne donne pas de moyenne par dixième. Au-dessus du dernier décile, les niveaux de vie suivent une courbe de Pareto."
       }
     },
     {
-      "name": "km_by_energy",
+      "name": "logistic_between_limits",
       "label": {
-        "en": "A diesel car drives more than a petrol one",
-        "fr": "Une voiture au gazole roule plus qu'une voiture à essence"
-      },
-      "value": 1.58,
-      "unit": {
-        "en": "times the kilometres of a petrol car",
-        "fr": "fois les kilomètres d'une voiture à essence"
-      },
-      "range": {
-        "en": "1 (as much) to 1.58 (as published for all households)",
-        "fr": "de 1 (autant) à 1,58 (rapport publié pour l'ensemble des ménages)"
-      },
-      "source": {
-        "en": "B, table 4.3",
-        "fr": "B, tableau 4.3"
-      },
-      "assumption": {
-        "en": "The same ratio in every tenth: the table by tenth does not tell energies apart.",
-        "fr": "Le même rapport dans chaque dixième : le tableau par dixième ne distingue pas les énergies."
-      }
-    },
-    {
-      "name": "consumption_units",
-      "label": {
-        "en": "Consumption units of a household of each tenth",
-        "fr": "Unités de consommation d'un ménage de chaque dixième"
-      },
-      "value": [
-        1.557,
-        1.518,
-        1.468,
-        1.549,
-        1.497,
-        1.516,
-        1.509,
-        1.554,
-        1.524,
-        1.491
-      ],
-      "unit": {
-        "en": "consumption units",
-        "fr": "unités de consommation"
-      },
-      "range": {
-        "en": "tenths 1 to 10 in the survey of 2011 (S12, table 1): from 1.89 to 1.54",
-        "fr": "du 1er au 10e dixième dans l'enquête de 2011 (S12, tableau 1) : de 1,89 à 1,54"
-      },
-      "source": {
-        "en": "A: mean of each tenth, computed by fr_households_2019.py",
-        "fr": "A : moyenne de chaque dixième, calculée par fr_households_2019.py"
-      },
-      "assumption": {
-        "en": "The same for every household of a tenth, whatever its number of cars. It changes the income, not the tax.",
-        "fr": "Les mêmes pour chaque ménage d'un dixième, quel que soit son nombre de voitures. Cela change le revenu, pas la taxe."
-      }
-    },
-    {
-      "name": "km_by_car",
-      "label": {
-        "en": "Every car of a tenth drives as much",
-        "fr": "Toutes les voitures d'un dixième roulent autant"
+        "en": "Incomes between two published deciles",
+        "fr": "Revenus entre deux déciles publiés"
       },
       "value": {
-        "en": "the same for the only car of a household and for each of three",
-        "fr": "autant pour l'unique voiture d'un ménage que pour chacune de trois"
+        "en": "a smooth curve, the log-logistic one",
+        "fr": "une courbe lisse, la log-logistique"
       },
       "unit": null,
       "range": {
-        "en": "not in the tables of B used here, which give the kilometres by tenth",
-        "fr": "absentes des tableaux de B utilisés ici, qui donnent les kilomètres par dixième"
+        "en": "Tested with a log-normal curve, and with declared incomes spread evenly. The tax by tenth moves by 1 EUR at most at 100 EUR/tCO2, the households entitled to the voucher by 0.1%, and the effect of a ceiling moved by 50 to 500 EUR by about 3% at most",
+        "fr": "Testée avec une courbe log-normale, et avec des revenus déclarés répartis également. La taxe par dixième bouge de 1 € au plus à 100 €/tCO2, les ménages ayant droit au chèque de 0,1 %, et l'effet d'un plafond déplacé de 50 à 500 € d'environ 3 % au plus"
       },
-      "source": {
-        "en": "B, table 4.2",
-        "fr": "B, tableau 4.2"
-      },
+      "source": null,
       "assumption": {
-        "en": "The tax on motor fuels is therefore proportional to the number of cars. fr-households-2019 has the kilometres of each car.",
-        "fr": "La taxe sur les carburants est donc proportionnelle au nombre de voitures. fr-households-2019 donne les kilomètres de chaque voiture."
+        "en": "The sources give deciles, and not how the households are spread between them. The curve also goes under the first decile, and above the last one for declared incomes: their mean there is not given.",
+        "fr": "Les sources donnent les déciles, pas la répartition des ménages entre eux. La courbe va aussi sous le premier décile, et au-dessus du dernier pour les revenus déclarés : leur moyenne y est inconnue."
       }
     },
     {
-      "name": "heating_link",
+      "name": "last_table_exact",
       "label": {
-        "en": "How a home and its heating depend on the household",
-        "fr": "Lien entre le ménage, son logement et son chauffage"
+        "en": "When two tables do not agree",
+        "fr": "Quand deux tableaux ne sont pas d'accord"
       },
       "value": {
-        "en": "same shares among households with the same number of cars",
-        "fr": "mêmes parts pour les ménages qui ont le même nombre de voitures"
+        "en": "the last one given is respected exactly",
+        "fr": "le dernier donné est respecté exactement"
       },
       "unit": null,
       "range": {
-        "en": "from the same shares for all households to the groups of fr-households-2019",
-        "fr": "des mêmes parts pour tous les ménages aux groupes de fr-households-2019"
+        "en": "With the tables of cars, homes or heating in another order, tenth 1 pays up to 4% more, the others up to 3%",
+        "fr": "Avec les tableaux des voitures, logements ou chauffages dans un autre ordre, le 1er dixième paie jusqu'à 4 % de plus, les autres jusqu'à 3 %"
       },
-      "source": {
-        "en": "C for the shares",
-        "fr": "C pour les parts"
-      },
+      "source": null,
       "assumption": {
-        "en": "No public file gives both the income and the heating of a household. Two households alike in the other columns are supposed to have the same heating and the same surface whatever their income.",
-        "fr": "Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage. On suppose que deux ménages semblables dans les autres colonnes ont le même chauffage et la même surface, quel que soit leur revenu."
+        "en": "The census, the survey on mobility and the statistics on energy do not count quite the same households. The table by tenth of living standard comes last when there is one, because the results are read by tenth.",
+        "fr": "Le recensement, l'enquête mobilité et les statistiques de l'énergie ne comptent pas tout à fait les mêmes ménages. Le tableau par dixième de niveau de vie vient en dernier quand il existe, car les résultats se lisent par dixième."
       }
     },
     {
-      "name": "homes_of_2019",
+      "name": "most_km",
       "label": {
-        "en": "Homes heated with oil, over those of the census of 2021 to 2025",
-        "fr": "Logements chauffés au fioul en 2019, par rapport au recensement de 2021 à 2025"
+        "en": "The most that a car is driven in a year",
+        "fr": "Le plus qu'une voiture roule en un an"
       },
-      "value": 1.33,
+      "value": 52650,
       "unit": {
-        "en": "times",
-        "fr": "fois"
+        "en": "km",
+        "fr": "km"
       },
       "range": {
-        "en": "1 (homes as counted) to 1.33. With 1, each home heated with oil burns a third more of it; the total does not move, and tenths by less than 1%",
-        "fr": "de 1 (logements tels que recensés) à 1,33. Avec 1, chaque logement chauffé au fioul en consomme un tiers de plus ; le total ne change pas, et chaque dixième change de moins de 1 %"
+        "en": "45,000 to 120,000: at 100 EUR/tCO2, it changes the tax by tenth by 0.3 EUR at most",
+        "fr": "de 45 000 à 120 000 : à 100 €/tCO2, cela change la taxe par dixième de 0,3 € au plus"
       },
       "source": {
-        "en": "D for the homes of 2019 and 2023",
-        "fr": "D pour les logements de 2019 et de 2023"
+        "en": "B, table 4.1: the cars driven 30,000 km or more do 41,323 km on average, half-way from 30,000 to 52,650",
+        "fr": "B, tableau 4.1 : les voitures qui roulent 30 000 km ou plus font 41 323 km en moyenne, à mi-chemin entre 30 000 et 52 650"
       },
       "assumption": {
-        "en": "Oil heating went back as fast in houses and flats, in every department and for every household.",
-        "fr": "Le chauffage au fioul a reculé aussi vite dans les maisons et dans les appartements, dans chaque département et pour chaque ménage."
+        "en": "The last interval of B has no end. The cars are spread evenly in each interval.",
+        "fr": "Le dernier intervalle de B n'a pas de fin. Les voitures sont réparties également dans chaque intervalle."
       }
     },
     {
-      "name": "heating_use",
+      "name": "cars_not_known",
       "label": {
-        "en": "Gas and oil used by square metre",
-        "fr": "Gaz et fioul consommés par mètre carré"
+        "en": "Cars whose kilometres or fuel are not known",
+        "fr": "Voitures dont les kilomètres ou l'énergie sont inconnus"
       },
       "value": {
-        "en": "the same in every home heated with that energy",
-        "fr": "les mêmes dans chaque logement chauffé avec cette énergie"
+        "en": "like the others of the same tenth",
+        "fr": "comme les autres du même dixième"
       },
       "unit": null,
       "range": {
-        "en": "from the same use by square metre to the same use by home",
-        "fr": "de la même consommation par mètre carré à la même consommation par logement"
+        "en": "Not tested. In a tenth, 0.3 to 2.2% of the cars for the kilometres, 1.4 to 3.7% for the fuel",
+        "fr": "Non testée. Dans un dixième, de 0,3 à 2,2 % des voitures pour les kilomètres, de 1,4 à 3,7 % pour l'énergie"
       },
       "source": {
-        "en": "D for the national totals",
-        "fr": "D pour les totaux nationaux"
+        "en": "B, tables 2 and 4.2, column 'Inconnu'",
+        "fr": "B, tableaux 2 et 4.2, colonne « Inconnu »"
       },
       "assumption": {
-        "en": "The census measures no consumption. Gas for cooking or hot water in a home heated otherwise is counted in the homes heated with gas.",
-        "fr": "Le recensement ne mesure pas les consommations. Le gaz de la cuisson ou de l'eau chaude, dans un logement chauffé autrement, est compté dans les logements chauffés au gaz."
+        "en": "The households did not answer.",
+        "fr": "Les ménages n'ont pas répondu."
+      }
+    },
+    {
+      "name": "same_rank",
+      "label": {
+        "en": "Strength of the link between living standard and declared income",
+        "fr": "Force du lien entre niveau de vie et revenu déclaré"
+      },
+      "value": 1,
+      "unit": {
+        "en": "from -1 to 1",
+        "fr": "de -1 à 1"
+      },
+      "range": {
+        "en": "0.67 to 1: a correlation between the two ranks of 0.9 to 1",
+        "fr": "de 0,67 à 1 : une corrélation entre les deux rangs de 0,9 à 1"
+      },
+      "source": null,
+      "assumption": {
+        "en": "Among households alike by family, age, tenure and size, the first by declared income is the first by living standard. No open file says more. It changes who is entitled to the energy voucher in each tenth, not how many.",
+        "fr": "Parmi les ménages semblables par leur famille, leur âge, leur statut d'occupation et leur taille, le premier par le revenu déclaré est le premier par le niveau de vie. Aucun fichier ouvert n'en dit plus. Cela change qui a droit au chèque énergie dans chaque dixième, pas combien."
+      }
+    },
+    {
+      "name": "same_rank_in_2023",
+      "label": {
+        "en": "Strength of the link between the declared incomes of 2019 and 2023",
+        "fr": "Force du lien entre les revenus déclarés de 2019 et de 2023"
+      },
+      "value": 1,
+      "unit": {
+        "en": "from -1 to 1",
+        "fr": "de -1 à 1"
+      },
+      "range": {
+        "en": "Not tested. A lower one would change who is entitled to the voucher in each tenth, not how many",
+        "fr": "Non testée. Une force plus faible changerait qui a droit au chèque dans chaque dixième, pas combien"
+      },
+      "source": null,
+      "assumption": {
+        "en": "Each household keeps its rank, and the deciles of each group grow like those of all households (I, and J for prices). The voucher of 2025 depends on the incomes of 2023. Those of the years after are not known: they stay the same.",
+        "fr": "Chaque ménage garde son rang, et les déciles de chaque groupe augmentent comme ceux de tous les ménages (I, et J pour les prix). Le chèque de 2025 dépend des revenus de 2023. Ceux des années suivantes ne sont pas connus : ils restent les mêmes."
+      }
+    },
+    {
+      "name": "taxed",
+      "label": {
+        "en": "Reference tax income over declared income",
+        "fr": "Revenu fiscal de référence rapporté au revenu déclaré"
+      },
+      "value": 0.9,
+      "unit": null,
+      "range": {
+        "en": "0.85 to 0.95",
+        "fr": "de 0,85 à 0,95"
+      },
+      "source": null,
+      "assumption": {
+        "en": "Wages and pensions lose the usual allowance of 10%. Other incomes and the highest allowance are not counted.",
+        "fr": "Les salaires et les pensions ont l'abattement habituel de 10 %. Les autres revenus et le plafond de l'abattement ne sont pas comptés."
+      }
+    },
+    {
+      "name": "others_counted",
+      "label": {
+        "en": "Income of the other tax households of a home, over their part of its earners",
+        "fr": "Revenu des autres foyers fiscaux d'un logement, rapporté à leur part des personnes ayant un revenu"
+      },
+      "value": 1,
+      "unit": null,
+      "range": {
+        "en": "0 to 1. With 0, the holder of the electricity contract has all the income of the home",
+        "fr": "de 0 à 1. Avec 0, le titulaire du contrat d'électricité a tout le revenu du logement"
+      },
+      "source": {
+        "en": "G for the tax households of a home and its persons at work, unemployed or retired",
+        "fr": "G pour les foyers fiscaux d'un logement et ses personnes au travail, au chômage ou à la retraite"
+      },
+      "assumption": {
+        "en": "Since 2025 the voucher depends on the tax household that holds the electricity contract. The census does not say who does: it is taken to be the reference person. Nor who earns what: each earner of a home has the same part. A child of 18 or less, or a student of 25 or less, is on the declaration of the parents.",
+        "fr": "Depuis 2025, le chèque dépend du foyer fiscal qui a le contrat d'électricité. Le recensement ne dit pas lequel : on retient la personne de référence. Il ne dit pas non plus qui gagne quoi : chaque personne ayant un revenu a la même part. Un enfant de 18 ans ou moins, ou un étudiant de 25 ans ou moins, est sur la déclaration de ses parents."
+      }
+    },
+    {
+      "name": "income_and_heating",
+      "label": {
+        "en": "Strength of the link between living standard and heating",
+        "fr": "Force du lien entre niveau de vie et chauffage"
+      },
+      "value": 0.2,
+      "unit": {
+        "en": "from -1 to 1",
+        "fr": "de -1 à 1"
+      },
+      "range": {
+        "en": "0 to 0.4",
+        "fr": "de 0 à 0,4"
+      },
+      "source": null,
+      "assumption": {
+        "en": "No open file gives both for one household. The order is ours: wood or other, district heating, electricity, oil, then gas, as in Spain, where a survey shows it. With 0.2, the gas burnt goes from 0.71 times the mean in tenth 1 to 1.38 in tenth 10. The budget survey of INSEE (Q) gives 0.66 to 1.53 for the spending on gas, without the gas paid in the charges of a building. Without a link, it would be 0.97 to 1.03.",
+        "fr": "Aucun fichier ouvert ne donne les deux pour un même ménage. L'ordre est le nôtre : bois ou autre, chauffage urbain, électricité, fioul, puis gaz, comme en Espagne, où une enquête le montre. Avec 0,2, le gaz consommé va de 0,71 fois la moyenne dans le 1er dixième à 1,38 dans le 10e. L'enquête Budget de famille de l'INSEE (Q) donne 0,66 à 1,53 pour la dépense de gaz, sans le gaz payé dans les charges d'un immeuble. Sans lien, on aurait 0,97 à 1,03."
+      }
+    },
+    {
+      "name": "petrol_by_km",
+      "label": {
+        "en": "Petrol burnt by kilometre",
+        "fr": "Essence consommée par kilomètre"
+      },
+      "value": 0.067,
+      "unit": {
+        "en": "litres",
+        "fr": "litres"
+      },
+      "range": {
+        "en": "0.067 to 0.069 (E: all cars registered in France in 2019)",
+        "fr": "de 0,067 à 0,069 (E : toutes les voitures immatriculées en France en 2019)"
+      },
+      "source": {
+        "en": "A: mean of the answers of the survey, because none of its published tables gives it",
+        "fr": "A : moyenne des réponses à l'enquête, car aucun de ses tableaux publiés ne la donne"
+      },
+      "assumption": {
+        "en": "The same for every car.",
+        "fr": "La même pour toutes les voitures."
+      }
+    },
+    {
+      "name": "diesel_by_km",
+      "label": {
+        "en": "Diesel burnt by kilometre",
+        "fr": "Gazole consommé par kilomètre"
+      },
+      "value": 0.0634,
+      "unit": {
+        "en": "litres",
+        "fr": "litres"
+      },
+      "range": {
+        "en": "0.060 to 0.0634 (E: all cars registered in France in 2019)",
+        "fr": "de 0,060 à 0,0634 (E : toutes les voitures immatriculées en France en 2019)"
+      },
+      "source": {
+        "en": "A: mean of the answers of the survey, because none of its published tables gives it",
+        "fr": "A : moyenne des réponses à l'enquête, car aucun de ses tableaux publiés ne la donne"
+      },
+      "assumption": {
+        "en": "The same for every car.",
+        "fr": "La même pour toutes les voitures."
+      }
+    },
+    {
+      "name": "one_fuel",
+      "label": {
+        "en": "Fuel of the cars of a household",
+        "fr": "Énergie des voitures d'un ménage"
+      },
+      "value": {
+        "en": "the same for all its cars",
+        "fr": "la même pour toutes ses voitures"
+      },
+      "unit": null,
+      "range": {
+        "en": "Not tested. It changes neither the totals nor the tenths",
+        "fr": "Non testée. Elle ne change ni les totaux ni les dixièmes"
+      },
+      "source": null,
+      "assumption": {
+        "en": "The tables count cars, and do not say which ones are in the same household. Its cars also drive as much.",
+        "fr": "Les tableaux comptent des voitures sans dire lesquelles sont dans le même ménage. Elles roulent aussi autant."
+      }
+    },
+    {
+      "name": "gas_burnt",
+      "label": {
+        "en": "Natural gas burnt at home in 2019",
+        "fr": "Gaz naturel consommé dans les logements en 2019"
+      },
+      "value": 12802438707.6,
+      "unit": {
+        "en": "m³ a year",
+        "fr": "m³ par an"
+      },
+      "range": {
+        "en": "None: it is the published total. The official estimate of the tax is 11% higher (S9)",
+        "fr": "Aucune : c'est le total publié. L'estimation officielle de la taxe est plus élevée de 11 % (S9)"
+      },
+      "source": {
+        "en": "D, sheet Conso_usage: 132.7 TWh, at 37.3164 MJ by m³ (S5, table 2)",
+        "fr": "D, feuille Conso_usage : 132,7 TWh, à 37,3164 MJ par m³ (S5, tableau 2)"
+      },
+      "assumption": {
+        "en": "The same by square metre in every home heated with this energy. Gas for cooking or hot water in a home heated otherwise is counted in the homes heated with gas.",
+        "fr": "La même consommation par mètre carré dans chaque logement chauffé avec cette énergie. Le gaz de la cuisson ou de l'eau chaude, dans un logement chauffé autrement, est compté dans les logements chauffés au gaz."
+      }
+    },
+    {
+      "name": "oil_burnt",
+      "label": {
+        "en": "Heating oil and bottled gas burnt at home in 2019",
+        "fr": "Fioul et gaz en bouteille consommés dans les logements en 2019"
+      },
+      "value": 5869625597.3,
+      "unit": {
+        "en": "litres of heating oil a year",
+        "fr": "litres de fioul par an"
+      },
+      "range": {
+        "en": "0 to 11% less CO2 from these homes for the part that is bottled or tank gas",
+        "fr": "de 0 à 11 % de CO2 en moins pour ces logements, sur la part qui est du gaz en bouteille ou en citerne"
+      },
+      "source": {
+        "en": "D, sheet Conso_usage: 49.7 TWh of oil and 8.9 TWh of bottled gas, at 35.9931 MJ by litre of oil (S5, table 1)",
+        "fr": "D, feuille Conso_usage : 49,7 TWh de fioul et 8,9 TWh de gaz en bouteille, à 35,9931 MJ par litre de fioul (S5, tableau 1)"
+      },
+      "assumption": {
+        "en": "The same by square metre in every home heated with this energy. Gas for cooking or hot water in a home heated otherwise is counted in the homes heated with gas.",
+        "fr": "La même consommation par mètre carré dans chaque logement chauffé avec cette énergie. Le gaz de la cuisson ou de l'eau chaude, dans un logement chauffé autrement, est compté dans les logements chauffés au gaz."
       }
     },
     {
@@ -878,198 +1594,12 @@
         "fr": "dernière tranche : de 130 à 160 m²"
       },
       "source": {
-        "en": "C for the bands",
-        "fr": "C pour les tranches"
+        "en": "G for the bands",
+        "fr": "G pour les tranches"
       },
       "assumption": {
         "en": "Middle of each band. The last one, 120 m² or more, has no middle.",
         "fr": "Milieu de chaque tranche. La dernière, 120 m² ou plus, n'a pas de milieu."
-      }
-    },
-    {
-      "name": "oil_products",
-      "label": {
-        "en": "Bottled and tank gas counted as heating oil",
-        "fr": "Gaz en bouteille ou en citerne compté comme du fioul domestique"
-      },
-      "value": {
-        "en": "same energy, in litres of heating oil",
-        "fr": "même énergie, en litres de fioul"
-      },
-      "unit": null,
-      "range": {
-        "en": "0 to 11% less CO2 from these homes for the part that is bottled or tank gas",
-        "fr": "de 0 à 11 % de CO2 en moins pour ces logements, sur la part qui est du gaz en bouteille ou en citerne"
-      },
-      "source": {
-        "en": "D for the quantity, S5 for the CO2: 73.7 tCO2/TJ for heating oil, 65.5 for LPG",
-        "fr": "D pour la quantité, S5 pour le CO2 : 73,7 tCO2/TJ pour le fioul, 65,5 pour le GPL"
-      },
-      "assumption": {
-        "en": "The engine has no separate column for these gases.",
-        "fr": "Le moteur de calcul n'a pas de colonne séparée pour ces gaz."
-      }
-    },
-    {
-      "name": "income_in_a_tenth",
-      "label": {
-        "en": "Income of the households of a tenth",
-        "fr": "Revenu des ménages d'un même dixième"
-      },
-      "value": {
-        "en": "all at the mean standard of living of their tenth",
-        "fr": "tous au niveau de vie moyen de leur dixième"
-      },
-      "unit": {
-        "en": "EUR a year by consumption unit",
-        "fr": "€ par an et par unité de consommation"
-      },
-      "range": {
-        "en": "limits between tenths before scaling: 11,210, 14,150, 16,680, 18,990, 21,250, 23,750, 26,680, 30,820 and 39,130",
-        "fr": "limites entre dixièmes avant ajustement : 11 210, 14 150, 16 680, 18 990, 21 250, 23 750, 26 680, 30 820 et 39 130"
-      },
-      "source": {
-        "en": "S7, figure 1, 2018",
-        "fr": "S7, figure 1, 2018"
-      },
-      "assumption": {
-        "en": "The survey gives the tenth of a household, not its income. The tenths of S7 are tenths of persons, those of the survey tenths of households.",
-        "fr": "L'enquête donne le dixième d'un ménage, pas son revenu. Les dixièmes de S7 sont des dixièmes de personnes, ceux de l'enquête des dixièmes de ménages."
-      }
-    },
-    {
-      "name": "even_tenths",
-      "label": {
-        "en": "Households in each tenth",
-        "fr": "Ménages dans chaque dixième"
-      },
-      "value": 10,
-      "unit": {
-        "en": "% of households",
-        "fr": "% des ménages"
-      },
-      "range": {
-        "en": "in the survey: 13.9% in tenth 7, 6.5% in tenth 8, 9.6 to 10.4% in the others",
-        "fr": "dans l'enquête : 13,9 % dans le 7e dixième, 6,5 % dans le 8e, de 9,6 à 10,4 % dans les autres"
-      },
-      "source": {
-        "en": "B, table 1",
-        "fr": "B, tableau 1"
-      },
-      "assumption": {
-        "en": "The tenths of the survey come from declared incomes, often rounded. Without this step the tool would show no household in some tenths.",
-        "fr": "Les dixièmes de l'enquête viennent de revenus déclarés, souvent arrondis. Sans cette étape, l'outil ne montrerait aucun ménage dans certains dixièmes."
-      }
-    },
-    {
-      "name": "tax_income_share",
-      "label": {
-        "en": "Reference tax income over declared income",
-        "fr": "Revenu fiscal de référence rapporté au revenu déclaré"
-      },
-      "value": 0.9,
-      "unit": null,
-      "range": {
-        "en": "0.85 to 0.95: variants voucher_taxed_85 and voucher_taxed_95",
-        "fr": "0,85 à 0,95 : variantes voucher_taxed_85 et voucher_taxed_95"
-      },
-      "source": null,
-      "assumption": {
-        "en": "Wages and pensions lose the usual allowance of 10 %. Other incomes and the highest allowance are not counted.",
-        "fr": "Les salaires et les pensions ont l'abattement habituel de 10 %. Les autres revenus et le plafond de l'abattement ne sont pas comptés."
-      }
-    },
-    {
-      "name": "contract_holder",
-      "label": {
-        "en": "Who holds the electricity contract, and with what part of the income of the home",
-        "fr": "Qui a le contrat d'électricité, et avec quelle part du revenu du logement"
-      },
-      "value": {
-        "en": "the reference person of the census; the part is that of the persons at work, unemployed or retired",
-        "fr": "la personne de référence du recensement ; la part est celle des personnes qui travaillent, sont au chômage ou à la retraite"
-      },
-      "unit": null,
-      "range": {
-        "en": "half to all of the income of homes with several tax households: variants voucher_half_of_income and voucher_all_income",
-        "fr": "de la moitié à la totalité du revenu des logements où vivent plusieurs foyers fiscaux : variantes voucher_half_of_income et voucher_all_income"
-      },
-      "source": {
-        "en": "K for the rule since 2025: one voucher by home, for the tax household of the contract",
-        "fr": "K pour la règle depuis 2025 : un chèque par logement, selon le foyer fiscal du contrat"
-      },
-      "assumption": {
-        "en": "The census does not say who holds the contract, nor who earns what. A child of 18 or less, or a student of 25 or less, is on the declaration of the parents. Homes of students alone are left out.",
-        "fr": "Le recensement ne dit ni qui a le contrat, ni qui gagne quoi. Un enfant de 18 ans ou moins, ou un étudiant de 25 ans ou moins, est sur la déclaration de ses parents. Les logements d'étudiants seuls ne sont pas comptés."
-      }
-    },
-    {
-      "name": "tax_income_year",
-      "label": {
-        "en": "Year of the tax incomes",
-        "fr": "Année des revenus fiscaux"
-      },
-      "value": 2023,
-      "unit": null,
-      "range": {
-        "en": "not tested. If ceilings do not change while incomes grow, fewer households are entitled each year",
-        "fr": "non testé. Si les plafonds ne changent pas quand les revenus augmentent, moins de ménages ont droit au chèque chaque année"
-      },
-      "source": {
-        "en": "I for the growth of each decile from 2019 to 2023 before taxes and benefits, J for prices",
-        "fr": "I pour la croissance de chaque décile de 2019 à 2023 avant impôts et prestations, J pour les prix"
-      },
-      "assumption": {
-        "en": "The voucher of 2025 depends on the incomes of 2023. Those of the years after are not known: they stay the same, and so does the scale. The disposable incomes are those of 2018.",
-        "fr": "Le chèque de 2025 dépend des revenus de 2023. Ceux des années suivantes ne sont pas connus : ils restent les mêmes, et le barème aussi. Les revenus disponibles sont ceux de 2018."
-      }
-    },
-    {
-      "name": "same_rank",
-      "label": {
-        "en": "Rank of a home by declared income, then by disposable income",
-        "fr": "Rang d'un ménage selon le revenu déclaré, puis selon le revenu disponible"
-      },
-      "value": {
-        "en": "the same in each kind of home",
-        "fr": "le même dans chaque type de logement"
-      },
-      "unit": null,
-      "range": {
-        "en": "correlation of 0.9 to 1: variant voucher_other_ranks",
-        "fr": "corrélation de 0,9 à 1 : variante voucher_other_ranks"
-      },
-      "source": {
-        "en": "H for the deciles of both incomes",
-        "fr": "H pour les déciles des deux revenus"
-      },
-      "assumption": {
-        "en": "It changes who is entitled in each tenth, not how many. See the checks on tenths 2 and 3.",
-        "fr": "Cela change qui a droit au chèque dans chaque dixième, pas combien. Voir les contrôles des 2e et 3e dixièmes."
-      }
-    },
-    {
-      "name": "tax_income_per_part",
-      "label": {
-        "en": "Tax income of a home by tax part, for the aid to buy a car",
-        "fr": "Revenu fiscal d'un ménage par part, pour l'aide à l'achat d'une voiture"
-      },
-      "value": {
-        "en": "the income of all the tax households of the home, over all their parts",
-        "fr": "le revenu de tous les foyers fiscaux du logement, divisé par toutes leurs parts"
-      },
-      "unit": null,
-      "range": {
-        "en": "a reference tax income of 85 to 95 % of the declared income, tested by the decision on cars",
-        "fr": "un revenu fiscal de référence de 85 à 95 % du revenu déclaré, testé par la décision sur les voitures"
-      },
-      "source": {
-        "en": "Q for the rule, G for the persons",
-        "fr": "Q pour la règle, G pour les personnes"
-      },
-      "assumption": {
-        "en": "An adult has 1 part, a child 0.5, or 1 from the third one, and a parent who lives alone 0.5 more. Other half parts are not counted. The incomes are those of 2023: Q asks for those of two years before the purchase. For 6 homes in 100, the census does not tell if there is a spouse or one more child: we count a child.",
-        "fr": "Un adulte a 1 part, un enfant 0,5, ou 1 à partir du troisième, et un parent qui vit seul 0,5 de plus. Les autres demi-parts ne sont pas comptées. Les revenus sont ceux de 2023 : Q demande ceux de deux ans avant l'achat. Pour 6 logements sur 100, le recensement ne dit pas s'il y a un conjoint ou un enfant de plus : nous comptons un enfant."
       }
     },
     {
@@ -1084,8 +1614,8 @@
       },
       "unit": null,
       "range": {
-        "en": "not tested. In mainland France, about 3.9 million were sent in 2025: 4.2 million less those sent overseas, by our calculation",
-        "fr": "non testé. En métropole, environ 3,9 millions ont été envoyés en 2025 : 4,2 millions moins ceux envoyés outre-mer, selon notre calcul"
+        "en": "Not tested. In mainland France, about 3.9 million were sent in 2025: 4.2 million less those sent overseas, by our calculation",
+        "fr": "Non testé. En métropole, environ 3,9 millions ont été envoyés en 2025 : 4,2 millions moins ceux envoyés outre-mer, selon notre calcul"
       },
       "source": {
         "en": "N for the number sent, L for the share of the households with a voucher overseas, G for their number",
@@ -1095,15 +1625,112 @@
         "en": "Since 2025, a part of the households must ask for it. N says that 1.3 million households entitled to it did not get it in 2025. It counts them from the 5.5 million vouchers sent before, under the former rule: see the check on this number.",
         "fr": "Depuis 2025, une partie des ménages doit le demander. N dit que 1,3 million de ménages qui y avaient droit ne l'ont pas eu en 2025. Ce nombre part des 5,5 millions de chèques envoyés avant, avec l'ancienne règle : voir le contrôle sur ce nombre."
       }
+    },
+    {
+      "name": "even_between_limits",
+      "label": {
+        "en": "Amounts between two published limits",
+        "fr": "Montants entre deux limites publiées"
+      },
+      "value": {
+        "en": "spread evenly",
+        "fr": "répartis également"
+      },
+      "unit": null,
+      "range": {
+        "en": "not tested by the build",
+        "fr": "non testée ici"
+      },
+      "source": null,
+      "assumption": {
+        "en": "The sources give limits, such as deciles, and not how the households are spread between them.",
+        "fr": "Les sources donnent des limites, comme les déciles, et non la répartition des ménages entre elles."
+      }
     }
   ],
   "checks": [
     {
       "name": {
+        "en": "Mean disposable income",
+        "fr": "Revenu disponible moyen"
+      },
+      "obtained": 38432,
+      "published": 37670.0,
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S6, figure 2, 2018",
+        "fr": "S6, figure 2, 2018"
+      },
+      "tolerance": 0.1,
+      "explanation": null,
+      "passed": true
+    },
+    {
+      "name": {
+        "en": "Mean living standard of all persons",
+        "fr": "Niveau de vie moyen de toutes les personnes"
+      },
+      "obtained": 25287,
+      "published": 25190.0,
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "R, figure 1, 2019",
+        "fr": "R, figure 1, 2019"
+      },
+      "tolerance": 0.1,
+      "explanation": null,
+      "passed": true
+    },
+    {
+      "name": {
+        "en": "Part of the total that the top fifth has",
+        "fr": "Part du total qu'a le cinquième le plus aisé"
+      },
+      "obtained": 38.3,
+      "published": 37.9,
+      "unit": {
+        "en": "%",
+        "fr": "%"
+      },
+      "source": {
+        "en": "R, figure 1, 2019",
+        "fr": "R, figure 1, 2019"
+      },
+      "tolerance": 0.1,
+      "explanation": null,
+      "passed": true
+    },
+    {
+      "name": {
+        "en": "Mean living standard of the top tenth",
+        "fr": "Niveau de vie moyen du dixième le plus aisé"
+      },
+      "obtained": 61705,
+      "published": 61080.0,
+      "unit": {
+        "en": "EUR a year",
+        "fr": "€ par an"
+      },
+      "source": {
+        "en": "S7, figure 1, 2018: not published for 2019",
+        "fr": "S7, figure 1, 2018 : non publié pour 2019"
+      },
+      "tolerance": 0.1,
+      "explanation": null,
+      "passed": true
+    },
+    {
+      "name": {
         "en": "Tax paid on motor fuels",
         "fr": "Taxe payée sur les carburants"
       },
-      "obtained": 2.9021,
+      "obtained": 2.911,
       "published": 3.1313,
       "unit": {
         "en": "bn EUR a year",
@@ -1144,7 +1771,7 @@
         "en": "Tax paid in total",
         "fr": "Taxe payée au total"
       },
-      "obtained": 4.7869,
+      "obtained": 4.7958,
       "published": 5.2,
       "unit": {
         "en": "bn EUR a year",
@@ -1163,7 +1790,7 @@
         "en": "Tax paid by household",
         "fr": "Taxe payée par ménage"
       },
-      "obtained": 163.6374,
+      "obtained": 163.9424,
       "published": 176.0,
       "unit": {
         "en": "EUR a year",
@@ -1182,7 +1809,7 @@
         "en": "Tax paid by tenth 1",
         "fr": "Taxe payée par le 1er dixième"
       },
-      "obtained": 104.9959,
+      "obtained": 90.6964,
       "published": 96.1,
       "unit": {
         "en": "EUR a year",
@@ -1201,7 +1828,7 @@
         "en": "Tax paid by tenth 2",
         "fr": "Taxe payée par le 2e dixième"
       },
-      "obtained": 124.4441,
+      "obtained": 112.6891,
       "published": 123.3,
       "unit": {
         "en": "EUR a year",
@@ -1220,7 +1847,7 @@
         "en": "Tax paid by tenth 3",
         "fr": "Taxe payée par le 3e dixième"
       },
-      "obtained": 143.7883,
+      "obtained": 135.5289,
       "published": 138.4,
       "unit": {
         "en": "EUR a year",
@@ -1239,7 +1866,7 @@
         "en": "Tax paid by tenth 4",
         "fr": "Taxe payée par le 4e dixième"
       },
-      "obtained": 158.1371,
+      "obtained": 151.4805,
       "published": 151.8,
       "unit": {
         "en": "EUR a year",
@@ -1258,7 +1885,7 @@
         "en": "Tax paid by tenth 5",
         "fr": "Taxe payée par le 5e dixième"
       },
-      "obtained": 168.4667,
+      "obtained": 165.5234,
       "published": 167.9,
       "unit": {
         "en": "EUR a year",
@@ -1277,7 +1904,7 @@
         "en": "Tax paid by tenth 6",
         "fr": "Taxe payée par le 6e dixième"
       },
-      "obtained": 173.3162,
+      "obtained": 173.9505,
       "published": 191.8,
       "unit": {
         "en": "EUR a year",
@@ -1296,7 +1923,7 @@
         "en": "Tax paid by tenth 7",
         "fr": "Taxe payée par le 7e dixième"
       },
-      "obtained": 190.1856,
+      "obtained": 193.9878,
       "published": 194.8,
       "unit": {
         "en": "EUR a year",
@@ -1315,7 +1942,7 @@
         "en": "Tax paid by tenth 8",
         "fr": "Taxe payée par le 8e dixième"
       },
-      "obtained": 190.061,
+      "obtained": 199.043,
       "published": 205.5,
       "unit": {
         "en": "EUR a year",
@@ -1334,7 +1961,7 @@
         "en": "Tax paid by tenth 9",
         "fr": "Taxe payée par le 9e dixième"
       },
-      "obtained": 195.0958,
+      "obtained": 209.165,
       "published": 241.4,
       "unit": {
         "en": "EUR a year",
@@ -1345,18 +1972,15 @@
         "fr": "S12, graphique 6, 2011"
       },
       "tolerance": 0.15,
-      "explanation": {
-        "en": "Not explained in full. Homes and their heating do not depend directly on income here (see the first assumptions), which may hide part of what these households burn. S12 describes the survey of 2011, not 2019.",
-        "fr": "Écart expliqué en partie seulement. Le logement et son chauffage ne dépendent pas directement du revenu ici (voir les hypothèses), ce qui peut masquer une partie de la consommation de ces ménages. S12 décrit l'enquête de 2011, pas l'année 2019."
-      },
-      "passed": false
+      "explanation": null,
+      "passed": true
     },
     {
       "name": {
         "en": "Tax paid by tenth 10",
         "fr": "Taxe payée par le 10e dixième"
       },
-      "obtained": 187.8833,
+      "obtained": 207.3595,
       "published": 250.3,
       "unit": {
         "en": "EUR a year",
@@ -1368,61 +1992,17 @@
       },
       "tolerance": 0.15,
       "explanation": {
-        "en": "Not explained in full. Homes and their heating do not depend directly on income here (see the first assumptions), which may hide part of what these households burn. S12 describes the survey of 2011, not 2019.",
-        "fr": "Écart expliqué en partie seulement. Le logement et son chauffage ne dépendent pas directement du revenu ici (voir les hypothèses), ce qui peut masquer une partie de la consommation de ces ménages. S12 décrit l'enquête de 2011, pas l'année 2019."
+        "en": "Not explained in full. What a household burns by square metre does not depend on its income here. S12 describes the survey of 2011, not 2019.",
+        "fr": "Écart expliqué en partie seulement. La consommation par mètre carré ne dépend pas du revenu ici. S12 décrit l'enquête de 2011, pas l'année 2019."
       },
       "passed": false
-    },
-    {
-      "name": {
-        "en": "Homes heated with gas",
-        "fr": "Logements chauffés au gaz"
-      },
-      "obtained": 10.183,
-      "published": 10.58,
-      "unit": {
-        "en": "million homes",
-        "fr": "millions de logements"
-      },
-      "source": {
-        "en": "D, sheet parc_residences, 2019",
-        "fr": "D, feuille parc_residences, 2019"
-      },
-      "tolerance": 0.1,
-      "explanation": {
-        "en": "Almost true by construction: the shares were brought to those of this source. It checks the step, not the population.",
-        "fr": "Presque vrai par construction : les parts ont été ramenées à celles de cette source. Cette comparaison vérifie l'étape, pas la population."
-      },
-      "passed": true
-    },
-    {
-      "name": {
-        "en": "Homes heated with oil or bottled gas",
-        "fr": "Logements chauffés au fioul ou au gaz en bouteille"
-      },
-      "obtained": 3.5697,
-      "published": 3.42,
-      "unit": {
-        "en": "million homes",
-        "fr": "millions de logements"
-      },
-      "source": {
-        "en": "D, sheet parc_residences, 2019",
-        "fr": "D, feuille parc_residences, 2019"
-      },
-      "tolerance": 0.1,
-      "explanation": {
-        "en": "Almost true by construction: the shares were brought to those of this source. It checks the step, not the population.",
-        "fr": "Presque vrai par construction : les parts ont été ramenées à celles de cette source. Cette comparaison vérifie l'étape, pas la population."
-      },
-      "passed": true
     },
     {
       "name": {
         "en": "Households entitled to the energy voucher in 2021",
         "fr": "Ménages ayant droit au chèque énergie en 2021"
       },
-      "obtained": 5197.0,
+      "obtained": 5303.6,
       "published": 5615.6,
       "unit": {
         "en": "thousand households",
@@ -1443,7 +2023,7 @@
         "en": "Cost of the energy voucher in 2021",
         "fr": "Coût du chèque énergie en 2021"
       },
-      "obtained": 783.5,
+      "obtained": 788.2,
       "published": 831.1,
       "unit": {
         "en": "million EUR",
@@ -1464,7 +2044,7 @@
         "en": "Mean energy voucher in 2021",
         "fr": "Chèque énergie moyen en 2021"
       },
-      "obtained": 150.8,
+      "obtained": 148.6,
       "published": 148.0,
       "unit": {
         "en": "EUR a year",
@@ -1504,7 +2084,7 @@
         "en": "Households of tenth 2 entitled to the energy voucher in 2021",
         "fr": "Ménages du 2e dixième ayant droit au chèque énergie en 2021"
       },
-      "obtained": 73.4,
+      "obtained": 74.5,
       "published": 59.9,
       "unit": {
         "en": "% of the households",
@@ -1516,8 +2096,8 @@
       },
       "tolerance": 0.15,
       "explanation": {
-        "en": "Known error, not corrected. In a kind of home, the declared and the disposable incomes give the same order here. In real life benefits change it, so that vouchers go beyond tenth 2. With a correlation of 0.9 between the two orders, this figure would be 57 %. The published one is itself the result of a model.",
-        "fr": "Erreur connue, non corrigée. Dans un type de logement, le revenu déclaré et le revenu disponible donnent ici le même ordre. En réalité, les prestations le changent, et des chèques vont au-delà du 2e dixième. Avec une corrélation de 0,9 entre les deux ordres, ce chiffre serait de 57 %. Le chiffre publié est lui-même le résultat d'un modèle."
+        "en": "Known error, not corrected. In a kind of home, the declared and the disposable incomes give the same order here. In real life benefits change it, so that vouchers go beyond tenth 2. With a correlation of 0.9 between the two orders, this figure would be 59%. The published one is itself the result of a model.",
+        "fr": "Erreur connue, non corrigée. Dans un type de logement, le revenu déclaré et le revenu disponible donnent ici le même ordre. En réalité, les prestations le changent, et des chèques vont au-delà du 2e dixième. Avec une corrélation de 0,9 entre les deux ordres, ce chiffre serait de 59 %. Le chiffre publié est lui-même le résultat d'un modèle."
       },
       "policy": "energy_voucher",
       "passed": false
@@ -1539,8 +2119,8 @@
       },
       "tolerance": 0.15,
       "explanation": {
-        "en": "Known error, not corrected. In a kind of home, the declared and the disposable incomes give the same order here. In real life benefits change it, so that vouchers go beyond tenth 2. With a correlation of 0.9 between the two orders, this figure would be 23 %. The published one is itself the result of a model.",
-        "fr": "Erreur connue, non corrigée. Dans un type de logement, le revenu déclaré et le revenu disponible donnent ici le même ordre. En réalité, les prestations le changent, et des chèques vont au-delà du 2e dixième. Avec une corrélation de 0,9 entre les deux ordres, ce chiffre serait de 23 %. Le chiffre publié est lui-même le résultat d'un modèle."
+        "en": "Known error, not corrected. In a kind of home, the declared and the disposable incomes give the same order here. In real life benefits change it, so that vouchers go beyond tenth 2. With a correlation of 0.9 between the two orders, this figure would be 30%. The published one is itself the result of a model.",
+        "fr": "Erreur connue, non corrigée. Dans un type de logement, le revenu déclaré et le revenu disponible donnent ici le même ordre. En réalité, les prestations le changent, et des chèques vont au-delà du 2e dixième. Avec une corrélation de 0,9 entre les deux ordres, ce chiffre serait de 30 %. Le chiffre publié est lui-même le résultat d'un modèle."
       },
       "policy": "energy_voucher",
       "passed": false
@@ -1550,7 +2130,7 @@
         "en": "Mean energy voucher in 2025",
         "fr": "Chèque énergie moyen en 2025"
       },
-      "obtained": 149.5,
+      "obtained": 147.9,
       "published": 151.43,
       "unit": {
         "en": "EUR a year",
@@ -1570,7 +2150,7 @@
         "en": "Households entitled to the energy voucher in 2025",
         "fr": "Ménages ayant droit au chèque énergie en 2025"
       },
-      "obtained": 5115.4,
+      "obtained": 5107.2,
       "published": 5228.5,
       "unit": {
         "en": "thousand households",
@@ -1591,7 +2171,7 @@
         "en": "Losers in tenth 1 with a carbon tax of 100 EUR/tCO2 and every voucher doubled",
         "fr": "Perdants du 1er dixième avec une taxe carbone à 100 €/tCO2 et un chèque énergie doublé"
       },
-      "obtained": 28.6,
+      "obtained": 21.8,
       "published": 24.6,
       "unit": {
         "en": "% of the households",
@@ -1603,41 +2183,111 @@
       },
       "tolerance": 0.12195121951219512,
       "explanation": {
-        "en": "Known error, not corrected. Here every type of household of a tenth has the same tax incomes. fr-households-2019 gives them by number of persons, tenure and age. The tolerance is 3 points.",
-        "fr": "Erreur connue, non corrigée. Ici, tous les types de ménages d'un dixième ont les mêmes revenus fiscaux. fr-households-2019 les donne selon le nombre de personnes, le statut d'occupation et l'âge. La tolérance est de 3 points."
+        "en": "Known gap: fr-households-2019 has no link between income and heating. With the link chosen here, fewer homes of tenth 1 have gas, so fewer lose. Without it, it would be 24%. No published figure says which one is right. The tolerance is 3 points.",
+        "fr": "Écart connu : fr-households-2019 n'a pas de lien entre le revenu et le chauffage. Avec le lien choisi ici, moins de ménages du 1er dixième ont le gaz, donc moins sont perdants. Sans lui, ce chiffre serait de 24 %. Aucun chiffre publié ne dit lequel est juste. La tolérance est de 3 points."
       },
       "policy": "energy_voucher",
       "ours": true,
-      "passed": false
+      "passed": true
     }
   ],
   "warnings": [
     {
-      "en": "The years are mixed: cars and kilometres from May 2018 to April 2019, energy at home in 2019, income in 2018, homes from 2021 to 2025 with the heating energies of 2019.",
-      "fr": "Les années sont mêlées : voitures et kilomètres de mai 2018 à avril 2019, énergie du logement en 2019, revenus de 2018, logements de 2021 à 2025 avec les énergies de chauffage de 2019."
+      "en": "The years are mixed: cars and kilometres from May 2018 to April 2019, energy at home, heating and living standards of 2019, homes of the census of 2020, tax incomes of 2023.",
+      "fr": "Les années sont mêlées : voitures et kilomètres de mai 2018 à avril 2019, énergie du logement, chauffage et niveaux de vie de 2019, logements du recensement de 2020, revenus fiscaux de 2023."
     },
     {
       "en": "Mainland France only. Motorcycles are not counted.",
       "fr": "France métropolitaine seulement. Les deux-roues motorisés ne sont pas comptés."
     },
     {
-      "en": "Tenths 9 and 10 pay less here than in a published study (S12): do not conclude on them.",
-      "fr": "Les 9e et 10e dixièmes paient ici moins que dans une étude publiée (S12) : ne tirez pas de conclusion à leur sujet."
+      "en": "Tenth 10 pays less here than in a published study (S12): do not conclude on it.",
+      "fr": "Le 10e dixième paie ici moins que dans une étude publiée (S12) : ne tirez pas de conclusion à son sujet."
     },
     {
-      "en": "No public file gives both the income and the heating of a household: here, heating does not depend directly on income. Do not conclude on the two together.",
-      "fr": "Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage : ici, le chauffage ne dépend pas directement du revenu. Ne tirez pas de conclusion sur les deux à la fois."
+      "en": "No public file gives both the income and the heating of a household: the link between them is an assumption, with its range. Its strength was chosen with the budget survey of 2017 in view (Q), so this survey no longer checks the result.",
+      "fr": "Aucun fichier public ne donne à la fois le revenu et le chauffage d'un ménage : le lien entre les deux est une hypothèse, avec sa fourchette. Sa force a été choisie en regardant l'enquête Budget de famille 2017 (Q), qui ne vérifie donc plus le résultat."
     },
     {
-      "en": "Energy voucher: in a tenth, all types of households have the same tax incomes. Do not conclude on who is entitled to it by car, home or heating.",
-      "fr": "Chèque énergie : dans un dixième, tous les types de ménages ont les mêmes revenus fiscaux. Ne concluez pas sur ceux qui y ont droit selon la voiture, le logement ou le chauffage."
+      "en": "Energy voucher: no table gives the tax income of a household with its car, home or heating. Do not conclude on who is entitled to it by one of them.",
+      "fr": "Chèque énergie : aucun tableau ne donne le revenu fiscal d'un ménage avec sa voiture, son logement ou son chauffage. Ne concluez pas sur ceux qui y ont droit selon l'un d'eux."
     },
     {
-      "en": "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a calculation every 10 EUR, the effect of a move of 50 to 250 EUR is right to within 20,000 households and 1.3 million EUR. This is on top of the range.",
-      "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à un calcul tous les 10 €, l'effet d'un déplacement de 50 à 250 € est juste à 20 000 ménages et 1,3 million d'euros près. Cette erreur s'ajoute à la fourchette."
+      "en": "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a table four times larger, the effect of a move of 50 to 250 EUR is right to within 3,000 households and 0.3 million EUR. That is the calculation alone: with another reasonable way to spread incomes between the published deciles, the same moves concern from 1% more to 6% fewer households. This is on top of the range.",
+      "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à une table quatre fois plus grande, l'effet d'un déplacement de 50 à 250 € est juste à 3 000 ménages et 0,3 million d'euros près. C'est la précision du calcul seul : avec une autre façon raisonnable de répartir les revenus entre les déciles publiés, les mêmes déplacements concernent de 1 % de ménages en plus à 6 % en moins. Cette erreur s'ajoute à la fourchette."
     }
   ],
   "values": {
+    "family": {
+      "man alone": {
+        "en": "man alone",
+        "fr": "homme seul"
+      },
+      "woman alone": {
+        "en": "woman alone",
+        "fr": "femme seule"
+      },
+      "couple": {
+        "en": "couple without children",
+        "fr": "couple sans enfant"
+      },
+      "couple with children": {
+        "en": "couple with children",
+        "fr": "couple avec enfants"
+      },
+      "one parent": {
+        "en": "one parent",
+        "fr": "famille monoparentale"
+      },
+      "other": {
+        "en": "other",
+        "fr": "autre"
+      }
+    },
+    "age_band": {
+      "under 30": {
+        "en": "under 30",
+        "fr": "moins de 30 ans"
+      },
+      "30 to 39": {
+        "en": "30 to 39",
+        "fr": "30 à 39 ans"
+      },
+      "40 to 49": {
+        "en": "40 to 49",
+        "fr": "40 à 49 ans"
+      },
+      "50 to 59": {
+        "en": "50 to 59",
+        "fr": "50 à 59 ans"
+      },
+      "60 to 74": {
+        "en": "60 to 74",
+        "fr": "60 à 74 ans"
+      },
+      "75 or more": {
+        "en": "75 or more",
+        "fr": "75 ans ou plus"
+      }
+    },
+    "tenure": {
+      "owner": {
+        "en": "owner",
+        "fr": "propriétaire"
+      },
+      "social tenant": {
+        "en": "social tenant",
+        "fr": "locataire du parc social"
+      },
+      "private tenant": {
+        "en": "private tenant",
+        "fr": "locataire du parc privé"
+      },
+      "free of charge": {
+        "en": "free of charge",
+        "fr": "logé gratuitement"
+      }
+    },
     "dwelling": {
       "house": {
         "en": "house",
@@ -1657,9 +2307,17 @@
         "en": "heating oil or bottled gas",
         "fr": "fioul ou gaz en bouteille"
       },
-      "other": {
-        "en": "other",
-        "fr": "autre"
+      "electricity": {
+        "en": "electricity",
+        "fr": "électricité"
+      },
+      "district": {
+        "en": "district heating",
+        "fr": "chauffage urbain"
+      },
+      "wood or other": {
+        "en": "wood or other",
+        "fr": "bois ou autre"
       }
     },
     "surface_band": {
@@ -1694,7 +2352,6 @@
     }
   },
   "energy_voucher": {
-    "highest_ceiling": 20000,
     "not_by": [
       "cars",
       "dwelling",
@@ -1702,15 +2359,15 @@
       "surface_band"
     ],
     "precision": {
-      "en": "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a calculation every 10 EUR, the effect of a move of 50 to 250 EUR is right to within 20,000 households and 1.3 million EUR. This is on top of the range.",
-      "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à un calcul tous les 10 €, l'effet d'un déplacement de 50 à 250 € est juste à 20 000 ménages et 1,3 million d'euros près. Cette erreur s'ajoute à la fourchette."
+      "en": "Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. Compared with a table four times larger, the effect of a move of 50 to 250 EUR is right to within 3,000 households and 0.3 million EUR. That is the calculation alone: with another reasonable way to spread incomes between the published deciles, the same moves concern from 1% more to 6% fewer households. This is on top of the range.",
+      "fr": "Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Par rapport à une table quatre fois plus grande, l'effet d'un déplacement de 50 à 250 € est juste à 3 000 ménages et 0,3 million d'euros près. C'est la précision du calcul seul : avec une autre façon raisonnable de répartir les revenus entre les déciles publiés, les mêmes déplacements concernent de 1 % de ménages en plus à 6 % en moins. Cette erreur s'ajoute à la fourchette."
     }
   },
   "output": {
     "file": "data.parquet",
-    "sha256": "adc887a21825b1aba01dda78f86156640d4c8d4d8ba91ec11c8b8a8a6417ab54",
-    "rows": 185123,
-    "households": 29253125,
+    "sha256": "c3966bbb1e15839aa4d6902c1062ba3f00df1e840a9a96cb456cad47154e5f4c",
+    "rows": 200000,
+    "households": 29253120,
     "unit": "household"
   }
 }
