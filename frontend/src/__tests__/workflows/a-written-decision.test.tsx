@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { Decision, WrittenDecision } from "@/api/types";
+import { say } from "@/language";
 import { newScenario } from "@/utils/scenario";
 import { loadScenario, storeScenario } from "@/utils/storage";
 import { type Draft, emptyDecision } from "@/utils/written-decision";
@@ -88,6 +89,36 @@ describe("a decision kept in a scenario", () => {
     await scenarios(/^Mine/);
     await waitFor(() => { expect(priceOf(own()[0])).toBe(15000); });
   });
+});
+
+it("a copy takes the place of its original in the run, with its aid, and gives it back", async () => {
+  await openApp("#policies");
+  await click("Aid for a purchase");
+  await click("Add Aid: solar panels");
+  await click(/^Step 3/);
+  const cheaper = async (value: string) => {
+    await click("Copy Solar panels");
+    type("Price", value);
+    type("Source: Price", "A quote");
+    await keep();
+  };
+  const inRun = () => {
+    const { policies, settings } = loadScenario()!;
+    return { on: settings.decisions, aids: policies.map(({ name, parameters }) => [say(name), parameters.decision, parameters.changes]) };
+  };
+  const changes = { small_aid: 1000, large_aid: 1000 };
+
+  await cheaper("8000");
+  expect(main()).toHaveTextContent("It replaces “Solar panels” in this run, with its aid.");
+  expect(inRun()).toEqual({ on: ["solar_panels_2"], aids: [["Aid: solar panels (copy)", "solar_panels_2", changes]] });
+  expect(screen.getByRole("checkbox", { name: "Solar panels" })).not.toBeChecked();
+
+  // Another copy takes the place of the first one
+  await cheaper("7000");
+  expect(inRun()).toMatchObject({ on: ["solar_panels_3"], aids: [["Aid: solar panels (copy)", "solar_panels_3", changes]] });
+
+  await userEvent.click(screen.getByRole("checkbox", { name: "Solar panels" }));
+  expect(inRun()).toEqual({ on: ["solar_panels"], aids: [["Aid: solar panels", "solar_panels", changes]] });
 });
 
 describe("what is typed about a decision", () => {

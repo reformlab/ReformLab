@@ -235,6 +235,21 @@ export const isComplete = ({ who, options = [], values, variants = [] }: Draft):
     .some((value) => value === null || (value instanceof Object && Object.values(value).includes(null)));
 
 /**
+ * Whether two decisions are the same purchase, as a copy and its original: they give the same thing, and who has not
+ * chosen in one has not chosen in the other. With both, the same households would choose twice.
+ */
+export function samePurchase(one: WrittenDecision, other: WrittenDecision): boolean {
+  const [given, givenByOther] = [one, other].map((written) => {
+    const { options = [], ways = [] } = written as Draft & { ways?: { options: WrittenOption[] }[] };
+    return [...options, ...ways.flatMap((way) => way.options)].flatMap(({ sets = {} }) => Object.keys(sets));
+  });
+  return given.filter((column) => givenByOther.includes(column)).some((column) => {
+    const [who, whoOther] = [one, other].map((written) => (written as Draft).who?.[column]);
+    return !Array.isArray(who) || !Array.isArray(whoOther) || who.some((value) => whoOther.includes(value));
+  });
+}
+
+/**
  * What households decide before this decision, from the first to the last: the decisions that fill the columns it reads,
  * and what comes before these. A copy fills the same column as its original: the first of `all` counts. `after` stops a
  * circle: the server refuses it.

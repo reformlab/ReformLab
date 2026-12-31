@@ -3,9 +3,9 @@
 /** What households can decide, and the aid that a policy gives for it: who can take part, and each value in words. */
 
 import type { Amount, Decision, InvestmentParameter, Numbers, Payer, Policy, PopulationLibraryItem, Template } from "@/api/types";
-import { both, say, t } from "@/language";
+import { both, say, t, type Written } from "@/language";
 import { formatExact, formatRate } from "@/utils/formatters";
-import { takenBefore } from "@/utils/written-decision";
+import { type Draft, takenBefore } from "@/utils/written-decision";
 
 export const PURCHASE_AID = "purchase_aid";
 export const PAYERS: readonly Payer[] = ["state", "energy_suppliers"];
@@ -77,6 +77,8 @@ export function whyNotAided(decision: Decision, changes: AidChanges, decisions: 
 /** "Aide : panneaux solaires", from "Panneaux solaires". */
 export const uncapital = (name: string): string => (/^\p{Lu}\p{Ll}/u.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name);
 
+const aidName = (decision: Written) => both(() => t.decisions.aidFor(uncapital(say(decision))));
+
 /**
  * The aid of the server, once for each decision that has a price or an aid to change: this is what the list of policies
  * shows. The values of its example are kept for the decision that they are about.
@@ -89,13 +91,20 @@ export function withAids(templates: Template[], decisions: Decision[], populatio
     return eachDecision(decisions, populationId).map((decision): Template => ({
       ...template,
       id: `aid-${decision.id}`,
-      name: both(() => t.decisions.aidFor(uncapital(say(decision.name)))),
+      name: aidName(decision.name),
       description: both(() => t.decisions.about(uncapital(say(decision.who)), decision.options.map(optionText).join(" / "))),
       default_policy: { rate_schedule: {}, decision: decision.id, changes: start(decision.id)?.default_policy.changes ?? {} },
       decision,
     }));
   });
 }
+
+/** The same aid for a copy of its decision, which can have lost some options. */
+export const aidOf = (policy: Policy, { id, name, values }: Draft): Policy => {
+  const known = new Set(values.map((value) => value.name));
+  const changes = Object.fromEntries(Object.entries((policy.parameters.changes ?? {}) as AidChanges).filter(([changed]) => known.has(changed)));
+  return { ...policy, name: aidName(name), parameters: { ...policy.parameters, decision: id, changes } };
+};
 
 /** "Voiture neuve, électrique", or the name alone when there is one market. */
 export const optionText = ({ way, name }: Decision["options"][number]): string => (way ? `${say(way)}, ${say(name)}` : say(name));

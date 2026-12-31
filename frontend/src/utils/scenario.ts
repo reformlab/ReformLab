@@ -6,11 +6,12 @@ import type { Decision, GroupColumnsResponse, Policy, PopulationLibraryItem, Run
 import { example } from "@/data/example";
 import { both, say, t, type Written } from "@/language";
 import type { RunSettings, Scenario } from "@/types/workspace";
-import { type AidChanges, decidedIn, decisionOf, findDecision, isAid, whyNotAided, whyNotDecided } from "@/utils/decisions";
+import { type AidChanges, aidOf, decidedIn, decisionOf, findDecision, isAid, whyNotAided, whyNotDecided } from "@/utils/decisions";
 import {
   changesOf, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
 } from "@/utils/policies";
 import { missingColumns } from "@/utils/results-kept";
+import { type Draft, samePurchase } from "@/utils/written-decision";
 
 const MAX_YEARS = 50;
 
@@ -77,6 +78,26 @@ export function changed(scenario: Scenario, change: ScenarioChange, templates: T
       ? policies.length > 0 && (scenario.savedSet === null || !sameValues(policies, scenario.savedSet.policies))
       : scenario.policiesChanged,
     lastRunId: null,
+  };
+}
+
+/** The decisions of a run that are the same purchase as this one. */
+const rivalsOf = (written: WrittenDecision, taken: string[], decisions: Decision[]): Decision[] =>
+  taken.flatMap((id) => decisions.find((decision) => decision.id === id && id !== written.id && samePurchase(decision.written, written)) ?? []);
+
+/** What changes when the user turns a decision on: it takes the place of the same purchase, a copy for example, and its aid. */
+export function turnedOn({ policies, settings }: Scenario, written: Draft, decisions: Decision[]) {
+  const replaced = rivalsOf(written, [...new Set([...policies.filter(isAid).map(decisionOf), ...settings.decisions])], decisions);
+  const ids = replaced.map(({ id }) => id);
+  const aided = policies.find((policy) => isAid(policy) && ids.includes(decisionOf(policy)));
+  const alone = !policies.some((policy) => isAid(policy) && decisionOf(policy) === written.id);
+  return {
+    replaced,
+    withAid: aided !== undefined && alone,
+    change: {
+      ...(aided && alone ? { policies: policies.map((policy) => (policy === aided ? aidOf(policy, written) : policy)) } : {}),
+      settings: { ...settings, decisions: [...new Set([...settings.decisions.filter((id) => !ids.includes(id)), written.id])] },
+    },
   };
 }
 
@@ -206,6 +227,8 @@ export function whyNoRun(scenario: Scenario, known: Known): string[] {
     .filter((decision) => decision && decision.first_year !== null && startYear < decision.first_year);
   const unsuited = whyNotThisPopulation(policies, populationId, known.populations, known.decisions);
   const undecided = unsuited ? null : whyNotTaken(taken, populationId, known.populations, known.decisions);
+  const twice = taken.map((id) => findDecision(id, known.decisions, populationId))
+    .map((decision) => decision && [decision, ...rivalsOf(decision.written, taken, known.decisions)]).find((same) => same && same.length > 1);
   const missing = keep === "groups" && known.groupColumns ? missingColumns(groupBy, known.groupColumns) : [];
   return [
     ...(policies.length === 0 ? [t.whyNoRun.noPolicy] : []),
@@ -214,6 +237,7 @@ export function whyNoRun(scenario: Scenario, known: Known): string[] {
     ...(populationIsGone(scenario, known.populations) ? [t.whyNoRun.populationGone] : []),
     ...(unsuited ? [t.whyNoRun.otherPopulation(unsuited)] : []),
     ...(undecided ? [t.whyNoRun.turnOff(undecided)] : []),
+    ...(twice ? [t.whyNoRun.twice(listText(twice.map(({ name }) => t.quoted(say(name)))))] : []),
     ...(startYear > endYear ? [t.whyNoRun.yearsReversed] : []),
     ...(endYear - startYear >= MAX_YEARS ? [t.whyNoRun.tooManyYears(MAX_YEARS)] : []),
     ...late.map((decision) => t.whyNoRun.decidedFrom(say(decision!.name), decision!.first_year!)),

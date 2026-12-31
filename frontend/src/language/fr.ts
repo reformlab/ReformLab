@@ -20,6 +20,7 @@ export const fr: Texts = {
   and: " et ",
   or: " ; ou ",
   colon: " : ",
+  quoted: (name) => `« ${name} »`,
   to: (low, high) => `de ${low} à ${high}`,
   series: (first, last) => `${first} à ${last}`,
   range: (low, high, between = " ") => `de ${low}${between}à ${high}`,
@@ -377,6 +378,7 @@ export const fr: Texts = {
     noAid: (name) => `« ${name} » ne change encore rien : donnez une aide ou un prix à l'étape 1.`,
     turnOff: (why) => `${why} Désactivez-la ici, ou choisissez une autre population à l'étape 2.`,
     aidFromLaw: "Sans taxe carbone parmi les politiques, comparez avec la loi actuelle : ce que les ménages décident part d'elle.",
+    twice: (names) => `${names} sont le même achat : les ménages choisiraient deux fois. Désactivez l'une d'elles, ou retirez son aide.`,
     decidedFrom: (name, year) => `« ${name} » est simulée à partir de ${year} : changez la première année, ou désactivez-la.`,
   },
 
@@ -435,6 +437,7 @@ export const fr: Texts = {
     changeInStep1: "Changer ces valeurs à l'étape 1",
     costs: "Ce que coûte chaque option",
     write: "Écrire une décision",
+    replaces: (names, aid) => `Elle remplace ${names} dans cette simulation${aid ? ", avec son aide" : ""}.`,
     withDraft: (name) => `${name} (brouillon)`,
     edit: (name) => `Modifier ${name}`,
     editIt: "Modifier",

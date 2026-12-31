@@ -34,6 +34,7 @@ export const en = {
   and: " and ",
   or: "; or ",
   colon: ": ",
+  quoted: (name: string) => `“${name}”`,
   to: (low: string, high: string) => `${low} to ${high}`,
   /** Numbers in a row. */
   series: (first: number, last: number) => `${first} to ${last}`,
@@ -396,6 +397,7 @@ export const en = {
     noAid: (name: string) => `“${name}” changes nothing yet: give an aid or a price in step 1.`,
     turnOff: (why: string) => `${why} Turn it off here, or choose another population in step 2.`,
     aidFromLaw: "Without a carbon tax among the policies, compare with today's law: what households decide starts from it.",
+    twice: (names: string) => `${names} are the same purchase: households would choose twice. Turn off one of them, or remove its aid.`,
     decidedFrom: (name: string, year: number) =>
       `“${name}” is simulated from ${year} on: change the first year, or turn it off.`,
   },
@@ -457,6 +459,7 @@ export const en = {
     changeInStep1: "Change these values in step 1",
     costs: "What each option costs",
     write: "Write a decision",
+    replaces: (names: string, aid: boolean) => `It replaces ${names} in this run${aid ? ", with its aid" : ""}.`,
     withDraft: (name: string) => `${name} (draft)`,
     edit: (name: string) => `Change ${name}`,
     editIt: "Change",

@@ -44,6 +44,17 @@ describe("whyNoRun", () => {
       .toContain("“Car” is simulated from 2023 on: change the first year, or turn it off.");
   });
 
+  it("says when the same households would choose the same purchase twice", () => {
+    const solar = DECISIONS.find(({ id }) => id === "solar_panels")!;
+    const copy = { ...solar, id: "copy", name: "Copy", written: { ...solar.written, id: "copy" } };
+    const renters = { ...copy, id: "sold", name: "Sold", written: { ...copy.written, id: "sold", who: { panels: ["large"] } } };
+    const decisions = [solar, copy, renters].map((one) => ({ ...one, populations: ["made-up-100"], problems: {} }));
+    expect(whyNoRun(settings({ decisions: ["solar_panels", "copy"] }), { ...NOTHING_KNOWN, decisions }))
+      .toEqual(["“Solar panels” and “Copy” are the same purchase: households would choose twice. Turn off one of them, or remove its aid."]);
+    // Those who already have panels are others than those who have none
+    expect(whyNoRun(settings({ decisions: ["solar_panels", "sold"] }), { ...NOTHING_KNOWN, decisions })).toEqual([]);
+  });
+
   it("limits the number of years", () => {
     const century = { ...POLICY, rate_schedule: Object.fromEntries(Array.from({ length: 100 }, (_, i) => [2026 + i, 50])) };
     expect(whyNoRun({ ...settings({ endYear: 2076 }), policies: [century] }, NOTHING_KNOWN)).toEqual(["A run covers 50 years at most."]);
