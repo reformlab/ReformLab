@@ -127,16 +127,23 @@ class Outcome(TwoPaths):
     """What some decisions give over the years: the two paths, the model that gives them, and ``kind``.
 
     ``changed`` is what the policies change. The model follows one household of each kind: ``kind`` is the one
-    of each household of the population, see ``InvestmentRun._outcome``.
+    of each household of the population, and ``burnt`` the energy of each kind before any choice, see
+    ``InvestmentRun._outcome``.
     """
 
     model: Model
     changed: Policies
     kind: np.ndarray
+    burnt: Mapping[str, np.ndarray]
 
-    def energy(self, path: Path, year: int) -> dict[str, np.ndarray]:
-        """Return the energy that each household of the population can expect to burn in a year."""
-        return {name: burnt[self.kind] for name, burnt in self.model.energy(path.situations[year]).items()}
+    def scales(self, path: Path, year: int) -> Scale:
+        """Return what the energy of each household of the population is multiplied by in a year."""
+        now = self.model.energy(path.situations[year])
+        return {
+            name: np.divide(now[name], before, out=np.ones(len(before)), where=before != 0)[self.kind]
+            for name, before in self.burnt.items()
+            if name in now
+        }
 
 
 @dataclass(frozen=True)
@@ -235,18 +242,23 @@ class InvestmentRun:
     def _outcome(self, decisions: Sequence[Decision]) -> Outcome:
         """Follow the households under the law, then under the policies.
 
-        Those that the decisions cannot tell apart are followed as one, with the sum of their weights. The
-        carbon tax cannot tell them apart either: what it adds to a price depends on the tenth only.
+        Those that the decisions cannot tell apart are followed as one, with the sum of their weights and
+        the mean of their energy: see ``_about``. The carbon tax cannot tell them apart either: what it adds
+        to a price depends on the tenth only.
         """
         changed = self._changed(decisions)
         columns, after = (columns_read(self.population, some) for some in (decisions, changed))
         # Policies can move the limits of a class, or make an aid depend on another column
         made = {name for decision in changed for name in decision.classes}
         classes = {name: of for name, of in after.items() if name in made or name not in columns}
-        first, kind = alike([of[name] for of in (columns, classes) for name in sorted(of)])
-        weight = np.bincount(kind, household_weights(self.population))
         energies = [name for name in self.population.column_names if name.startswith("energy_")]
-        of_each_kind = {name: column[first] for name, column in columns.items()}
+        about = {name: _about(of) if name in energies else of for name, of in columns.items()}
+        first, kind = alike([of[name] for of in (about, classes) for name in sorted(of)])
+        households = household_weights(self.population)
+        weight = np.bincount(kind, households)
+        read = [name for name in energies if name in columns]
+        burnt = {name: np.bincount(kind, households * columns[name]) / weight for name in read}
+        of_each_kind = {name: burnt.get(name, column[first]) for name, column in columns.items()}
         model = Model(decisions, of_each_kind, weight, energies)
         added = {
             year: {column: price[first] for column, price in prices.items()}
@@ -254,7 +266,7 @@ class InvestmentRun:
         }
         policies = Policies(added, changed, {name: of[first] for name, of in classes.items()})
         law = model.follow(self.years, policies)
-        return Outcome(law, model.follow(self.years, policies, law), weight, model, policies, kind)
+        return Outcome(law, model.follow(self.years, policies, law), weight, model, policies, kind, burnt)
 
     @cached_property
     def _variants(self) -> list[tuple[Mapping[str, Any], Outcome]]:
@@ -273,19 +285,7 @@ class InvestmentRun:
 
     def _scales(self, outcome: Outcome, path: Path) -> dict[int, Scale]:
         """Return what the energy of each household is multiplied by, each year."""
-
-        def scale(column: str, burnt: np.ndarray) -> np.ndarray:
-            before = self.population.column(column).to_numpy()
-            return np.asarray(np.divide(burnt, before, out=np.ones(len(burnt)), where=before != 0))
-
-        return {
-            year: {
-                column: scale(column, burnt)
-                for column, burnt in outcome.energy(path, year).items()
-                if column in self.population.column_names
-            }
-            for year in self.years
-        }
+        return {year: outcome.scales(path, year) for year in self.years}
 
     def adapters(self, adapter: ComputationAdapter) -> tuple[InvestmentAdapter, InvestmentAdapter]:
         """Return the adapter that computes the policies, then the one for today's law."""
@@ -471,6 +471,16 @@ class InvestmentRun:
             ),
             "is_default": False,
         }
+
+
+def _about(burnt: np.ndarray) -> np.ndarray:
+    """Round amounts to two digits: those of households followed as one are within 10 % of each other.
+
+    In a table of 200,000 households, each one burns its own amount. Followed one by one, they take ten times
+    the memory for the same results.
+    """
+    unit = 10.0 ** (np.floor(np.log10(np.where(burnt > 0, burnt, 1))) - 1)
+    return np.asarray(np.round(burnt / unit) * unit)
 
 
 def columns_read(population: pa.Table, decisions: Sequence[Decision]) -> dict[str, np.ndarray]:
