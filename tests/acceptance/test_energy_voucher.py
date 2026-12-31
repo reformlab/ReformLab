@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -12,7 +12,6 @@ from fastapi.testclient import TestClient
 
 import reformlab.server.dependencies as deps
 from reformlab.server.routes.indicators import _about_vouchers
-from tests.server.test_results import RUN
 
 # Ten thousand households. Their vouchers, read by hand in the scale of 2025: 194, 176, 76 and 0 EUR
 _TABLE = """\
@@ -266,7 +265,7 @@ def test_a_ceiling_of_another_policy_says_nothing_of_the_vouchers() -> None:
     def said(policy_type: str) -> Any:
         changed = {"policy_type": policy_type, "parameters": {"changes": {"ceiling_rent": 500}}}
         voucher = {"policy_type": "energy_voucher", "parameters": {"changes": {}}}
-        return _about_vouchers(recipe, replace(RUN, policies=[voucher, changed]))["precision"]
+        return _about_vouchers(recipe, SimpleNamespace(policies=[voucher, changed]))["precision"]
 
     assert said("energy_voucher") == recipe["energy_voucher"]["precision"]
     assert said("rent_aid") is None
