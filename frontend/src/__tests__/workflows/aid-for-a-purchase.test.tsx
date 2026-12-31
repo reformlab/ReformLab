@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 
 import type { Decision, Offer, WrittenDecision } from "@/api/types";
+import { loadScenario } from "@/utils/storage";
 import aidAnswers from "../fixtures/aid-answers.json";
 import aidRun from "../fixtures/aid-run.json";
 import serverAnswers from "../fixtures/server-answers.json";
@@ -172,7 +173,7 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
   expect(screen.getByRole("checkbox", { name: "Solar panels" })).not.toBeChecked();
   await click("Give an aid: Panels or balcony kit");
   type("Balcony kit, Aid of the State", "200");
-  expect(shown).toEqual(["decision-solar_panels_2", "Aid: panels or balcony kit"]); // on a phone, both are far down
+  expect(shown).toEqual([`decision-${loadScenario()!.ownDecisions[0].id}`, "Aid: panels or balcony kit"]); // on a phone, both are far down
   await click(/^Step 3/);
   answer({ "POST /api/runs": aidAnswers["GET /api/results/run-1"] });
   await click("Run the simulation");

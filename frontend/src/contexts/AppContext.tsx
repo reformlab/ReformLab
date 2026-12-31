@@ -53,8 +53,8 @@ interface AppState extends Place {
   changeScenario: (change: ScenarioChange) => void;
   /** Everything else. A function gets the scenario as it is now: for an answer that comes late. */
   setScenario: (next: Scenario | ((now: Scenario) => Scenario)) => void;
-  /** Do something that replaces what the user made, after a question if it is saved nowhere. */
-  replace: (what: Made[], action: () => void) => void;
+  /** Do something that replaces what the user made, or `what` of it, after a question if it is saved nowhere. */
+  replace: (action: () => void, what?: Made[]) => void;
   /** The action that waits for the answer to this question, and what it loses. */
   replacing: Replacing | null;
   setReplacing: (replacing: Replacing | null) => void;
@@ -142,8 +142,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const [replacing, setReplacing] = useState<Replacing | null>(null);
-  const replace = useCallback((what: Made[], action: () => void) => {
-    const lost = notSaved(scenario, savedScenarios).filter((made) => what.includes(made));
+  const replace = useCallback((action: () => void, what?: Made[]) => {
+    const lost = notSaved(scenario, savedScenarios).filter((made) => !what || what.includes(made));
     if (lost.length > 0) setReplacing({ lost, action });
     else action();
   }, [scenario, savedScenarios]);

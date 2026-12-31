@@ -201,7 +201,7 @@ export function PoliciesStageScreen() {
           onClose={() => { setDialog(null); }}
           onOpen={(name) => {
             setDialog(null);
-            replace(["policies"], () => void openSet(name));
+            replace(() => void openSet(name), ["policies"]);
           }}
         />
       ) : null}

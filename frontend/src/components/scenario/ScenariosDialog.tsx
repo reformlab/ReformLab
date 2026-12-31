@@ -38,7 +38,7 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
 
   function open(next: Scenario, step: "policies" | "run") {
     onClose();
-    replace(["policies", "decisions"], () => {
+    replace(() => {
       setScenario(next);
       navigateTo(step);
     });
@@ -50,7 +50,7 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
         <label htmlFor="scenario-name" className="font-medium text-slate-700">{t.scenarios.name}</label>
         <div className="flex gap-2">
           <Input id="scenario-name" value={name} onChange={(event) => { setName(event.target.value); }} />
-          <Button type="submit" size="sm" disabled={!trimmed || (scenario.policies.length === 0 && scenario.ownDecisions.length === 0)}>{taken ? t.scenarios.replace : t.save}</Button>
+          <Button type="submit" size="sm" disabled={!trimmed || (scenario.policies.length === 0 && scenario.ownDecisions.length === 0 && !scenario.drafts)}>{taken ? t.scenarios.replace : t.save}</Button>
         </div>
         <p className="text-slate-600">{t.scenarios.what}</p>
       </form>

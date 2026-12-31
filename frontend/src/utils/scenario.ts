@@ -11,7 +11,7 @@ import {
   changesOf, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
 } from "@/utils/policies";
 import { missingColumns } from "@/utils/results-kept";
-import { type Draft, samePurchase } from "@/utils/written-decision";
+import { type Draft, type Form, formKey, samePurchase, type Start } from "@/utils/written-decision";
 
 const MAX_YEARS = 50;
 
@@ -124,24 +124,35 @@ function decisionsRequest({ policies, ownDecisions, settings }: Scenario, decisi
   return decidedIn(policies, settings.decisions, decisions).map((id) => ownDecisions.find((own) => own.id === id) ?? id);
 }
 
+/** What is typed about a decision, kept in the scenario. Null forgets it. */
+export function withDraft(scenario: Scenario, start: Start, form: Form | null): Scenario {
+  const { drafts = {}, ...rest } = scenario;
+  const key = formKey(start);
+  if ((drafts[key] ?? null) === form) return scenario;
+  const next = Object.entries({ ...drafts, [key]: form }).filter((entry): entry is [string, Form] => entry[1] !== null);
+  return next.length > 0 ? { ...rest, drafts: Object.fromEntries(next) } : rest;
+}
+
 /** What a user makes in a scenario, and can lose. */
-export type Made = "policies" | "decisions";
+export type Made = "policies" | "decisions" | "drafts";
+const MADE: readonly Made[] = ["policies", "decisions", "drafts"];
 
 /**
  * What the user made that is saved nowhere, neither in a set nor with a scenario: opening something else loses it. A set
  * holds policies only.
  */
-export function notSaved({ policies, policiesChanged, ownDecisions }: Scenario, saved: Scenario[]): Made[] {
+export function notSaved({ policies, policiesChanged, ownDecisions, drafts }: Scenario, saved: Scenario[]): Made[] {
   const lost: Record<Made, boolean> = {
     policies: policiesChanged && !saved.some((other) => sameValues(other.policies, policies)),
     decisions: ownDecisions.length > 0 && !saved.some((other) => sameValues(other.ownDecisions, ownDecisions)),
+    drafts: drafts !== undefined && !saved.some((other) => sameValues([other.drafts], [drafts])),
   };
-  return (["policies", "decisions"] as const).filter((made) => lost[made]);
+  return MADE.filter((made) => lost[made]);
 }
 
 /** Where the policies and the decisions are saved, or null for an example that nobody changed. */
 export function whereSaved(scenario: Scenario, saved: Scenario[]): string | null {
-  const lost = notSaved(scenario, saved);
+  const lost = notSaved(scenario, saved).filter((made) => made !== "drafts"); // the button that opens it says it is a draft
   const set = savedSetText(scenario);
   if (set) return lost.includes("decisions") ? t.sets.withoutDecisions(set) : set;
   if (lost.length > 0) return t.sets.nowhere;
@@ -190,6 +201,14 @@ export const whatPoliciesLack = ({ policies, settings }: Scenario, templates: Te
     ];
   });
 
+/**
+ * Why an aid is for nothing, or null: a set of policies holds the aid, not the decision that a user wrote. Not known while
+ * the list of decisions is empty.
+ */
+export const whyNoDecision = (policy: Policy, { ownDecisions }: Scenario, decisions: Decision[]): string | null =>
+  isAid(policy) && decisions.length > 0 && ![...ownDecisions, ...decisions].some(({ id }) => id === decisionOf(policy))
+    ? t.whyNoRun.noDecision(say(policy.name)) : null;
+
 /** Whether the population chosen was deleted since. Not known while the library is empty: it may still be loading. */
 export const populationIsGone = ({ populationId }: Scenario, populations: PopulationLibraryItem[]): boolean =>
   populationId !== "" && populations.length > 0 && !populations.some(({ id }) => id === populationId);
@@ -236,6 +255,7 @@ export function whyNoRun(scenario: Scenario, known: Known): string[] {
   });
   return [
     ...(policies.length === 0 ? [t.whyNoRun.noPolicy] : []),
+    ...policies.flatMap((policy) => whyNoDecision(policy, scenario, known.decisions) ?? []),
     ...whatPoliciesLack(scenario, known.templates),
     ...(populationId === "" ? [t.whyNoRun.noPopulation] : []),
     ...(populationIsGone(scenario, known.populations) ? [t.whyNoRun.populationGone] : []),

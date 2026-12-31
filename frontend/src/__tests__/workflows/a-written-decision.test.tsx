@@ -10,7 +10,7 @@ import type { Decision, WrittenDecision } from "@/api/types";
 import { say } from "@/language";
 import { newScenario } from "@/utils/scenario";
 import { loadScenario, storeScenario } from "@/utils/storage";
-import { type Draft, emptyDecision } from "@/utils/written-decision";
+import type { Draft } from "@/utils/written-decision";
 import serverAnswers from "../fixtures/server-answers.json";
 import { text } from "../mock-library";
 import { answer, button, click, openApp } from "../open-app";
@@ -43,6 +43,7 @@ const write = async (name: string) => {
   await keep();
 };
 const scenarios = async (action: string | RegExp) => { await click("Scenarios"); await click(action); };
+const saveAs = async (name: string) => { await click("Scenarios"); type("Name of this scenario", name); await click(/^(Save|Replace)$/); };
 const own = () => loadScenario()!.ownDecisions as Draft[];
 const priceOf = (decision: WrittenDecision | undefined) => (decision as Draft | undefined)?.values.find(({ name }) => name.endsWith("_price"))?.value;
 
@@ -110,12 +111,12 @@ it("a copy takes the place of its original in the run, with its aid, and gives i
 
   await cheaper("8000");
   expect(main()).toHaveTextContent("It replaces “Solar panels” in this run, with its aid.");
-  expect(inRun()).toEqual({ on: ["solar_panels_2"], aids: [["Aid: solar panels (copy)", "solar_panels_2", changes]] });
+  expect(inRun()).toEqual({ on: [own()[0].id], aids: [["Aid: solar panels (copy)", own()[0].id, changes]] });
   expect(screen.getByRole("checkbox", { name: "Solar panels" })).not.toBeChecked();
 
   // Another copy takes the place of the first one
   await cheaper("7000");
-  expect(inRun()).toMatchObject({ on: ["solar_panels_3"], aids: [["Aid: solar panels (copy)", "solar_panels_3", changes]] });
+  expect(inRun()).toMatchObject({ on: [own()[1].id], aids: [["Aid: solar panels (copy)", own()[1].id, changes]] });
 
   await userEvent.click(screen.getByRole("checkbox", { name: "Solar panels" }));
   expect(inRun()).toEqual({ on: ["solar_panels"], aids: [["Aid: solar panels", "solar_panels", changes]] });
@@ -179,19 +180,54 @@ describe("what is typed about a decision", () => {
     expect(button("Change Heat pump")).toBeInTheDocument();
   });
 
-  it("never takes the place of a decision that has the same short name", async () => {
-    const first = await openApp("#run");
-    await click("Write a decision");
-    await fill("Heat pump");
+  it("stays in its scenario, and is only lost after a question", async () => {
+    await openApp("#run");
+    await write("Heat pump");
+    await saveAs("Version A");
+    await saveAs("Version B");
+    await click("Change Heat pump");
+    type("Price", "9999");
     await click("Close");
-    first.unmount();
-    // The user then opens a scenario where another decision was written first
-    storeScenario({ ...newScenario(), ownDecisions: [{ ...emptyDecision("my_decision"), name: "Insulation" }] });
-    await openApp("#run/write");
+    await scenarios(/^Version A/);
+    expect(screen.getByRole("dialog")).toHaveTextContent("the decision you started to write");
+    await click("Keep them");
+    await saveAs("Version B");
+
+    await scenarios(/^Version A/);
+    await click(/^Step 3/);
+    await click("Change Heat pump");
     expect(price()).toHaveValue("15000");
-    await keep();
-    expect(own().map(({ name, start }) => [name, Object.keys(start!)])).toEqual([["Insulation", ["my_decision_taken"]], ["Heat pump", ["my_decision_2_taken"]]]);
+    await click("Close");
+    await scenarios(/^Version B/);
+    await click(/^Step 3/);
+    await click("Change Heat pump (draft)");
+    expect(price()).toHaveValue("9999");
   });
+});
+
+it("an aid never applies to the decision of another scenario: the run waits, and says what to do", async () => {
+  const page = await openApp("#run");
+  await write("Oil heating");
+  await click("Give an aid: Oil heating");
+  type(/, Aid of the State$/, "4000");
+  const { policies } = loadScenario()!;
+  page.unmount();
+  storeScenario({ ...newScenario(), populationId: "fr-types-2019" });
+  const set = { name: "Oil aid", description: "", policy_count: 1, policies };
+  answer({ "GET /api/portfolios": [set], "GET /api/portfolios/Oil%20aid": set });
+
+  await openApp("#run");
+  await write("Pool");
+  await click(/^Step 1/);
+  await click("Open saved policies");
+  await click(/^Oil aid/);
+  await screen.findByRole("article", { name: "Aid: oil heating" });
+  const why = "“Aid: oil heating” is for a decision that is not in this scenario";
+  expect(main()).toHaveTextContent(why);
+  await click(/^Step 3/);
+  expect(main()).toHaveTextContent(why);
+  expect(button("Run the simulation")).toBeDisabled();
+  expect(main()).not.toHaveTextContent("On because of an aid of step 1.");
 });
 
 describe("a file", () => {

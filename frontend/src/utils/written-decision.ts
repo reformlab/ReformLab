@@ -59,31 +59,27 @@ const PERCENT = { en: "%", fr: "%" };
 /** What the form starts from: a decision of the user to change, one to copy, or null for a new one. */
 export type Start = { own: Draft } | { copy: Decision } | null;
 
-/** What the form holds. The browser remembers it until the user keeps the decision, or starts again. */
+/** What the form holds. The scenario remembers it until the user keeps the decision, or starts again. */
 export interface Form {
   /** What a new decision was started from. */
   from: string;
   /** The decision before the user typed anything, and as it is now. */
   opened: Draft;
   draft: Draft;
-  /** Whether the user typed it before the window was closed. */
-  found?: true;
 }
 
-/** Tells one form from another. Two scenarios can each have a `my_decision`: what it was before the changes counts. */
-export const formKey = (start: Start): string => JSON.stringify(start && ("own" in start ? start.own : { copy: start.copy.id }));
+/** Tells one form of a scenario from another. */
+export const formKey = (start: Start): string => (start === null ? "new" : "own" in start ? `change ${start.own.id}` : `copy ${start.copy.id}`);
 
-/** An id that none of these decisions has. */
-export function freeId(wanted: string, others: Pick<WrittenDecision, "id">[]): string {
-  const taken = new Set(others.map(({ id }) => id));
-  let [id, number] = [wanted, 1];
-  while (taken.has(id)) id = `${wanted}_${++number}`;
-  return id;
-}
+/**
+ * The id of a decision that starts here: no other one has it, in any scenario. An aid saved elsewhere names it, and must
+ * never find another decision. No screen shows it.
+ */
+export const newId = (): string => `own_${[...crypto.getRandomValues(new Uint8Array(6))].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 
-/** The same decision under another id. The column that `emptyDecision` calls after it follows. */
-export const withId = (draft: Draft, id: string): Draft =>
-  ({ ...(JSON.parse(JSON.stringify(draft).replaceAll(`"${draft.id}_taken"`, `"${id}_taken"`)) as Draft), id });
+/** The end of the name of a column that this form made. */
+const TAKEN = "_taken";
+export const isTaken = (column: string): boolean => column.endsWith(TAKEN);
 
 /** The value of a new option. */
 function valueOf(option: WrittenOption, field: Field): WrittenValue {
@@ -103,8 +99,9 @@ const labelOf = (field: Field, option: WrittenOption): string =>
 const HOW_MUCH_MORE = "more_sales";
 
 /** Something that households buy once: nothing, or one option, whose numbers the user gives. */
-export function emptyDecision(id: string): Draft {
-  const column = `${id}_taken`;
+export function emptyDecision(): Draft {
+  const id = newId();
+  const column = id + TAKEN;
   const start: Draft = {
     id,
     name: t.editor.newName,
@@ -117,19 +114,19 @@ export function emptyDecision(id: string): Draft {
   return withOption(start);
 }
 
-/** What the server reads: a decision that started empty also says how to call the column that it fills. */
+/** What the server reads: a decision that started empty, or a copy of one, also says how to call the column that it fills. */
 export function sent(draft: Draft): Draft {
-  const column = `${draft.id}_taken`;
-  if (!(column in (draft.start ?? {}))) return draft;
+  const column = ownColumns(draft).find(isTaken);
+  if (!column) return draft;
   const options = Object.fromEntries((draft.options ?? []).map(({ id, name }) => [id, name]));
   return { ...draft, words: { [column]: draft.name, ...options, none: { en: "not yet", fr: "pas encore" } } };
 }
 
-/** A copy of a decision that is known, to be changed. */
-export const copyOf = ({ written }: Pick<Decision, "written">, id: string): Draft => {
+/** A copy of a decision that is known, to be changed. It fills the same column: it is the same purchase. */
+export const copyOf = ({ written }: Pick<Decision, "written">): Draft => {
   const name = written.name;
   const copied = typeof name === "string" ? t.editor.copyOf(name) : { en: `${name.en} (copy)`, fr: `${name.fr} (copie)` };
-  return { ...(structuredClone(written) as Draft), id, name: copied };
+  return { ...(structuredClone(written) as Draft), id: newId(), name: copied };
 };
 
 /** The decision with one option more, which has a share, a price and an aid. */

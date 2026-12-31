@@ -16,6 +16,7 @@ import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
 import { type AidChanges, whyNotAided, whyNotDecided } from "@/utils/decisions";
 import { changesOf, decisionIn, type Fuel, FUELS, fuelsOf, hasYearlyValues, parametersOf, policyText, withChanges } from "@/utils/policies";
+import { whyNoDecision } from "@/utils/scenario";
 
 interface PolicyCardProps {
   policy: Policy;
@@ -37,6 +38,7 @@ export function PolicyCard({ policy, years, onChange, onRemove }: PolicyCardProp
   const isTax = policy.policy_type === "carbon_tax";
   const parameters = parametersOf(policy, templates);
   const decision = decisionIn(policy, templates);
+  const noDecision = whyNoDecision(policy, scenario, decisions);
   const impossible = decision
     && (whyNotDecided(decision, scenario.populationId, populations) ?? whyNotAided(decision, changesOf(policy) as AidChanges, decisions, populations));
   const form = parameters.length > 0 ? (
@@ -54,7 +56,7 @@ export function PolicyCard({ policy, years, onChange, onRemove }: PolicyCardProp
         onChange={(changes) => { onChange({ ...policy, parameters: { ...policy.parameters, changes } }); }}
       />
     </>
-  ) : null;
+  ) : noDecision ? <p role="alert" className="text-xs text-amber-800">{noDecision}</p> : null;
   return (
     <article aria-label={name} className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
       <div className="flex items-start justify-between gap-2">
