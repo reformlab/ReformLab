@@ -75,7 +75,7 @@ class Start:
     margins: Mapping[str, Sequence[str]] = field(default_factory=dict)
 
     def run(self, homes: Households) -> Step:
-        if (self.households is None and self.file is None) or self.rows < 1:
+        if (self.households is None and self.file is None) or not self.rows or self.rows < 1:
             homes.refuse(
                 Text(
                     "It needs a number of rows, and 'households', 'file' or both",
@@ -108,6 +108,14 @@ class Start:
             )
         if self.households:
             homes.weight = homes.number(self.households) / self.rows
+            if homes.weight <= 0:
+                homes.refuse(
+                    Text(
+                        f"The number '{self.households}' is not above 0",
+                        f"Le nombre « {self.households} » n'est pas au-dessus de 0",
+                    ),
+                    Text("Give the number of real households", "Donnez le nombre réel de ménages"),
+                )
         said = Text(
             f"{said.en} Nothing is drawn at random. Values and amounts are given by an even sequence over "
             "the households sorted by their other characteristics, so an amount between two limits is never "

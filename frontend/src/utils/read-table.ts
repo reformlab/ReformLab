@@ -26,7 +26,8 @@ export interface PublishedTable {
 }
 
 const NOTHING = /^(aucune?|sans|none|no|z[ée]ro)\b/i;
-const plain = (cell: string): string => cell.replace(/[\s\u00a0\u202f]+/g, " ").trim();
+/** Without the sign of a note: "internet¹". "50 m²" stays. */
+const plain = (cell: string): string => cell.replace(/[\s\u00a0\u202f]+/g, " ").trim().replace(/(?<!\bk?m)[¹²³⁰⁴-⁹]+$/, "");
 const filled = ({ cells }: Line): number => cells.filter(Boolean).length;
 
 /** The lines of a text. A cell between quotes can hold the separator, and a new line. */
@@ -52,15 +53,19 @@ function parse(text: string, by: string, withQuotes = true): Line[] {
   return quoted ? parse(text, by, false) : lines; // a quote that nothing closes is only a letter
 }
 
-const isYear = (cell: string): boolean => /^(19|20)\d\d$/.test(cell);
+const isYear = (cell: string): boolean => /^(19|20)\d\d ?(\([a-z]\)|\*+)?$/i.test(cell);
+
+/** "nd", "///" or "…": the figure is not published. */
+export const isMissing = (cell: string): boolean => /^(n\.?d\.?|n\.?a\.?|n\.?s\.?|[csx:–-]|\/{2,3}|\.{2,3}|…)$/i.test(cell);
+const isFigureCell = (cell: string): boolean => numberOf(cell) !== null || isMissing(cell);
 
 /** Whether a line with numbers holds headings: years, or "1, 2, 3 or more". Not the figures of the first line. */
 function hasNumbersForHeadings(rows: Line[], i: number): boolean {
   const { cells } = rows[i];
   const numbers = (row: string[]) => row.filter((cell) => numberOf(cell) !== null);
-  const next = numbers(rows[i + 1]?.cells.slice(1) ?? []);
   const above = rows.slice(0, i).filter((row) => filled(row) > 1).at(-1);
-  if (next.length === 0) return false;
+  const next = rows.slice(i + 1).map((row) => row.cells.slice(1).filter(isFigureCell)).find((row) => row.length > 0);
+  if (!next) return numbers(cells).every(isYear) && (!above || rows.length > i + 1); // its figures are not published
   if (numbers(cells).every(isYear)) {
     return !next.every(isYear) && (!above || ["", above.cells[0]].includes(cells[0]) || isYear(cells[0]) || cells.includes("%"));
   }
@@ -90,21 +95,23 @@ export function readTable(text: string): PublishedTable {
   const clean = text.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");
   const by = ["\t", ";", ","].find((sign) => clean.includes(sign)) ?? ",";
   const rows = parse(clean, by).filter((row) => filled(row) > 0);
-  const hasFigure = ({ cells }: Line) => cells.slice(1).some((cell) => numberOf(cell) !== null);
+  const hasFigure = ({ cells }: Line) => cells.slice(1).some(isFigureCell);
   const found = rows.findIndex((row, i) => hasFigure(row) && !hasNumbersForHeadings(rows, i));
-  const first = found >= 0 ? found : rows.findIndex((row) => filled(row) > 1) + 1; // the page then says that no figure is there
+  // Without any figure, all of it is headings and words: the page says so
+  const first = found >= 0 ? found : rows.reduce((last, row, i) => (filled(row) > 1 ? i + 1 : last), 0);
   // A title is alone on its line. Without other headings, the line just above the figures is one: "Share in %"
   const isTitle = (row: Line) => row.cells.slice(1).every((cell) => cell === "");
   const above = rows.slice(0, first).filter((row, i, all) => !isTitle(row) || (i === first - 1 && all.every(isTitle)));
   const width = Math.max(0, ...[...above, ...rows.slice(first)].map(({ cells }) => cells.length));
   const { headings, loose } = headingsAbove(above, width);
 
-  const [lines, empty, around] = [[] as Line[], [] as PublishedTable["empty"], rows.slice(0, first).filter((row) => isTitle(row)).map(({ cells }) => cells[0])];
-  const keysIn = ({ cells }: Line) => cells.findIndex((cell) => numberOf(cell) !== null);
-  rows.slice(first).forEach((row, i, all) => {
-    if (width > 1 && filled(row) < 2) {
+  const [lines, empty, around] = [[] as Line[], [] as PublishedTable["empty"], [] as string[]];
+  const keysIn = ({ cells }: Line) => cells.findIndex(isFigureCell);
+  rows.forEach((row, i) => {
+    if (above.includes(row)) return;
+    if (i < first || (width > 1 && filled(row) < 2)) {
       const words = row.cells.join("").trim();
-      if (row.cells.length > 1 && all.slice(i + 1).some(hasFigure)) empty.push({ line: row.line, words });
+      if (row.cells.length > 1 && i > rows.indexOf(above[0]) && rows.slice(i + 1).some(hasFigure)) empty.push({ line: row.line, words });
       else around.push(words);
       return;
     }
@@ -129,7 +136,8 @@ export const headingsOf = (csv: string): string[] => readCsv(csv.split("\n", 1)[
 
 /** "1 234,5", "1,234.5" and "12 %". Null for words. "1,234" is above a thousand in English, and near one in French. */
 export function numberOf(cell: string): number | null {
-  let digits = plain(cell).replace(/^[€$£]\s*|\s*[€$£%]$/g, "").replace(/ /g, "").replace(/^[−–]/, "-");
+  // "1 234 (p)" is a figure that may change
+  let digits = plain(cell).replace(/ ?(\([a-z]\)|\*+)$/, "").replace(/^[€$£]\s*|\s*[€$£%]$/g, "").replace(/ /g, "").replace(/^[−–]/, "-");
   if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(digits)) digits = digits.replaceAll(".", ""); // 1.234,5 in German or in Spanish
   if (/^[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(digits) || (language === "en" && /^[1-9]\d{0,2}(,\d{3})+$/.test(digits))) digits = digits.replaceAll(",", "");
   digits = digits.replace(",", ".");
@@ -184,3 +192,17 @@ export function figuresOf(heading: string): Figures | null {
 
 const quoted = (cell: string): string => (/[",\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell);
 export const writeCsv = (cells: Cells): string => `${cells.map((row) => row.map(quoted).join(",")).join("\n")}\n`;
+
+/** The text of a file, whatever saved it. A French Excel writes CSV in Windows-1252. Null when it is not text. */
+export function textOfFile(content: ArrayBuffer): string | null {
+  const [first, second] = new Uint8Array(content);
+  const isWide = (first === 0xff && second === 0xfe) || (first === 0xfe && second === 0xff);
+  const read = (encoding: string, fatal = false) => new TextDecoder(encoding, { fatal }).decode(content);
+  let text: string;
+  try {
+    text = isWide ? read(first === 0xff ? "utf-16le" : "utf-16be") : read("utf-8", true);
+  } catch {
+    text = read("windows-1252");
+  }
+  return text.includes("\0") || text.startsWith("PK") ? null : text; // a workbook is a ZIP
+}

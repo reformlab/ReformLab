@@ -45,6 +45,7 @@ export function PopulationStageScreen() {
       <PopulationMaker
         key={`${detail} ${from?.id}`}
         from={from ? { id: from.id, name: say(from.name) } : null}
+        names={populations.map(({ name }) => say(name))}
         onBack={() => { navigateTo("population"); }}
         onKept={(populationId) => {
           void refetchPopulations();

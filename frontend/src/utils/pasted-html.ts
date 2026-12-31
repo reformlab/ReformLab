@@ -24,16 +24,17 @@ export function textOfTable(html: string): string | null {
   const [table] = [...page.querySelectorAll("table")].filter((one) => one.rows.length > 1).sort((one, other) => other.rows.length - one.rows.length);
   if (!table) return null;
 
-  const cells: string[][] = [...table.rows].map(() => []);
-  const headingRows = [...table.rows].filter((row) => row.parentElement?.tagName === "THEAD").length;
+  const all = [...table.rows];
+  const headingRows = all.filter((row) => row.parentElement?.tagName === "THEAD").length;
+  const cells: string[][] = all.map(() => []);
   const titles = [table.caption?.textContent ?? ""];
-  [...table.rows].forEach((row, i) => {
+  all.forEach((row, i) => {
     if (i < headingRows && row.cells.length === 1 && headingRows > 1) return titles.push(row.cells[0].textContent); // above all the columns
     let place = 0;
     for (const cell of row.cells) {
       while (cells[i][place] !== undefined) place++;
       const words = wordsIn(cell);
-      for (let down = 0; down < cell.rowSpan && cells[i + down]; down++) {
+      for (let down = 0; down < cell.rowSpan && all[i + down]?.parentElement === row.parentElement; down++) {
         // A heading is above each of its columns. Below, a figure counts once
         for (let across = 0; across < cell.colSpan; across++) cells[i + down][place + across] = across === 0 || i < headingRows ? words : "";
       }

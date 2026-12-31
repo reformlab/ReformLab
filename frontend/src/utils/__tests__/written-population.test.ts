@@ -7,9 +7,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import recorded from "@/__tests__/fixtures/making-answers.json";
 import type { PopulationInputs, TableColumn } from "@/api/types";
 import { setLanguage } from "@/language";
-import { inLines, isCrossed, readCells } from "../read-table";
+import { newReading, propose } from "../table-reading";
 import {
-  columnsOf, emptyPopulation, emptySource, guess, type Inputs, inputsOf, isComplete, lacking, linkOf, notShown, numberNamed, type Role, sent, type TableRead,
+  columnsOf, emptyPopulation, emptySource, type Inputs, inputsOf, isComplete, lacking, linkOf, notShown, numberNamed, type Role, sent, type TableRead,
   withAmount, withLink, withNumber, withoutAmount, withoutTable, withTable,
 } from "../written-population";
 
@@ -21,11 +21,18 @@ const AREAS = "Home\tArea\tShare\nflat\tsmall\t70\nflat\tlarge\t30\nhouse\tsmall
 
 /** A table added as the page proposes, but for the columns said here. */
 function add(inputs: Inputs, text: string, roles: Record<number, Role> = {}, more: Partial<TableRead> = {}): Inputs {
-  const { cells: read } = readCells(text);
-  const cells = isCrossed(read) ? inLines(read, "Home", "Figures") : read;
-  const said = guess(cells, inputs, COLUMNS, more.file).map((role, i) => roles[i] ?? role);
-  return withTable(inputs, { cells, roles: said, source: SOURCE, aside: false, times: 1, ...more }, COLUMNS)!.inputs;
+  const { toName } = propose(newReading(text), inputs, COLUMNS, more.file);
+  const said = { ...newReading(text), roles, names: Object.fromEntries(toName.map((place) => [place, "Home"])) };
+  const { about, ...proposed } = propose(said, inputs, COLUMNS, more.file);
+  return withTable(inputs, { ...proposed, year: about, source: SOURCE, aside: false, ...more }, COLUMNS)!.inputs;
 }
+/** A table opened again, then kept as it is. */
+function open(inputs: Inputs, file: string): Inputs {
+  const { reading } = inputs.pasted![file];
+  const { about, lines, ...proposed } = propose(reading, inputs, COLUMNS, file);
+  return withTable(inputs, { ...proposed, file, year: about, source: SOURCE, aside: false, pasted: { reading, lines } }, COLUMNS)!.inputs;
+}
+const rolesOf = (text: string) => propose(newReading(text), emptyPopulation(), COLUMNS).roles;
 const steps = ({ description }: Inputs) => description.steps;
 const step = (inputs: Inputs, column: string) => steps(inputs).find((one) => Object.values(one)[0] === column);
 
@@ -77,16 +84,15 @@ describe("a table", () => {
   });
 
   it("has one column of figures, and its numbers of persons are a characteristic", () => {
-    const roles = (text: string) => guess(readCells(text).cells, emptyPopulation(), COLUMNS);
-    expect(roles("Number of persons\tHouseholds\n1\t40\n2\t60\n3 or more\t10")).toEqual(["new", "count"]);
-    expect(roles("Number of persons\tHouseholds\n1\t40\n2\t60")).toEqual(["new", "count"]);
-    expect(roles("Home\tNumber\tShare\nflat\t1200\t40\nhouse\t1800\t60")).toEqual(["new", "skip", "share"]);
-    // One cell without a figure does not change what the column is: the page asks to correct it
-    expect(roles("Heating\tcount\ngas\t10\noil\t20\nwood\tsecret")).toEqual(["new", "count"]);
+    expect(rolesOf("Number of persons\tHouseholds\n1\t40\n2\t60\n3 or more\t10")).toEqual(["new", "count"]);
+    expect(rolesOf("Number of persons\tHouseholds\n1\t40\n2\t60")).toEqual(["new", "count"]);
+    expect(rolesOf("Home\tNumber\tShare\nflat\t1200\t40\nhouse\t1800\t60")).toEqual(["new", "count"]); // the same thing twice
+    // One cell without a figure does not change what the column is
+    expect(rolesOf("Heating\tcount\ngas\t10\noil\t20\nwood\tsecret")).toEqual(["new", "count"]);
   });
 
   it("of standards of living does not give the incomes: they are divided by the consumption units", () => {
-    const roles = (heading: string) => guess(readCells(`${heading}\tMénages\nmoins de 15 000 €\t40\n15 000 € ou plus\t60`).cells, emptyPopulation(), COLUMNS);
+    const roles = (heading: string) => rolesOf(`${heading}\tMénages\nmoins de 15 000 €\t40\n15 000 € ou plus\t60`);
     expect(roles("Revenu disponible du ménage")).toEqual(["limits:income", "count"]);
     expect(roles("Niveau de vie")).toEqual(["limits:", "count"]);
   });
@@ -118,6 +124,42 @@ describe("a table", () => {
       const aside = file === "persons_heating.csv";
       expect(add(EXAMPLE, text, {}, { file, aside, source: EXAMPLE.description.sources[0] })).toEqual(EXAMPLE);
     }
+  });
+
+  it("that gives two characteristics still gives them when it is opened again", () => {
+    const text = "Home\tHeating\tHouseholds\nflat\tgas\t2000\nflat\toil\t1000\nhouse\tgas\t1000\nhouse\toil\t3000";
+    const lines = [2, 3, 4, 5];
+    const kept = add(emptyPopulation(), text, {}, { pasted: { reading: newReading(text), lines } });
+    const [file] = Object.keys(kept.tables);
+    expect(steps(kept)).toEqual([{ add: "home", tables: [file] }, { add: "heating", tables: [file] }]);
+    expect(open(kept, file)).toEqual(kept);
+    // Another figure changes the file, and nothing else. So does a table that comes from a file, without its first text
+    for (const changed of [text.replace("3000", "4000"), kept.tables[file].replace("3000", "4000")]) {
+      const next = add(kept, changed, {}, { file });
+      expect(steps(next)).toEqual(steps(kept));
+      expect(next.tables[file]).toBe(kept.tables[file].replace("3000", "4000"));
+    }
+    const incomes = add(homes, INCOMES.replace("3000", "4000"), {}, { file: "income_by_home.csv" });
+    expect(steps(incomes)).toEqual(steps(homes));
+  });
+
+  it("about all the households goes first by itself, whichever is given first", () => {
+    const next = add(homes, "Income\tHouseholds\nunder 20,000\t3000\n20,000 to 40,000\t3000\n40,000 or more\t1000");
+    expect(step(next, "income")?.tables).toEqual(["income.csv", "income_by_home.csv"]);
+  });
+
+  it("that checks a characteristic waits for the table that gives it", () => {
+    const first = add(homes, AREAS, {}, { aside: true });
+    expect(lacking(first)).toEqual(["area"]);
+    const next = add(first, "Area\tHouseholds\nsmall\t3000\nlarge\t4000");
+    expect(lacking(next)).toEqual([]);
+    expect(steps(next).map((one) => Object.keys(one)[0])).toEqual(["add", "add", "add", "check"]);
+  });
+
+  it("in thousands is written in full, and gives the year of a new population", () => {
+    const next = add(emptyPopulation(), "Households in 2023 (in thousands)\nHome\tNumber\nflat\t583.479\nhouse\t1431.139");
+    expect(next.tables["home.csv"]).toBe("home,count\nflat,583479\nhouse,1431139\n");
+    expect([numberNamed(next.description, "all_households")?.value, next.description.years]).toEqual([2_014_618, [2023]]);
   });
 
   it("removed takes its step, its number and its source with it", () => {

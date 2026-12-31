@@ -28,15 +28,18 @@ CLOSE = 2.0
 
 @dataclass(frozen=True)
 class Line:
-    """What a line of a table says, and what the households give: in %, or in the unit of a mean.
+    """What a line of a table says, and what the households give.
 
     Attributes:
-        obtained: None when no household is concerned.
+        published: As the table writes it.
+        in_percent: The same, in % of its table or of its group, which make 100. None for a mean.
+        obtained: In %, or in the unit of a mean. None when no household is concerned.
         gap: In points between two %, in % between two means. None when there is nothing to compare.
     """
 
     case: Text
     published: float
+    in_percent: float | None
     obtained: float | None
     gap: float | None
 
@@ -55,6 +58,8 @@ class Compared:
         gives: ``count``: the % of all the households of the table that are in each case. ``share``: the % of
             each group. ``mean``: the mean amount of each group.
         used: Whether it made the households. Without, it was kept aside to check them.
+        absent: What it says and no household has, such as ``Heating: mains gas``. Often another word for a
+            case of the other tables: its figures are then compared with 0.
     """
 
     table: str
@@ -62,6 +67,7 @@ class Compared:
     gives: Literal["count", "share", "mean"]
     used: bool
     lines: tuple[Line, ...]
+    absent: tuple[Text, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -155,30 +161,44 @@ def _compared(
     if of_means:
         line = np.argsort(group_of_line)[group]
         obtained = np.bincount(line, counts * mine[asked.about], len(table))
-        whole, published = np.bincount(line, counts, len(table)), table.numbers
+        whole, expected = np.bincount(line, counts, len(table)), table.numbers
     else:
         # A table of counts is read as a whole. In one of shares, each group is a whole
         of_home, of_line = (np.zeros_like(some) if table.counts else some for some in (group, group_of_line))
         whole = np.bincount(np.maximum(of_home, 0), counts, of_line.max() + 1)[of_line]
         line = table.lines_of(mine, asked.about)
         obtained = 100 * np.bincount(line[line >= 0], counts[line >= 0], len(table))
-        published = 100 * table.numbers / np.bincount(of_line, table.numbers)[of_line]
+        expected = 100 * table.numbers / np.bincount(of_line, table.numbers)[of_line]
     found = np.divide(obtained, whole, out=np.full(len(table), np.nan), where=whole > 0)
     lines = [
-        Line(case, *_with_gap(float(said), float(ours), relative=of_means))
-        for case, said, ours in zip(_cases(names, values, asked, table), published, found, strict=True)
+        Line(
+            case,
+            float(said),
+            None if of_means else float(wanted),
+            *_with_gap(float(wanted), float(ours), of_means),
+        )
+        for case, said, wanted, ours in zip(
+            _cases(names, values, asked, table), table.numbers, expected, found, strict=True
+        )
     ]
     about = in_both(names.get(asked.about, asked.about))
     gives: Literal["count", "share", "mean"] = "mean" if of_means else "count" if table.counts else "share"
-    return Compared(asked.table, about, gives, asked.used, tuple(lines))
+    columns = {**table.keys, **({asked.about: table.cases} if len(table.cases) else {})}
+    absent = tuple(
+        _case(names, values, name, value)
+        for name, column in columns.items()
+        for value in dict.fromkeys(column.tolist())
+        if not np.any(homes.columns[name] == value)
+    )
+    return Compared(asked.table, about, gives, asked.used, tuple(lines), absent)
 
 
-def _with_gap(published: float, obtained: float, relative: bool) -> tuple[float, float | None, float | None]:
+def _with_gap(expected: float, obtained: float, relative: bool) -> tuple[float | None, float | None]:
     if np.isnan(obtained):
-        return published, None, None
+        return None, None
     if not relative:
-        return published, obtained, obtained - published
-    return published, obtained, 100 * (obtained / published - 1) if published else None
+        return obtained, obtained - expected
+    return obtained, 100 * (obtained / expected - 1) if expected else None
 
 
 def _cases(

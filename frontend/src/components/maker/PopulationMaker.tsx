@@ -26,9 +26,9 @@ import { cn } from "@/lib/utils";
 import { describeError, toastError } from "@/utils/errors";
 import { sizeOf } from "@/utils/population";
 import { saveFile } from "@/utils/save-file";
-import { loadPopulation, storePopulation } from "@/utils/storage";
+import { isPopulationKeptForNextTab, loadPopulation, storePopulation } from "@/utils/storage";
 import {
-  columnsOf, emptyPopulation, HOUSEHOLDS, INCOME, type Inputs, inputsOf, isComplete, lacking, nameOf, notShown, numberNamed, sent, tablesOf,
+  amountsOf, columnsOf, emptyPopulation, HOUSEHOLDS, INCOME, type Inputs, inPasted, inputsOf, isComplete, lacking, madeFrom, nameOf, notShown, numberNamed, sent, tablesOf,
   withDescription, withNumber, withoutTable,
 } from "@/utils/written-population";
 
@@ -40,6 +40,8 @@ const USED = ["carbon_emissions", "tax_income"];
 interface PopulationMakerProps {
   /** A population of the library to change, with its name, or null. */
   from: { id: string; name: string } | null;
+  /** The names that the library has already. */
+  names: string[];
   onBack: () => void;
   /** It is in the library. */
   onKept: (id: string) => void;
@@ -48,7 +50,7 @@ interface PopulationMakerProps {
 /** The population that was made last, and what it was made from. */
 interface Made { inputs: Inputs; population: PopulationDetail }
 
-export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) {
+export function PopulationMaker({ from, names, onBack, onKept }: PopulationMakerProps) {
   const [inputs, setInputs] = useState<Inputs | null>(loadPopulation);
   const [started, setStarted] = useState(inputs !== null && from === null);
   const [made, setMade] = useState<Made | null>(null);
@@ -57,6 +59,8 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
   const [columns, setColumns] = useState<TableColumn[]>([]);
   /** The table in the window: its file, null for a new one, undefined when it is closed. */
   const [table, setTable] = useState<string | null>();
+  /** What there was before a table or an energy was removed, until something else changes. */
+  const [before, setBefore] = useState<{ inputs: Inputs; part: "tables" | "energies" } | null>(null);
   const result = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -66,9 +70,18 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
   }, []);
   // Nothing to choose: the one to change is opened at once
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (from && loadPopulation() === null) void begin(async () => inputsOf(await getPopulationInputs(from.id)), true); }, []);
+  useEffect(() => { if (from && loadPopulation() === null) void begin(() => openedAgain(from.id), true); }, []);
+  useEffect(() => {
+    // Each tab has its own. The next one opens the last that changed: the browser asks before it closes this one
+    const ask = (event: Event) => { if (inputs && started && !isPopulationKeptForNextTab(inputs)) event.preventDefault(); };
+    window.addEventListener("beforeunload", ask);
+    return () => { window.removeEventListener("beforeunload", ask); };
+  }, [inputs, started]);
 
   function change(next: Inputs) {
+    const fewer = (count: (all: Inputs) => number) => inputs !== null && count(next) < count(inputs);
+    const part = fewer(({ tables }) => Object.keys(tables).length) ? "tables" : fewer(({ description }) => amountsOf(description).length) ? "energies" : null;
+    setBefore(inputs && part ? { inputs, part } : null);
     setInputs(next);
     setProblem(null);
     storePopulation(next);
@@ -80,6 +93,7 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
     try {
       const next = await get();
       change(next);
+      setBefore(null);
       setMade(null);
       setStarted(true);
       if (thenMake) await make(next, false);
@@ -125,6 +139,7 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
   const { description } = inputs;
   const name = (column: string) => nameOf(description, column, columns);
   const given = columnsOf(description);
+  const isTaken = names.includes(say(description.title));
   const missing = [
     ...(say(description.title) === "" ? [t.maker.missing.name] : []),
     ...(given.includes(INCOME) || description.start.file ? [] : [t.maker.missing.income]),
@@ -132,11 +147,20 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
     ...(columns.length === 0 || description.start.file || given.some((column) => USED.includes(column) || columns.some(({ name: one, energy }) => energy && one === column)) ? [] : [t.maker.missing.energy]),
     ...(isComplete(inputs) ? [] : [t.maker.missing.boxes]),
   ];
-  const isOld = made !== null && made.inputs !== inputs;
+  const isOld = made !== null && madeFrom(made.inputs) !== madeFrom(inputs);
+  const hasYear = (description.years[0] ?? 0) > 1000;
   const households = numberNamed(description, description.start.households ?? HOUSEHOLDS);
   const kept = notShown(description);
   const words = problem ? `${say(problem.what)} ${say(problem.why)}` : "";
   const refused = Object.keys(inputs.tables).find((file) => words.includes(file));
+  // It counts the lines of the file, and the user knows those of the text pasted
+  const lines = refused === undefined ? undefined : inputs.pasted?.[refused]?.lines;
+  const refusal = problem && { ...problem, what: both(() => inPasted(say(problem.what), lines)), why: both(() => inPasted(say(problem.why), lines)) };
+  const putBack = (part: "tables" | "energies") => (before?.part === part ? (
+    <p role="status" className="flex flex-wrap items-center gap-2">
+      {t.maker.removed[part]} <Button size="sm" variant="outline" onClick={() => { change(before.inputs); }}>{t.maker.putBack}</Button>
+    </p>
+  ) : null);
 
   return (
     <div className="space-y-4">
@@ -159,7 +183,7 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
           </div>
         ) : null}
         {isOld ? <p className="font-medium text-amber-800">{t.maker.isOld}</p> : null}
-        {problem ? <ErrorAlert {...problem} /> : null}
+        {refusal ? <ErrorAlert {...refusal} /> : null}
         {missing.length > 0 ? (
           <div>
             <p className="font-medium text-slate-900">{t.maker.stillMissing}</p>
@@ -168,7 +192,7 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
         ) : null}
         <div className="flex flex-wrap items-center gap-3">
           {made && !isOld ? (
-            <Button disabled={busy} onClick={() => void make(inputs, true)}>{t.maker.keep}</Button>
+            <Button disabled={busy || missing.length > 0 || isTaken} onClick={() => void make(inputs, true)}>{t.maker.keep}</Button>
           ) : (
             <Button disabled={busy || missing.length > 0} onClick={() => void make(inputs, false)}>{made ? t.maker.makeAgain : t.maker.make}</Button>
           )}
@@ -186,7 +210,7 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
                   <span className="font-mono text-slate-600">{file}</span>
                 </p>
                 <p className="break-words text-slate-600">{t.source}{t.colon}{source ? say(source.title) : "—"}</p>
-                {refused === file && problem ? <p role="alert" className="text-red-600">{say(problem.why)}. {say(problem.fix)}.</p> : null}
+                {refused === file && refusal ? <p role="alert" className="text-red-600">{say(refusal.why)}. {say(refusal.fix)}.</p> : null}
               </div>
               {isSurvey ? null : (
                 <div className="flex shrink-0">
@@ -197,19 +221,21 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
             </li>
           ))}
         </ul>
+        {putBack("tables")}
         <Button size="sm" variant="outline" onClick={() => { setTable(null); }}><Plus className="h-3.5 w-3.5" /> {t.maker.table.add}</Button>
       </Part>
 
       <Part title={t.maker.parts.households} text={t.maker.parts.householdsText}>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_10rem]">
-          <label className="space-y-1 font-medium text-slate-900">
-            {t.maker.name}
-            <Input value={say(description.title)} aria-invalid={say(description.title) === ""} placeholder={t.maker.nameExample} className={cn("h-7 text-xs font-normal", say(description.title) === "" && "border-red-400")}
+          <div className="space-y-1">
+            <label htmlFor="maker-name" className="block font-medium text-slate-900">{t.maker.name}</label>
+            <Input id="maker-name" aria-describedby="maker-name-taken" value={say(description.title)} aria-invalid={say(description.title) === "" || isTaken} placeholder={t.maker.nameExample} className={cn("h-7 text-xs", (say(description.title) === "" || isTaken) && "border-red-400")}
               onChange={(event) => { change(withDescription(inputs, { title: event.target.value })); }} />
-          </label>
+            {isTaken ? <p id="maker-name-taken" className="text-red-600">{t.maker.nameTaken}</p> : null}
+          </div>
           <label className="space-y-1 font-medium text-slate-900">
             {t.maker.year}
-            <Input inputMode="numeric" className="h-7 text-xs font-normal" value={description.years[0] || ""}
+            <Input inputMode="numeric" aria-invalid={!hasYear} className={cn("h-7 text-xs font-normal", !hasYear && "border-red-400")} value={description.years[0] || ""}
               onChange={(event) => { change(withDescription(inputs, { years: [Number(event.target.value.replace(/\D/g, "").slice(0, 4))] })); }} />
           </label>
           <div className="space-y-1">
@@ -223,6 +249,7 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
 
       <Part title={t.maker.parts.energies} text={t.maker.parts.energiesText}>
         <Energies inputs={inputs} columns={columns} onChange={change} onTable={() => { setTable(null); }} />
+        {putBack("energies")}
       </Part>
 
       <Part title={t.maker.parts.links} text={t.maker.parts.linksText}>
@@ -240,6 +267,12 @@ export function PopulationMaker({ from, onBack, onKept }: PopulationMakerProps) 
       )}
     </div>
   );
+}
+
+/** One of the library, under another name: it becomes one more. */
+async function openedAgain(id: string): Promise<Inputs> {
+  const inputs = inputsOf(await getPopulationInputs(id));
+  return withDescription(inputs, { title: both(() => t.sets.modified(say(inputs.description.title))) });
 }
 
 const Part = ({ title, text, children }: { title: string; text: string; children: ReactNode }) => (
@@ -284,7 +317,7 @@ function Start({ from, draft, busy, problem, onBack, onGoOn, onDownload, onBegin
       <div className="grid gap-3 text-xs text-slate-700 md:grid-cols-3">
         {from ? (
           <Choice title={t.maker.start.change(from.name)} text={t.maker.start.changeText}>
-            <Button disabled={busy} onClick={() => { onBegin(async () => inputsOf(await getPopulationInputs(from.id)), true); }}><Pencil className="h-3.5 w-3.5" /> {t.maker.start.changeButton}</Button>
+            <Button disabled={busy} onClick={() => { onBegin(() => openedAgain(from.id), true); }}><Pencil className="h-3.5 w-3.5" /> {t.maker.start.changeButton}</Button>
           </Choice>
         ) : (
           <Choice title={t.maker.start.example} text={t.maker.start.exampleText}>

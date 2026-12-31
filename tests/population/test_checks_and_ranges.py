@@ -79,6 +79,27 @@ def test_a_table_kept_aside_changes_no_household_and_tells_the_gaps(tmp_path: Pa
     assert kept.steps[-3].method.en == "Check 'heating'"
 
 
+def test_a_table_with_a_case_missing_shows_its_own_figures_and_the_same_brought_to_100(
+    tmp_path: Path,
+) -> None:
+    """Cars in Brittany: the publication leaves out the 11.8 % without a car."""
+    aside = "persons,count\n1,48.0\n2,40.2\n"
+    built = _built(tmp_path, _with("aside.csv", aside, {"check": "persons", "tables": ["aside.csv"]}))
+    lines = _compared(built, "aside.csv").lines
+    assert [line.published for line in lines] == [48.0, 40.2]
+    assert [line.in_percent for line in lines] == pytest.approx([100 * 48 / 88.2, 100 * 40.2 / 88.2])
+    assert [line.gap for line in lines] == pytest.approx([line.obtained - line.in_percent for line in lines])
+
+
+def test_a_table_with_other_words_says_which_ones_no_household_has(tmp_path: Path) -> None:
+    aside = "persons,heating,share\n1,mains gas,40\n1,electricity,60\n"
+    built = _built(tmp_path, _with("aside.csv", aside, {"check": "heating", "tables": ["aside.csv"]}))
+    table = _compared(built, "aside.csv")
+    assert [case.en for case in table.absent] == ["heating: mains gas"]
+    assert table.lines[0].obtained == 0
+    assert _compared(built, "tenure_heating.csv").absent == ()
+
+
 def test_one_table_that_counts_gives_each_of_its_columns_in_turn(tmp_path: Path) -> None:
     """Homes by type, size and income: the types alone, then the sizes of each, then the incomes of both."""
 
@@ -96,7 +117,8 @@ def test_one_table_that_counts_gives_each_of_its_columns_in_turn(tmp_path: Path)
 
     built = _built(tmp_path, only)
     (homes,) = built.tables  # compared once, with all its columns
-    assert [line.published for line in homes.lines] == [20, 10, 5, 15, 5, 5, 10, 30]
+    assert [line.published for line in homes.lines] == [40, 20, 10, 30, 10, 10, 20, 60]
+    assert [line.in_percent for line in homes.lines] == [20, 10, 5, 15, 5, 5, 10, 30]
     assert all(line.is_close for line in homes.lines)
     assert {pair.known for pair in built.pairs} == {"seen"} and len(built.pairs) == 3
 

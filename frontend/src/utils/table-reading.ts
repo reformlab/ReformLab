@@ -4,9 +4,9 @@
 
 import type { TableColumn } from "@/api/types";
 import { t } from "@/language";
-import { type Cells, figuresOf, numberOf, readTable } from "./read-table";
-import { holdsFigures, isDetail, isTotal, sortLines, type SortedLines, type Versions, versionOf, versionsOf } from "./table-lines";
-import { A_COUNT, energyIn, guess, HOUSEHOLDS, type Inputs, nameOf, known, numberNamed, type Role } from "./written-population";
+import { type Cells, figuresOf, isMissing, numberOf, type PublishedTable, readTable, wholeNumbers } from "./read-table";
+import { figuresIn, isDetail, isRate, isTotal, sortLines, type SortedLines, type Versions, versionOf, versionsOf, yearIn } from "./table-lines";
+import { A_COUNT, energyIn, guess, HOUSEHOLDS, type Inputs, isFigure, known, nameOf, numberNamed, type Role, wordsWithout } from "./written-population";
 
 /** A text, and what the user says of it. What is not said is proposed. */
 export interface Reading {
@@ -14,12 +14,10 @@ export interface Reading {
   year?: string;
   percent?: boolean;
   crossed?: boolean;
-  /** What the columns of a crossed table are, such as the type of home. */
-  cases?: string;
-  /** For each column read: what it is, and its name. */
+  /** For each column read: what it is, and the name that the user gives it. */
   roles: Record<number, Role>;
   names: Record<number, string>;
-  /** What the incomes and the numbers of households are multiplied by. */
+  /** What the incomes, and the numbers of households, are multiplied by. */
   times?: number;
   counted?: number;
   /** For each line of the text: whether it is read. */
@@ -28,31 +26,36 @@ export interface Reading {
 
 export const newReading = (text: string): Reading => ({ text, roles: {}, names: {}, lines: {} });
 
-export interface TableProposed {
+export interface TableProposed extends Pick<PublishedTable, "empty" | "loose"> {
   cells: Cells;
   /** The line of the text for each line of `cells`, without its headings. */
   lines: number[];
   roles: Role[];
-  /** The columns without a name. */
-  unnamed: number[];
+  /** The columns that the table does not name: the user does. */
+  toName: number[];
+  /** Whether one that is read has no name yet. */
+  lacksName: boolean;
   versions: Versions;
+  /** The year read, among those of the table. */
   year: string | undefined;
+  /** The year that the table is about, or that its title says. */
+  about: number | undefined;
   crossed: boolean;
   canCross: boolean;
   times: number;
   counted: number;
   sorted: SortedLines;
-  empty: { line: number; words: string }[];
-  loose: string[];
   /** The figures have no heading. */
   noHeadings: boolean;
   /** How many households it counts, when the population has another number. */
   otherTotal: { counted: number; households: number } | null;
+  /** Words that the other tables do not have for the same characteristic. */
+  otherWords: { column: string; words: string[] }[];
 }
 
-const isFigure = (role: Role) => ["count", "share", "proportion"].includes(role) || role.startsWith("mean:");
-const inThousands = (words: string): boolean => /en milliers|in thousands|\(milliers|\(thousands|\(000s?\)/i.test(words);
-const inEuros = /(milliers|thousands?)( d['’e]| of)? ?(euros?|€)|k ?€/i;
+const inPercents = /%|\bparts?\b|\bshares?\b/i;
+const inThousands = /en milliers|in thousands|\((milliers|thousands|000s?)\b/i;
+const inThousandEuros = /(milliers|thousands?)( d['’e]| of)? ?(euros?|€)|k ?€/i;
 
 /** The parts that the headings share, such as "Households" in "Households, flat" and "Households, house". */
 function sharedBy(headings: string[]): string[] {
@@ -68,55 +71,64 @@ export function propose(reading: Reading, inputs: Inputs, columns: TableColumn[]
   const { headings } = version;
 
   // The columns of figures: one for each case, or one to choose
-  const figures = headings.map((_, i) => i).filter((i) => i > 0 && holdsFigures(version, i));
+  const figures = figuresIn(version);
   const ofCases = figures.filter((i) => !isTotal(headings[i]) && !isDetail(headings[i]));
   const shared = sharedBy(ofCases.map((i) => headings[i]));
   const caseOf = (i: number) => headings[i].split(", ").filter((part) => !shared.includes(part) && part !== "%").join(", ");
   const canCross = ofCases.length > 1;
   const crossed = canCross && (reading.crossed ?? ofCases.every((i) => figuresOf(caseOf(i)) === null && !energyIn(headings[i], columns) && caseOf(i) !== ""));
-  const said = crossed ? shared.join(", ") : "";
-  const inTitle = `${table.around} ${said}`;
-
   const chosen = Object.entries(reading.roles).find(([, role]) => isFigure(role))?.[0];
-  const best = crossed ? -1 : chosen !== undefined && !crossed ? Number(chosen) : bestOf(headings, figures, columns);
-  const counting = crossed ? ofCases : best >= 0 ? [best] : [];
-  const kind = figuresOf(crossed ? said : headings[best] ?? "") ?? (energyIn(headings[best] ?? "", columns) ? "mean" : null);
-  const inPercent = kind === "share" || (kind === null && /%|\bparts?\b|\bshares?\b/i.test(inTitle)) || (reading.percent ?? false);
-  const isMean = reading.roles[best]?.startsWith("mean:") ?? kind === "mean";
-  const sorted = sortLines(version, isMean ? [] : counting, inPercent, reading.lines);
-  if (!sorted.wrongTotal && crossed) sorted.wrongTotal = wrongAcross(version.headings, sorted, ofCases, figures);
-
+  const best = chosen === undefined ? bestOf(headings, figures, columns) : Number(chosen);
   const keys = headings.map((_, i) => i).filter((i) => !figures.includes(i));
-  const name = (i: number, heading: string) => reading.names[i] ?? heading;
-  const inLines = crossed
-    ? [
-      { line: 0, cells: [...keys.map((i, place) => name(place, headings[i])), name(keys.length, reading.cases ?? ""), said || t.maker.table.figures] },
-      ...sorted.read.flatMap(({ line, cells }) => ofCases.map((i) => ({ line, cells: [...keys.map((key) => cells[key]), caseOf(i), cells[i]] }))),
-    ]
-    : [{ line: 0, cells: headings.map((heading, i) => name(i, heading)) }, ...sorted.read];
-  const cells = inLines.map((one) => one.cells);
   const place = crossed ? keys.length + 1 : best;
 
-  const guessed = cells.length > 1 ? guess(cells, place, inPercent, inputs, columns, file) : [];
+  // What the figures are: their heading says it, or else the title
+  const heading = crossed ? shared.join(", ") : headings[best] ?? "";
+  const said = energyIn(heading, columns) && figuresOf(heading) === null ? "mean" : figuresOf(heading);
+  const isPercent = reading.percent ?? (said === "share" || (said !== "mean" && !/nombre|number|effectif|count/i.test(heading) && inPercents.test(table.around)));
+  const kind = isPercent ? "share" : said ?? (figuresOf(table.around) === "mean" || /euros?\b|€/i.test(`${table.around} ${heading}`) ? "mean" : null);
+  const role = reading.roles[place];
+  const isMean = role?.startsWith("mean:") ?? kind === "mean";
+  const isRated = role === "proportion" || (role === undefined && isRate(`${table.around} ${heading}`));
+  const counting = isMean ? [] : crossed ? ofCases : best >= 0 ? [best] : [];
+  const sorted = sortLines(version, counting, isPercent, !isRated, reading.lines);
+  if (!sorted.wrongTotal && crossed && !isMean && !isRated) sorted.wrongTotal = wrongAcross(headings, sorted, ofCases, figures);
+
+  const inLines = crossed
+    ? [
+      { line: 0, cells: [...keys.map((i) => headings[i]), "", heading || t.maker.table.figures] },
+      ...sorted.read.flatMap(({ line, cells }) => ofCases.filter((i) => !isMissing(cells[i])).map((i) => ({ line, cells: [...keys.map((key) => cells[key]), caseOf(i), cells[i]] }))),
+    ]
+    : [{ line: 0, cells: headings }, ...sorted.read];
+  const toName = inLines[0].cells.flatMap((name, i) => (name === "" ? [i] : []));
+  const cells = inLines.map((one, i) => (i === 0 ? one.cells.map((name, column) => reading.names[column]?.trim() ?? name) : one.cells));
+
   const names = known(inputs).map((column): [string, string] => [nameOf(inputs.description, column, columns).toLowerCase(), column]);
-  const roles = guessed.map((role, i): Role => {
-    const one = reading.roles[i] ?? role;
-    // Named as a characteristic that is known: it is this one
+  const roles = (cells.length > 1 ? guess(cells, place, kind, inputs, columns, file) : []).map((guessed, i): Role => {
+    const one = reading.roles[i] ?? guessed;
+    // Called as a characteristic that is known: it is this one
     const same = one === "new" ? names.find(([words]) => words === cells[0][i].toLowerCase())?.[1] : undefined;
     return same ? `is:${same}` : one;
   });
 
-  const euros = roles.flatMap((role, i) => (/^(limits|from|to):/.test(role) ? [`${headings[i]} ${table.around}`] : [])).join(" ");
-  const times = reading.times ?? (inEuros.test(euros) || (euros !== "" && inThousands(headings[0])) ? 1000 : /par mois|mensuel|monthly|a month/i.test(euros) ? 12 : 1);
-  const households = `${crossed ? said : headings[best] ?? ""} ${table.around}`.replace(inEuros, "");
-  const counted = reading.counted ?? (/en millions|in millions/i.test(households) ? 1_000_000 : inThousands(households) ? 1000 : 1);
-
+  const amounts = roles.flatMap((one, i) => (/^(limits|from|to):/.test(one) ? [`${headings[i]} ${table.around}`] : [])).join(" ");
+  const times = amounts === "" ? 1 : inThousandEuros.test(amounts) ? 1000 : /par mois|mensuel|monthly|a month/i.test(amounts) ? 12 : 1;
+  const households = `${heading} ${table.around}`.replace(inThousandEuros, "");
+  const counted = reading.counted ?? (isPercent ? 1 : /en millions|in millions/i.test(households) ? 1_000_000 : inThousands.test(households) ? 1000 : 1);
   const total = roles[place] === "count" ? cells.slice(1).reduce((sum, row) => sum + (numberOf(row[place]) ?? 0) * counted, 0) : 0;
   const there = numberNamed(inputs.description, inputs.description.start.households ?? HOUSEHOLDS)?.value;
+  const otherWords = roles.flatMap((one, i) => {
+    const column = one.startsWith("is:") ? one.slice(3) : "";
+    const words = column ? wordsWithout(inputs, column, file) : [];
+    const others = [...new Set(cells.slice(1).map((row) => row[i]))].filter((word) => !words.includes(word.toLowerCase()));
+    return words.length > 0 && others.length > 0 && wholeNumbers(others) === null ? [{ column: nameOf(inputs.description, column, columns), words: others }] : [];
+  });
   return {
-    cells, lines: inLines.slice(1).map(({ line }) => line), roles, versions, year, crossed, canCross, times, counted, sorted, empty: table.empty, loose: table.loose,
-    unnamed: roles.flatMap((role, i) => (["new", "limits:", "mean:"].includes(role) && cells[0][i] === "" ? [i] : [])),
-    noHeadings: headings.length > 1 && headings.every((heading) => heading === ""),
+    cells, lines: inLines.slice(1).map(({ line }) => line), roles, toName, versions, year, crossed, canCross, counted, sorted, otherWords,
+    empty: table.empty, loose: table.loose, times: reading.times ?? times,
+    about: Number(year ?? versions.only ?? yearIn(table.around)) || undefined,
+    lacksName: roles.some((one, i) => ["new", "limits:", "mean:"].includes(one) && cells[0][i] === ""),
+    noHeadings: headings.length > 1 && headings.every((one) => one === ""),
     otherTotal: total > A_COUNT && there && Math.abs(total / there - 1) > 0.02 ? { counted: total, households: there } : null,
   };
 }

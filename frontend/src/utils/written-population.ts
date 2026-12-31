@@ -8,7 +8,7 @@
 import type { LinkedPair, PopulationInputs, TableColumn } from "@/api/types";
 import { both, say, t, type Written } from "@/language";
 import type { Column } from "./columns";
-import { type Cells, columnLimits, figuresOf, headingsOf, numberOf, readCsv, wholeNumbers, writeCsv } from "./read-table";
+import { type Cells, columnLimits, type Figures, headingsOf, numberOf, readCsv, wholeNumbers, writeCsv } from "./read-table";
 import type { Reading } from "./table-reading";
 import type { Condition } from "./written-decision";
 
@@ -130,6 +130,11 @@ export function wordsOf(inputs: Inputs, column: string): string[] {
   ));
 }
 
+/** The same words, and their translations, in small letters, as the tables other than this one give them. */
+export function wordsWithout(inputs: Inputs, column: string, file: string | undefined): string[] {
+  return wordsOf(without(inputs, file), column).flatMap((word) => [word, ...Object.values(inputs.description.values?.[column]?.[word] ?? {}).map(String)]).map((word) => word.toLowerCase());
+}
+
 /** Whether a characteristic can rise: an amount, or a number. */
 export function isNumber(inputs: Inputs, column: string): boolean {
   const words = wordsOf(inputs, column);
@@ -222,6 +227,18 @@ export const emptyPopulation = (): Inputs => ({
   tables: {},
 });
 
+/** What makes the households, without the name: a new name does not make them older. */
+export const madeFrom = ({ description, tables }: Inputs): string => JSON.stringify([{ ...description, id: "", title: "" }, tables]);
+
+/** A refusal that names the lines of a file, with those of the text that the user pasted for it. */
+export function inPasted(words: string, lines: number[] | undefined): string {
+  return !lines ? words : words.replace(/\b(lines?|lignes?) (\d+(?:(?:, | and | et )\d+\b(?! (?:more|autres)))*)/g, (_, word: string, numbers: string) => {
+    const found = [...new Set(numbers.match(/\d+/g)!.map((one) => lines[Number(one) - 2] ?? Number(one)))]; // the first line of a file is its headings
+    const last = / (?:and|et) /.exec(numbers)?.[0] ?? ", ";
+    return `${found.length > 1 ? word : word.replace(/s$/, "")} ${[found.slice(0, -1).join(", "), String(found.at(-1))].filter(Boolean).join(last)}`;
+  });
+}
+
 /** What the server reads: no range left half empty, and words where the user gave none. */
 export function sent({ description, tables }: Inputs): Inputs {
   const none = both(() => t.maker.notGiven);
@@ -275,10 +292,10 @@ export interface TableRead {
 }
 
 const under = (cells: Cells, place: number): string[] => [...new Set(cells.slice(1).map((row) => row[place] ?? ""))];
-const isFigure = (role: Role) => ["count", "share", "proportion"].includes(role) || role.startsWith("mean:");
+export const isFigure = (role: Role) => ["count", "share", "proportion"].includes(role) || role.startsWith("mean:");
 
-/** What each column most probably is, with the figures in one of them. The user sees it, and corrects it. */
-export function guess(cells: Cells, figures: number, inPercent: boolean, inputs: Inputs, columns: TableColumn[], file?: string): Role[] {
+/** What each column most probably is, with figures of this kind in one of them. The user sees it, and corrects it. */
+export function guess(cells: Cells, figures: number, kind: Figures | null, inputs: Inputs, columns: TableColumn[], file?: string): Role[] {
   const { description } = inputs;
   const headings = cells[0] ?? [];
   // What a table of the description gives without naming it: the amount of its limits, or of its means
@@ -299,19 +316,19 @@ export function guess(cells: Cells, figures: number, inPercent: boolean, inputs:
     if (values.every((value) => numberOf(value) !== null) && !wholeNumbers(values)) return "skip";
     return (isIncome || isStandard) && columnLimits(values) ? (isStandard ? "limits:" : `limits:${INCOME}`) : "new";
   });
-  if (figures >= 0) roles[figures] = figureRole(cells, roles, figures, inPercent, energyIn(headings[figures], columns), amount);
+  if (figures >= 0) roles[figures] = figureRole(cells, roles, figures, kind, energyIn(headings[figures], columns), amount);
   return roles;
 }
 
-function figureRole(cells: Cells, roles: Role[], place: number, inPercent: boolean, energy: string | undefined, amount: string | undefined): Role {
-  const [heading, said] = [cells[0][place].toLowerCase(), figuresOf(cells[0][place])];
+function figureRole(cells: Cells, roles: Role[], place: number, kind: Figures | null, energy: string | undefined, amount: string | undefined): Role {
+  const heading = cells[0][place].toLowerCase();
   if (heading === "proportion") return heading;
   if (heading === "mean") return `mean:${amount ?? ""}`;
-  if (said === "mean" || (energy && said === null)) return `mean:${energy ?? ""}`;
-  if (said === "count" || heading === "share") return said!;
+  if (kind === "mean") return `mean:${energy ?? ""}`;
+  if (kind === "count" || heading === "share") return kind!;
   if (splitIn(cells, roles, place) !== null) return "share";
   const whole = cells.slice(1).reduce((sum, row) => sum + (numberOf(row[place]) ?? 0), 0);
-  return inPercent && Math.abs(whole - 100) > 1.5 ? "share" : "count"; // % of all the households count them too
+  return kind === "share" && Math.abs(whole - 100) > 1.5 ? "share" : "count"; // % of all the households count them too
 }
 
 /** The energy that a heading names. */
@@ -508,7 +525,7 @@ function without(inputs: Inputs, file: string | undefined): Inputs {
   const left = (files: string[] | undefined) => files?.filter((name) => name !== file);
   const others = <Kept,>(all: Record<string, Kept> = {}) => Object.fromEntries(Object.entries(all).filter(([name]) => name !== file));
   return {
-    pasted: others(inputs.pasted),
+    pasted: inputs.pasted && others(inputs.pasted),
     description: {
       ...description,
       sources: description.sources.map((source) => ({ ...source, tables: left(source.tables) })),

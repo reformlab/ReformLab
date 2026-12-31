@@ -178,7 +178,13 @@ def test_an_assistant_makes_a_population_from_tables_and_simulates_on_it(api: Te
     tried = ask("make_population", **inputs)
     assert tried["id"] is None and (tried["rows"], tried["households"]) == (10_000, 1_800_000)
     assert [(one["used"], one["compared"]) for one in tried["closeness"]] == [(True, 38), (False, 9)]
-    assert tried["tables"]["gas.csv"]["lines"]["Persons in the home: 1"] == [900, 900]
+    lines = {name: table["lines"] for name, table in tried["tables"].items()}
+    assert lines["gas.csv"]["Persons in the home: 1"] == {"published": 900, "obtained": 900}
+    assert lines["persons.csv"]["Persons in the home: 1"] == {
+        "published": 620,
+        "in_percent": 34.44,
+        "obtained": 34.45,
+    }
     assert "persons and income" in tried["pairs"]["apart"]
 
     wrong = inputs["tables"] | {

@@ -573,7 +573,10 @@ export interface ComparedTable {
   gives: "count" | "share" | "mean";
   /** False when it was only kept to check. */
   used: boolean;
-  lines: { case: Text; published: number; obtained: number | null; gap: number | null }[];
+  /** `published` as the table writes it, and `in_percent` when its figures are brought to 100. Null for a mean. */
+  lines: { case: Text; published: number; in_percent: number | null; obtained: number | null; gap: number | null }[];
+  /** What it says and no household has, often another word for a case of the other tables. */
+  absent: Text[];
 }
 
 /** How many figures the households give, within so many points or %. */
