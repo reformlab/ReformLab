@@ -223,9 +223,9 @@ def homes(path: Path, persons: Persons) -> tuple[pa.Table, dict[str, pa.Table]]:
     students of 25 or less live is left out: they are on the declaration of their parents.
 
     Returns:
-        The homes, by family, age, tenure and persons, with the tax units and the tax parts of the holder of
-        the contract, and the part of the income that the other tax households of the home have; and the homes
-        counted two columns at a time, by the name of the table.
+        The homes, by family, age, tenure and persons, with the tax units of the holder of the contract, the
+        tax parts of all the tax households of the home, and the part of the income that the others have; and
+        the homes counted two columns at a time, by the name of the table.
     """
     household, outside, age, weight, link, status, activity, family_number, sex = persons
     count = int(household[-1]) + 1
@@ -249,11 +249,12 @@ def homes(path: Path, persons: Persons) -> tuple[pa.Table, dict[str, pa.Table]]:
     same_family = (family == family[row][household]) & np.isin(link[row][household], (1, 2))
     declared_with = reference | (same_family & (on_a_declaration | with_spouse))
 
-    # Tax parts of the holder: 1 by adult, 0.5 by child, 1 from the third, and 0.5 more for a lone parent
-    children = by_home(declared_with & on_a_declaration)
-    adults = np.maximum(by_home(declared_with & ~on_a_declaration), 1)
-    lone_parent = (children > 0) & (by_home(same_family & (link == 2)) == 0)
-    parts = adults + 0.5 * children + 0.5 * np.maximum(children - 2, 0) + 0.5 * lone_parent
+    # Tax parts of the whole home: 1 by adult, 0.5 by child, 1 from the third of a family, and 0.5 more for a
+    # lone parent. The children of a family are on one declaration
+    children = np.bincount(family, on_a_declaration, 3 * count)
+    lone_parent = (children > 0) & (np.bincount(family, link == 2, 3 * count) == 0)
+    of_children = 0.5 * children + 0.5 * np.maximum(children - 2, 0) + 0.5 * lone_parent
+    parts = by_home(~on_a_declaration & (age >= 19)) + of_children.reshape(count, 3).sum(axis=1)
 
     size, families, couples = (by_home(who) for who in (household >= 0, link == 1, link == 2))
     nobody_else = by_home(np.isin(link, (1, 2)) | on_a_declaration) == size
@@ -285,7 +286,7 @@ def homes(path: Path, persons: Persons) -> tuple[pa.Table, dict[str, pa.Table]]:
         "persons": np.minimum(size, 8),
         "consumption_units": np.round(units * 10),
         "tax_units": np.round(tax_units(np.minimum(by_home(declared_with), 8)) * 10),
-        "tax_parts": np.round(parts * 2),
+        "home_parts": np.round(parts * 2),
         "others_part": np.round(np.where(declarations > 1, others, 0) * 100),
     }
     columns = {name: values if len(values) == len(row) else values[kept] for name, values in columns.items()}
@@ -298,7 +299,7 @@ def homes(path: Path, persons: Persons) -> tuple[pa.Table, dict[str, pa.Table]]:
             "persons": found["persons"],
             "consumption_units": found["consumption_units"] / 10,
             "tax_units": found["tax_units"] / 10,
-            "tax_parts": found["tax_parts"] / 2,
+            "home_parts": found["home_parts"] / 2,
             "others_part": found["others_part"] / 100,
             "homes": number,
         }

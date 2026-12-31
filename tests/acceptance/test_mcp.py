@@ -123,7 +123,7 @@ def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> Non
     read = ask("read_run", run_id=alone["run_id"], group_by=["decile", "heating"])
     everyone = read["all_households"]["2026"]
     spending, lowest, highest = everyone["spending"]
-    assert spending == 2 * 755 - 1  # every voucher, and not only what the policy adds
+    assert spending == 2 * 755  # every voucher, and not only what the policy adds
     assert lowest == pytest.approx(2 * 644, abs=2) and highest == pytest.approx(2 * 809, abs=2)
     assert everyone["revenue"] is None  # no policy of the run is a tax
     entitled = [group["entitled"] for group in read["groups"]["results"].values()]
