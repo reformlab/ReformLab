@@ -3,7 +3,7 @@
 /** The policies of a scenario: made from a template, told in words, and as the server receives them. */
 
 import type { Parameter, Policy, PopulationLibraryItem, PortfolioPolicyRequest, StartingPoint, Template, Unit } from "@/api/types";
-import { both, say, t } from "@/language";
+import { both, say, t, type Written } from "@/language";
 import type { RunSettings } from "@/types/workspace";
 import { formatExact, formatPercent, formatRate, toPercent } from "@/utils/formatters";
 
@@ -33,18 +33,26 @@ const TAX_REFORM = "tax_benefit";
 export const isTaxReform = (policies: Pick<Policy, "policy_type">[]): boolean =>
   policies.some(({ policy_type }) => policy_type === TAX_REFORM);
 
-/** Which policies of households a run has. One that did not record them had carbon taxes. */
+/** Which results of its own a run has: the tax that households pay, those who are entitled to a voucher. */
 export const kindsOf = (types: string[]): { tax: boolean; voucher: boolean } => ({
-  tax: types.length === 0 || types.includes("carbon_tax"),
+  tax: types.includes("carbon_tax"),
   voucher: types.includes("energy_voucher"),
 });
 
-/** What the effects of these policies start from: without them, the words depend on what they are. */
-export function pointOf(compared: StartingPoint, types: string[]): keyof typeof t.points {
-  if (compared !== "none") return compared;
-  const { tax, voucher } = kindsOf(types);
-  return !voucher ? "no_tax" : tax ? "no_tax_nor_voucher" : "no_voucher";
-}
+/** "no carbon tax and no energy voucher", or "taxe carbone ni chèque énergie" after the French for "without". */
+const missing = (names: Written[]): string => names.map((name) => t.missing.one(say(name))).join(t.missing.between) || t.missing.any;
+
+/** What the effects of a run start from: "today's law", or "no carbon tax and no energy voucher" from the names of its policies. */
+export const pointText = (compared: StartingPoint, names: Written[]): string =>
+  (compared === "none" ? t.points.none(missing(names)) : t.points[compared]);
+/** The same, after "income". */
+export const underText = (compared: StartingPoint, names: Written[]): string =>
+  (compared === "none" ? t.under.none(missing(names)) : t.under[compared]);
+
+/** The names of these policies, one for each type, or of what they replace in the law. */
+export const namesOf = (policies: Policy[], templates: Template[], name: "type_name" | "law_name"): Written[] =>
+  [...new Set(policies.map(({ policy_type }) => policy_type))]
+    .flatMap((type) => templates.find((template) => template.type === type)?.[name] ?? []);
 
 /** Why a policy of this type cannot join these ones, or null: the server refuses such a set. */
 export function whyNotWith(policy_type: string, policies: Policy[], templates: Template[]): string | null {
@@ -179,6 +187,9 @@ export const policiesText = (policies: Policy[], years: Years, templates: Templa
       ...(unnamed ? [t.policies.otherValues] : values),
     ].join(" · ");
   }).join(" + ");
+
+/** "Carbon tax" from "carbon tax". */
+export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** "2026, 2027 and 2028". */
 export const listText = (items: readonly (string | number)[]): string =>

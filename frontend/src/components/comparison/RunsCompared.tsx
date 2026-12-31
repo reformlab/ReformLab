@@ -35,7 +35,7 @@ import { Select } from "@/components/ui/select";
 import { say, t, textsOf } from "@/language";
 import { reasonOf } from "@/utils/errors";
 import { formatCount, formatRate, formatTotal } from "@/utils/formatters";
-import { kindsOf, pointOf } from "@/utils/policies";
+import { kindsOf, pointText, underText } from "@/utils/policies";
 import { escapeCsvField, saveFile } from "@/utils/save-file";
 
 export interface ComparedRun {
@@ -91,7 +91,15 @@ interface Line {
 }
 
 /** The types of policy that at least one of the runs has. */
-const typesOf = (runs: LoadedRun[]): string[] => runs.flatMap((run) => run.effects.metadata.policy_types);
+const typesOf = (runs: LoadedRun[]): string[] => [...new Set(runs.flatMap((run) => run.effects.metadata.policy_types))];
+
+/** What several runs start from, with the policies of all of them. */
+function ofAll(runs: LoadedRun[], current_law_rate: number | null): Parameters<typeof startingPoint>[0] {
+  const once = (names: "policy_names" | "law_names") =>
+    [...new Map(runs.flatMap((run) => run.effects.metadata[names]).map((name) => [say(name), name])).values()];
+  const { compared_with } = runs[0].effects.metadata;
+  return { compared_with, current_law_rate, policy_types: typesOf(runs), policy_names: once("policy_names"), law_names: once("law_names") };
+}
 
 /** Without weights, the households of a file say nothing about the State budget. */
 function linesFor(runs: LoadedRun[]): Line[] {
@@ -116,7 +124,7 @@ function linesFor(runs: LoadedRun[]): Line[] {
 }
 
 function startOf({ effects: { metadata } }: LoadedRun): string {
-  const point = t.points[pointOf(metadata.compared_with, metadata.policy_types)];
+  const point = pointText(metadata.compared_with, metadata.policy_names);
   return metadata.current_law_rate === null ? point : t.comparison.point(point, formatRate(metadata.current_law_rate));
 }
 
@@ -166,7 +174,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
     return <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{t.comparison.otherUnits}</p>;
   }
   const { metadata } = loaded[0].effects;
-  const points = new Set(loaded.map((run) => pointOf(run.effects.metadata.compared_with, run.effects.metadata.policy_types)));
+  const points = new Set(loaded.map(({ effects: { metadata: one } }) => pointText(one.compared_with, one.policy_names)));
   // A run without a carbon tax has no rate: the tax in force is the same for all
   const rates = [...new Set(loaded.flatMap((run) => run.effects.metadata.current_law_rate ?? []))];
   if (points.size > 1 || rates.length > 1) {
@@ -234,9 +242,9 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{wordsOf(reference.effects.metadata).uneven}</p>
       )}
 
-      <p className="text-xs text-slate-700">{startingPoint({ ...metadata, current_law_rate: rates[0] ?? null, policy_types: typesOf(loaded) })}</p>
+      <p className="text-xs text-slate-700">{startingPoint(ofAll(loaded, rates[0] ?? null))}</p>
       <p className="text-xs text-slate-500">
-        {words.chart(t.under[[...points][0]], t.sorted[sortedBy].fromTo(1, 10))}
+        {words.chart(underText(metadata.compared_with, metadata.policy_names), t.sorted[sortedBy].fromTo(1, 10))}
       </p>
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">

@@ -66,6 +66,8 @@ export function mockTemplate(name: string, overrides: Partial<Template> = {}): T
     id: name.toLowerCase().replaceAll(" ", "-"),
     name: text(name),
     type: "carbon_tax",
+    type_name: text("carbon tax"),
+    law_name: text("the carbon tax already in fuel prices"),
     description: text(`About ${name}.`),
     default_policy: {
       rate_schedule: { "2026": 44.6, "2027": 50, "2028": 55, "2029": 60, "2030": 65, "2031": 70 },
@@ -91,6 +93,7 @@ export function mockRun(overrides: Partial<ResultListItem> = {}): ResultListItem
   return {
     run_id: "run-1",
     timestamp: "2026-03-08T00:00:00Z",
+    problem: null,
     start_year: 2026,
     end_year: 2030,
     row_count: 1000,
@@ -99,6 +102,7 @@ export function mockRun(overrides: Partial<ResultListItem> = {}): ResultListItem
     keep: "households",
     portfolio_name: "My tax",
     policies: [mockPolicy("Carbon tax", 80)],
+    policy_names: ["carbon tax"],
     population_id: "made-up-100",
     population_name: "A hundred made-up households",
     investment_decisions: false,

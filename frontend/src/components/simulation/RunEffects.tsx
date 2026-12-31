@@ -39,7 +39,7 @@ import { say, t } from "@/language";
 import { brand } from "@/lib/brand-tokens";
 import { reasonOf } from "@/utils/errors";
 import { formatCount, formatCurrency, formatExact, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
-import { kindsOf, pointOf } from "@/utils/policies";
+import { kindsOf, underText } from "@/utils/policies";
 import { labelOf } from "@/utils/population";
 import { columnLabel } from "@/utils/results-kept";
 
@@ -174,7 +174,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
   const reform = metadata.compared_with === "tax_law";
   const { tax, voucher } = kindsOf(metadata.policy_types);
   const takeUp = metadata.energy_voucher?.take_up;
-  const point = pointOf(metadata.compared_with, metadata.policy_types);
+  const under = underText(metadata.compared_with, metadata.policy_names);
   const years = [...new Set(data.year)];
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const first = data.year.indexOf(year);
@@ -309,7 +309,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <p className="text-xs text-slate-500">
           {words.chart(
-            t.under[point],
+            under,
             chosen ? words.byGroup(unit.toLowerCase()) : words.byTenth(sorted.fromTo(lowest, highest)),
           )}
         </p>
@@ -370,7 +370,7 @@ export function RunEffects({ runId, policies }: { runId: string; policies: Polic
             <tr>
               <th className="text-left font-medium">{unit}</th>
               <th className="font-medium">{words.households}</th>
-              <th className="font-medium">{words.income(t.under[point])}</th>
+              <th className="font-medium">{words.income(under)}</th>
               <th className="font-medium">{words.effect}</th>
               <th className="font-medium">{words.share}</th>
               {chosen ? null : <th className="font-medium">{words.range}</th>}

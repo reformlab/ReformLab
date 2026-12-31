@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -248,6 +249,20 @@ def test_a_combination_that_cannot_be_computed_does_not_stop_the_others() -> Non
     assert "coal" in coal["refused"]
     assert usual["budget"][0] > 0
     assert [run["run_id"] for run in ask("list_runs")["runs"]] == [usual["run_id"]]  # no failed run is left
+
+
+def test_a_run_of_an_earlier_version_is_listed_and_says_to_run_it_again(tmp_path: Path) -> None:
+    old, new = (ask("simulate", **_STUDY)["runs"][0]["run_id"] for _ in range(2))
+    record = tmp_path / "results" / old / "metadata.json"
+    written = json.loads(record.read_text())
+    del written["version"]
+    record.write_text(json.dumps(written | {"compare_with": "no_carbon_tax"}))
+
+    listed = {run["run_id"]: run for run in ask("list_runs")["runs"]}
+    assert listed.keys() == {old, new} and "problem" not in listed[new]
+    assert listed[old]["problem"] == "Made with an earlier version: run it again"
+    assert listed[old]["title"] == listed[new]["title"]
+    assert "fix: Run the simulation again" in ask("read_run", run_id=old)
 
 
 def test_the_whole_table_goes_to_a_new_file() -> None:

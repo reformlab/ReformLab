@@ -257,15 +257,13 @@ def compute_sensitivity(
     )
 
     metadata = metadata_of(body.run_id, store)
+    result = result_of(body.run_id, cache, store)
     if kept := store.load_range(body.run_id):
         return IndicatorResponse.model_validate_json(kept)
-    result = cache.get_or_load(body.run_id, store)
 
     def unavailable(why: Text, fix: Text = RUN_AGAIN) -> Refusal:
         return Refusal(Text("No range for this run", "Pas de fourchette pour cette simulation"), why, fix)
 
-    if result is None or metadata.status != "completed":
-        raise unavailable(Text("This run failed", "Cette simulation a échoué"))
     recorded_policy = result.manifest.policy
     entries: list[dict[str, Any]] = [{"policy_type": metadata.policy_type, "policy": recorded_policy}]
     if metadata.run_kind == "portfolio":

@@ -50,6 +50,8 @@ export function effectsOf({
       unit: comparedWith === "tax_law" ? "tax_household" : "household",
       official_cost: null,
       policy_types: comparedWith === "tax_law" ? ["tax_benefit"] : policyTypes,
+      policy_names: policyTypes.map((type) => type.replace("_", " ")),
+      law_names: policyTypes.map((type) => `the ${type.replace("_", " ")} of today`),
       compared_with: comparedWith,
       energy_voucher: null,
       current_law_rate: comparedWith === "current_law" && policyTypes.includes("carbon_tax") ? 44.6 : null,

@@ -45,6 +45,7 @@ from reformlab.server.models import (
     MemoryCheckRequest,
     PopulationLibraryItem,
     PortfolioPolicyRequest,
+    ResultListItem,
     RunRequest,
     wrong_fields,
 )
@@ -380,11 +381,16 @@ async def list_runs(
     """List the runs saved on this computer, by an assistant or on the screen, the last one first."""
     kept = {"run_id", "timestamp", "population_id", "start_year", "end_year", "status"}
     runs = [
-        {"title": english(run.portfolio_name or run.template_name or "")} | run.model_dump(include=kept)
+        {"title": english(run.portfolio_name or run.template_name or "")}
+        | (run.model_dump(include=kept) if run.problem is None else _unreadable(run))
         for run in await list_results(get_result_cache(), get_result_store())
     ]
     found = [run for run in runs if contains.lower() in run["title"].lower()]
     return {"runs": found[:limit], "not_shown": max(0, len(found) - limit)}
+
+
+def _unreadable(run: ResultListItem) -> Answer:
+    return {"run_id": run.run_id, "timestamp": run.timestamp, "problem": english(run.problem)}
 
 
 def _combinations(policies: list[Policy], vary: dict[str, list[Any]]) -> list[tuple[Answer, list[Policy]]]:

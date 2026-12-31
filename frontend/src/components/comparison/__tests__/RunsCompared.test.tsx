@@ -91,7 +91,7 @@ describe("RunsCompared", () => {
     serve(withB({ policyTypes: ["energy_voucher"] }));
     const { unmount } = compare();
     expect(await screen.findByText(/^Compared with today's law/)).toHaveTextContent(
-      "Today's law also has the energy voucher of 2025. Each run replaces the tax, the voucher or both, depending on its policies.",
+      "the carbon tax of today and the energy voucher of today. The policies replace it. Each run only replaces the part of the law that its policies change.",
     );
     expect(await line("Households entitled to the voucher")).toEqual(["—", "20", "—"]);
     // No range where there is no figure
