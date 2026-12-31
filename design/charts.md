@@ -23,7 +23,7 @@ Un choix « Regarder », dans l'ordre où les questions viennent. Le titre du gr
 
 **« Par »** : dixième, année, puis chaque colonne de la population. **« Puis par »** croise avec une seconde dimension : barres groupées, ou rectangles côte à côte. L'année et le croisement sont donc des choix, pas des graphiques de plus. Pour la répartition des montants et le nuage, une colonne donne la couleur.
 
-**Une aide à l'achat** : elle ne change pas les revenus, donc une simulation qui n'a que des aides ne montre que « Qui reçoit l'aide ? » et le budget de l'État. Avant eux, chaque décision a ses chiffres et un graphique « qui choisit quoi ? », sans les politiques et avec elles (`POST /api/indicators/choices`). Une option prise par au moins 99 % de chaque groupe n'est que dans le tableau : elle écraserait les autres.
+**Une aide à l'achat** : elle ne change pas les revenus, donc une simulation qui n'a que des aides ne montre que « Qui reçoit l'aide ? » et le budget de l'État. Avant eux, chaque décision a ses chiffres et un graphique « qui choisit quoi ? », sans les politiques et avec elles (`POST /api/indicators/choices`). Une option prise par au moins 90 % de chaque groupe, sans les politiques et avec elles, n'est que dans le tableau : elle écraserait les autres.
 
 **Une réforme de l'impôt sur le revenu** : les mêmes vues, qui parlent de foyers fiscaux. Elle ne porte que sur une année : « Par année » n'est alors pas proposé.
 
