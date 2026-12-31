@@ -3,13 +3,16 @@
 import { describe, expect, it } from "vitest";
 
 import { mockPopulation, mockTemplate, text } from "@/__tests__/mock-library";
+import serverAnswers from "@/__tests__/fixtures/server-answers.json";
+import type { Decision, Policy } from "@/api/types";
 import type { Scenario } from "@/types/workspace";
 import { policyFromTemplate } from "@/utils/policies";
-import { changed, exampleScenario, newScenario, whyNoRun } from "@/utils/scenario";
+import { changed, exampleScenario, newScenario, runRequest, whyNoRun } from "@/utils/scenario";
 
+const { decisions: DECISIONS } = serverAnswers["GET /api/decisions"] as unknown as { decisions: Decision[] };
 const POLICY = policyFromTemplate(mockTemplate("Tax A"), []);
 const READY: Scenario = { ...newScenario(), policies: [POLICY], populationId: "made-up-100" };
-const NOTHING_KNOWN = { populations: [], investment: null, groupColumns: null, templates: [] };
+const NOTHING_KNOWN = { populations: [], decisions: [], groupColumns: null, templates: [] };
 const settings = (some: Partial<Scenario["settings"]>): Scenario => ({ ...READY, settings: { ...READY.settings, ...some } });
 
 describe("whyNoRun", () => {
@@ -24,13 +27,21 @@ describe("whyNoRun", () => {
   });
 
   it("gives what the server says of the population", () => {
-    const investment = { available: false, why: text("This population does not describe cars."), first_year: null, parameters: [], words: {}, assumptions: [] };
-    expect(whyNoRun(settings({ investmentDecisions: true }), { ...NOTHING_KNOWN, investment })).toEqual([investment.why.en]);
     const groupColumns = { available: true, why: null, columns: [], rows: 10 };
     expect(whyNoRun(settings({ keep: "groups", groupBy: ["zone"] }), { ...NOTHING_KNOWN, groupColumns }))
       .toEqual(["This population has no column zone to group the results by."]);
     expect(whyNoRun(READY, { ...NOTHING_KNOWN, populations: [mockPopulation({ id: "other" })] }))
       .toEqual(["The population of this scenario is no longer in the library: choose another one in step 2."]);
+  });
+
+  it("says which decision is not possible, or not yet, and with which population it is", () => {
+    const [car] = DECISIONS;
+    const populations = [mockPopulation(), mockPopulation({ id: "fr-deciles-2017", name: "Ten households" })];
+    const known = { ...NOTHING_KNOWN, decisions: [{ ...car, problems: { "made-up-100": text("The population has no column cars") } }], populations };
+    expect(whyNoRun(settings({ decisions: ["car"] }), known))
+      .toEqual([expect.stringMatching(/“Car” is not possible with this population\. The population has no column cars\. Possible with: Ten households/)]);
+    expect(whyNoRun({ ...settings({ decisions: ["car"], startYear: 2020, endYear: 2020 }), populationId: "fr-deciles-2017", policies: [] }, known))
+      .toContain("“Car” is simulated from 2023 on: change the first year, or turn it off.");
   });
 
   it("limits the number of years", () => {
@@ -44,4 +55,18 @@ it("a scenario that changes forgets its last run, and its name unless the user w
   const run = { ...exampleScenario(), lastRunId: "run-1" };
   expect(changed(run, { populationId: "other" }, [])).toMatchObject({ name: "", lastRunId: null, policiesChanged: false });
   expect(changed({ ...run, name: "Mine" }, { populationId: "other" }, []).name).toBe("Mine");
+});
+
+it("a run has the decision of each aid, and what this decision follows, in the order in which households take them", () => {
+  const solar = DECISIONS.find(({ id }) => id === "solar_panels")!;
+  const battery = { id: "battery", name: "Battery", who: { panels: ["large"] }, start: { battery: "none" }, options: [] };
+  const roof = { id: "roof", name: "Roof", who: { battery: ["yes"] }, options: [] };
+  const own = [roof, battery];
+  const decisions = [...own.map((written) => ({ ...solar, id: written.id, population: null, written })), solar];
+  const aid: Policy = { name: "Aid", policy_type: "purchase_aid", rate_schedule: {}, parameters: { decision: "roof", changes: {} } };
+  const asked = (scenario: Scenario) => runRequest(scenario, [], decisions).decisions.map((one) => (typeof one === "string" ? one : one.id));
+  expect(asked({ ...READY, ownDecisions: own, policies: [aid] })).toEqual(["solar_panels", "battery", "roof"]);
+  expect(asked({ ...settings({ decisions: ["solar_panels"] }), ownDecisions: own })).toEqual(["solar_panels"]);
+  // The server only knows the user's own ones in full
+  expect(runRequest({ ...READY, ownDecisions: own, policies: [aid] }, [], decisions).decisions).toEqual(["solar_panels", own[1], roof]);
 });

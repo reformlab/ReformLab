@@ -189,6 +189,7 @@ def test_a_decision_is_checked_while_it_is_written(api: TestClient) -> None:
         for before in ([], ["solar_panels"])
     )
     assert "has no panels" in alone["problems"][_TYPES]["en"] and _TYPES in following["populations"]
+    assert following["who"]["en"] == "Households with “Solar panels” = 6 kWp"
 
     # What is wrong says where
     mine["options"][1]["price"] = 9000
