@@ -40,6 +40,11 @@ def step_name(step: Step) -> str:
     return getattr(step, "name", None) or getattr(step, "__name__", None) or type(step).__name__
 
 
+def step_between(years: Sequence[int]) -> int:
+    """Return how many years apart the results of a run are, 1 when it has a single one."""
+    return years[1] - years[0] if len(years) > 1 else 1
+
+
 def run_years(
     years: range,
     steps: Sequence[Step],

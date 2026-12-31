@@ -297,9 +297,15 @@ def test_each_decision_starts_in_its_own_year(api: TestClient) -> None:
         assert share == pytest.approx(100 - 100 * (1 - 0.2 * 0.4) ** (years[name] + year - 2026)), name
 
 
-def test_a_run_with_such_a_decision_is_done_again_from_its_package(api: TestClient, tmp_path: Path) -> None:
-    policies = [_tax(100, (2026, 2027)), _aid("solar_panels", small_aid=1000)]
-    run_id = _run(api, _HOMES, policies=policies, decisions=[_solar_panels()])
+@pytest.mark.parametrize("step", [1, 5])
+def test_a_run_with_such_a_decision_is_done_again_from_its_package(
+    api: TestClient, tmp_path: Path, step: int
+) -> None:
+    last = 2026 + step
+    policies = [_tax(100, (2026, last)), _aid("solar_panels", small_aid=1000)]
+    run_id = _run(
+        api, _HOMES, (2026, last), policies=policies, decisions=[_solar_panels()], step_years=step
+    )
     package = tmp_path / "package.zip"
     package.write_bytes(api.get(f"/api/results/{run_id}/export/replication").content)
     households = tmp_path / "uploaded" / _HOMES / "data.csv"
@@ -307,6 +313,7 @@ def test_a_run_with_such_a_decision_is_done_again_from_its_package(api: TestClie
         import_replication_package(package), deps.get_adapter(), population_path=households
     )
     assert again.differences == ()
+    assert again.result is not None and [*again.result.yearly_states] == [2026, last]
 
 
 def _in(part: str, **changed: Any) -> Callable[[dict[str, Any]], None]:

@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Raise it when what is saved of a run changes: those saved before then have to be run again
-VERSION = 4
+VERSION = 5
 
 
 class ResultStoreError(Exception):
@@ -79,7 +79,13 @@ class ResultMetadata:
     # None in a run of an older version, which did not keep them here
     investment_decisions: bool | None = None
     compare_with: str | None = None  # "current_law" or "none"
+    step_years: int = 1  # the results have one year in so many
     version: int = VERSION
+
+    @property
+    def years(self) -> range:
+        """The years of the results."""
+        return range(self.start_year, self.end_year + 1, self.step_years)
 
 
 class SavedPanel(PanelOutput):

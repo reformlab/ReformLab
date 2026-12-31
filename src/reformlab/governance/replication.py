@@ -138,10 +138,12 @@ def _run_again(
         run_with_decisions,
     )
     from reformlab.investment import recorded_investment
+    from reformlab.orchestrator.runner import step_between
     from reformlab.templates.current_law import recorded_law
 
     manifest, policy = package.manifest, package.manifest.policy
     years = sorted(set(package.panel["year"].to_pylist()))
+    step = step_between(years)
     seed = manifest.seeds.get("master")
     laws = recorded_law(manifest.assumptions)
 
@@ -152,6 +154,7 @@ def _run_again(
                 adapter,
                 start_year=years[0],
                 end_year=years[-1],
+                step_years=step,
                 seed=seed,
                 population_path=population_path,
                 skip_memory_check=True,
@@ -162,13 +165,14 @@ def _run_again(
             policy_type=policy.get("policy_type"),
             start_year=years[0],
             end_year=years[-1],
+            step_years=step,
             seed=seed,
             population_path=population_path,
         )
         return run_scenario(scenario, adapter, steps=steps, skip_memory_check=True)
 
     if decisions := recorded_investment(manifest.assumptions):
-        simulated = range(years[0], years[-1] + 1)
+        simulated = range(years[0], years[-1] + 1, step)
         investment = _recorded_purchases(decisions, policy, population_path, simulated, laws)
         return run_with_decisions(simulate, investment, adapter, population_path=population_path, seed=seed)
     result = simulate(adapter)

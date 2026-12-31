@@ -104,6 +104,8 @@ class RunRequest(BaseModel):
     policy: dict[str, Any] = {}
     start_year: int = 2026  # first year of the shipped carbon taxes
     end_year: int = 2031
+    # The results have one year in so many. Households that decide what they buy still choose every year
+    step_years: Literal[1, 2, 5, 10] = 1
     population_id: str | None = None
     seed: int | None = None
     baseline_id: str | None = None
@@ -160,7 +162,22 @@ class RunRequest(BaseModel):
                     f"la première année, {self.start_year}, est après la dernière, {self.end_year}",
                 )
             )
+        if left := (self.end_year - self.start_year) % self.step_years:
+            last = self.end_year - left
+            raise ValueError(
+                Text(
+                    f"one year in {self.step_years} from {self.start_year} on does not reach "
+                    f"{self.end_year}: end in {last} or in {last + self.step_years}",
+                    f"une année sur {self.step_years} à partir de {self.start_year} ne tombe pas sur "
+                    f"{self.end_year} : terminez en {last} ou en {last + self.step_years}",
+                )
+            )
         return self
+
+    @property
+    def years(self) -> range:
+        """The years of the results."""
+        return range(self.start_year, self.end_year + 1, self.step_years)
 
 
 # Tenths of households ("decile"), a column of the results, or several to cross them, each once
@@ -191,7 +208,7 @@ class ViewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     run_id: str
-    view: Literal["means", "spread", "distribution", "points", "aid", "budget"]
+    view: Literal["means", "spread", "distribution", "points", "aid", "owned", "budget"]
     by: list[str] = []
     year: int | None = None
     # Limits of a distribution: the lowest, the highest and what separates two, to compare two runs
@@ -393,6 +410,7 @@ class ResultDetailResponse(BaseModel):
     run_kind: str
     start_year: int
     end_year: int
+    step_years: int
     population_id: str | None
     seed: int | None
     row_count: int

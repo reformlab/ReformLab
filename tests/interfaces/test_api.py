@@ -188,6 +188,8 @@ class TestRunScenario:
             ({"start_year": 2030}, "scenario.end_year", ">= 2030"),
             ({"start_year": 1800}, "scenario.start_year", "1900"),
             ({"end_year": 2300}, "scenario.end_year", "2200"),
+            ({"step_years": 0}, "scenario.step_years", "1 year or more"),
+            ({"end_year": 2029, "step_years": 5}, "scenario.step_years", "whole number of times"),
             ({"population_path": "/nonexistent/population.csv"}, "scenario.population_path", "file"),
         ],
     )
@@ -258,6 +260,14 @@ class TestRunScenario:
         assert warnings(2025) == warnings(2044) == []
         (warning,) = warnings(2045)
         assert "covers 21 years" in warning["en"]
+
+    def test_a_run_can_give_one_year_in_five(self) -> None:
+        scenario = {**SCENARIO, "end_year": SCENARIO["start_year"] + 10, "step_years": 5}
+        result = run_scenario(scenario, adapter=MockAdapter())
+        first = SCENARIO["start_year"]
+        assert [*result.yearly_states] == [first, first + 5, first + 10]
+        (warning,) = result.manifest.warnings
+        assert "one year in 5" in warning["en"]
 
     def test_the_manifest_describes_the_file_as_it_was_before_the_run(self, tmp_path: Path) -> None:
         path = tmp_path / "population.csv"

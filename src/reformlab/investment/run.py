@@ -19,7 +19,7 @@ from reformlab.data.emission_factors import KG_CO2_PER_UNIT
 from reformlab.data.weights import household_tenths, household_weights
 from reformlab.indicators.groups import DECILE, check_group_by
 from reformlab.investment.aid import INVESTMENT_DECISIONS, Added, AddedByYear, added, aid_by_year
-from reformlab.investment.decision import Condition, Decision, named, names_of, refusal
+from reformlab.investment.decision import ONE, Condition, Decision, named, names_of, refusal
 from reformlab.investment.model import Model, Offer, Policies, Year
 from reformlab.investment.reader import (
     DECISIONS_FOLDER,
@@ -29,7 +29,7 @@ from reformlab.investment.reader import (
     with_variant,
 )
 from reformlab.investment.situations import TENTH, Situations, alike
-from reformlab.orchestrator.panel import kinds_of_household
+from reformlab.orchestrator.panel import kinds_of_household, own_columns
 from reformlab.orchestrator.panel import values_of as values_of_column
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
 from reformlab.templates.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
@@ -44,7 +44,7 @@ from reformlab.templates.sensitivity import (
     rate_paid,
     scale_energy,
 )
-from reformlab.text import Refusal, Text, in_both
+from reformlab.text import Refusal, Text, Written, in_both
 
 if TYPE_CHECKING:
     from reformlab.computation.adapter import ComputationAdapter
@@ -134,13 +134,14 @@ class OnAPath:
 
     Attributes:
         scales: What its energy is multiplied by.
-        things: For each share to follow, how many of these things it has, then out of how many: its electric
-            cars and its cars. ``shares``: this share among all households.
+        own: How many of each thing followed it can expect to own on 1 January, such as electric cars, and
+            ``out_of`` how many, such as its cars. ``shares``: this share among all households.
         given: What each payer gives it (``aid``), and for how many of the options taken (``aided``).
     """
 
     scales: Scale
-    things: Mapping[str, tuple[np.ndarray, np.ndarray]]
+    own: Mapping[str, np.ndarray]
+    out_of: Mapping[str, np.ndarray]
     shares: Mapping[str, float]
     given: Mapping[tuple[str, str], np.ndarray]
 
@@ -151,7 +152,8 @@ class OfAYear:
 
     Attributes:
         kind: The one of each household of the population.
-        added: What the policies change in each market, by decision and way.
+        added: What the policies change in each market this year, by year, decision and way, then in the years
+            that the results leave out before the next one.
         chosen: For each option, its decision, its way and its name, then four numbers (rows) in each group
             of households (columns): see ``InvestmentRun.choices``.
     """
@@ -159,7 +161,7 @@ class OfAYear:
     kind: np.ndarray
     law: OnAPath
     policies: OnAPath
-    added: Mapping[tuple[str, str], Added]
+    added: dict[tuple[int, str, str], Added]
     chosen: Sequence[tuple[dict[str, str], np.ndarray]]
 
 
@@ -197,11 +199,14 @@ class Followed:
     grouped: np.ndarray
 
     def keep(self, law: Year, policies: Year) -> OfAYear:
-        """Take from a year all that the results need."""
-        markets = zip(law.taken, policies.taken, strict=True)
-        changes = {(a.decision.id, a.way.id): added(self.model.weight, a, b) for a, b in markets}
+        """Take from a year all that the results need, except what the policies add to the aid."""
         chosen = [*self._chosen(law, policies)]
-        return OfAYear(self.kind, self._on_a_path(law), self._on_a_path(policies), changes, chosen)
+        return OfAYear(self.kind, self._on_a_path(law), self._on_a_path(policies), {}, chosen)
+
+    def added(self, year: int, law: Year, policies: Year) -> Iterator[tuple[tuple[int, str, str], Added]]:
+        """Count what the policies change in each market during a year."""
+        for a, b in zip(law.taken, policies.taken, strict=True):
+            yield (year, a.decision.id, a.way.id), added(self.model.weight, a, b)
 
     def _chosen(self, law: Year, policies: Year) -> Iterator[tuple[dict[str, str], np.ndarray]]:
         """Count, in each group, those who choose, those who take each option without the policies and with
@@ -217,12 +222,12 @@ class Followed:
 
     def _on_a_path(self, now: Year) -> OnAPath:
         burnt, rows, weight = self.model.energy(now.january), now.january, self.model.weight
-        things = {}
+        own, out_of = {}, {}
         for decision in self.model.decisions:
             count = decision.count.read(rows)
             for name, shown in decision.shown.items():
-                has = rows.by_household(count * shown.who.met(rows))
-                things[name] = has, rows.by_household(count)
+                own[name] = rows.by_household(count * shown.who.met(rows))
+                out_of[name] = rows.by_household(count)
         given: dict[tuple[str, str], np.ndarray] = {}
         for one in now.taken:
             for what, by_payer in (("aid", one.aid), ("aided", one.aided)):
@@ -234,8 +239,9 @@ class Followed:
                 for name, before in self.burnt.items()
                 if name in burnt
             },
-            things,
-            {name: float(weight @ has / (weight @ out_of)) for name, (has, out_of) in things.items()},
+            own,
+            out_of,
+            {name: float(weight @ own[name] / (weight @ out_of[name])) for name in own},
             given,
         )
 
@@ -248,6 +254,11 @@ class InvestmentRun:
     others do, those of ``purchase_aid``: for each decision, the new value of some of its costs or barriers,
     in all the years. ``reference`` holds the laws that the effects are compared with, or nothing to compare
     them with the absence of these policies.
+
+    ``years`` are those of the results, such as one in five: ``range(2026, 2051, 5)``. Households choose every
+    year all the same, at the rates and prices of each one, so the results of these years do not change. If
+    they chose once in five years, a quarter of the electric cars of 2046 would be missing: see
+    ``design/architecture.md``.
     """
 
     decisions: tuple[Decision, ...]
@@ -311,6 +322,11 @@ class InvestmentRun:
         """Return the same decisions as the policies make them."""
         return [with_policy(decision, self.changes.get(decision.id, {})) for decision in decisions]
 
+    @property
+    def _all_years(self) -> range:
+        """The years that households live: those of the results, and those in between."""
+        return range(self.years[0], self.years[-1] + 1)
+
     @cached_property
     def _tenths(self) -> np.ndarray:
         return household_tenths(self.population)
@@ -319,7 +335,8 @@ class InvestmentRun:
     def _added_prices(self) -> dict[int, dict[str, np.ndarray]]:
         """What the policies add to the price of one unit of energy, each year, for each household."""
         taxed = [column for column in ENERGY_COLUMN_TO_FACTOR if column in self.population.column_names]
-        return {year: {column: self._added_price(year, column) for column in taxed} for year in self.years}
+        years = self._all_years
+        return {year: {column: self._added_price(year, column) for column in taxed} for year in years}
 
     def _added_price(self, year: int, column: str) -> np.ndarray:
         """Return the change of the carbon tax on one unit of energy, with its VAT, in EUR."""
@@ -369,9 +386,13 @@ class InvestmentRun:
 
         All that 200,000 households have each year, for each variant, would fill the memory.
         """
-        of = self._followed(decisions)
-        years = zip(self.years, of.model.follow(self.years, of.changed), strict=True)
-        return {(year, group): of.keep(*paths) for year, paths in years}
+        of, kept = self._followed(decisions), {}
+        years = zip(self._all_years, of.model.follow(self._all_years, of.changed), strict=True)
+        for year, paths in years:
+            if year in self.years:
+                last = kept[year, group] = of.keep(*paths)
+            last.added.update(of.added(year, *paths))
+        return kept
 
     @cached_property
     def _central(self) -> Outcome:
@@ -399,11 +420,7 @@ class InvestmentRun:
                     for (year, _), one in outcome.items()
                     for name, share in one.policies.shares.items()
                 },
-                {
-                    (year, *market): one
-                    for (year, _), of in outcome.items()
-                    for market, one in of.added.items()
-                },
+                {market: added for one in outcome.values() for market, added in one.added.items()},
                 {year: replace(one, variant=variant) for year, (one,) in self._effects(outcome).items()},
                 {when: one.chosen for when, one in outcome.items()},
             )
@@ -477,7 +494,8 @@ class InvestmentRun:
                 reference=self.reference,
                 equipment=(self._scale(outcome, "policies", year), self._scale(outcome, "law", year)),
             )[year]
-            aids = [aid for (when, _), one in outcome.items() if when == year for aid in one.added.values()]
+            of_year = [one.added for (when, _), one in outcome.items() if when == year]
+            aids = [aid for one in of_year for (when, *_), aid in one.items() if when == year]
             cost = sum(aid.cost.get(STATE, 0.0) for aid in aids)
             paid = sum(aid.paid.get(STATE, 0.0) for aid in aids)
             results[year] = [
@@ -508,6 +526,27 @@ class InvestmentRun:
             results[year] += [results[year][0].with_change(before, after) for after in others]
         return results
 
+    def _every_year(self, path: str, kept: str, of: Any) -> np.ndarray:
+        """Give each household what ``OnAPath`` keeps of its kind, one year after the other."""
+        found = np.zeros((len(self.years), self.population.num_rows))
+        for (year, _), one in self._central.items():
+            amounts = getattr(getattr(one, path), kept)
+            if of in amounts:
+                found[self.years.index(year)] += amounts[of][one.kind]
+        return found.ravel()
+
+    def owned(self) -> dict[str, np.ndarray]:
+        """Return what each household can expect to own on 1 January of each year: see ``own_columns``."""
+        owned: dict[str, np.ndarray] = {}
+        for decision in self.decisions:
+            for name in decision.shown:
+                after, by_law, out_of = own_columns(name)
+                owned |= {after: self._every_year("policies", "own", name)}
+                owned |= {by_law: self._every_year("law", "own", name)}
+                if decision.count != ONE:
+                    owned |= {out_of: self._every_year("law", "out_of", name)}
+        return owned
+
     def aid_received(self) -> dict[str, np.ndarray]:
         """Return what each household receives each year, one year after the other: see ``AID_RECEIVED``.
 
@@ -515,16 +554,11 @@ class InvestmentRun:
         3,000 EUR is 30 EUR and 0.01 aid. One that chooses twice in a year can receive two.
         """
 
-        def every_year(path: str, given: tuple[str, str]) -> np.ndarray:
-            found = np.zeros((len(self.years), self.population.num_rows))
-            for (year, _), one in self._central.items():
-                amounts = getattr(one, path).given.get(given)
-                found[self.years.index(year)] += 0 if amounts is None else amounts[one.kind]
-            return found.ravel()
-
         received: dict[str, np.ndarray] = {}
         for payer, names in AID_RECEIVED.items():
-            columns = [every_year(path, (what, payer)) for what in ("aid", "aided") for path in _PATHS]
+            columns = [
+                self._every_year(path, "given", (what, payer)) for what in ("aid", "aided") for path in _PATHS
+            ]
             if any(column.any() for column in columns):
                 received |= dict(zip(names, columns, strict=True))
         return received
@@ -533,7 +567,7 @@ class InvestmentRun:
         """Say what each option costs those who choose in the first year, today and with the policies."""
         offers: list[Offer] = []
         for of in map(self._followed, self._apart):
-            offers += of.model.offers(*next(of.model.follow(self.years, of.changed)))
+            offers += of.model.offers(*next(of.model.follow(self._all_years, of.changed)))
         return offers
 
     def choices_by_group(self) -> dict[str, pa.Table]:
@@ -590,10 +624,10 @@ class InvestmentRun:
                     )
         return pa.Table.from_pylist(rows)
 
-    def _by_tenth(self, things: tuple[np.ndarray, np.ndarray], kind: np.ndarray) -> list[float]:
-        weights = household_weights(self.population)
-        has, out_of = (np.bincount(self._tenths, weights * of[kind], 11)[1:] for of in things)
-        return [float(share) for share in has / out_of]
+    def _by_tenth(self, path: OnAPath, name: str, kind: np.ndarray) -> list[float]:
+        weights, both = household_weights(self.population), (path.own[name], path.out_of[name])
+        own, out_of = (np.bincount(self._tenths, weights * of[kind], 11)[1:] for of in both)
+        return [float(share) for share in own / out_of]
 
     def equipment(self) -> dict[str, Any]:
         """Return the share of households that own each thing followed: each year, in all and by tenth.
@@ -604,7 +638,7 @@ class InvestmentRun:
         """
         equipment: dict[str, Any] = {str(year): {} for year in self.years}
         for (year, _), one in ((when, self._central[when]) for when in sorted(self._central)):
-            for name in one.law.things:
+            for name in one.law.own:
                 shares = [figures.shares[year, name] for figures in self._figures]
                 effects = [after - before for after, before in shares]
                 equipment[str(year)][name] = {
@@ -615,14 +649,15 @@ class InvestmentRun:
                     "effect": effects[0],
                     "effect_lowest": min(effects),
                     "effect_highest": max(effects),
-                    "policies_by_tenth": self._by_tenth(one.policies.things[name], one.kind),
-                    "current_law_by_tenth": self._by_tenth(one.law.things[name], one.kind),
+                    "policies_by_tenth": self._by_tenth(one.policies, name, one.kind),
+                    "current_law_by_tenth": self._by_tenth(one.law, name, one.kind),
                 }
         return equipment
 
     @cached_property
     def entry(self) -> AssumptionEntry:
         """Return the manifest entry: the decisions with every value used, and what households then own."""
+        aid = aid_by_year([figures.added for figures in self._figures], self.decisions, self._all_years)
         return {
             "key": INVESTMENT_DECISIONS,
             "value": {
@@ -633,7 +668,7 @@ class InvestmentRun:
                 "current_law_rate": self.law_rate,
                 "current_law_source": CURRENT_LAW_SOURCE,
                 "equipment": self.equipment(),
-                "aid": aid_by_year([figures.added for figures in self._figures], self.decisions, self.years),
+                "aid": [row for row in aid if row["year"] in self.years],
             },
             "source": Text(
                 f"The files in {DECISIONS_FOLDER}/ of the population, then the decisions given with the run; "
@@ -684,6 +719,11 @@ def households_read(population: pa.Table, decisions: Sequence[Decision]) -> Situ
     owned = [decision.owned for decision in decisions if decision.owned]
     given += [(one.column, thing) for one in owned for thing in one.states]
     return households.only({TENTH}.union(*(decision.columns for decision in decisions))).with_words(given)
+
+
+def names_of_things(decisions: Sequence[Decision]) -> dict[str, Written]:
+    """Return the name of each thing that the decisions follow, such as electric cars."""
+    return {thing: shown.name for decision in decisions for thing, shown in decision.shown.items()}
 
 
 def assumptions_of(

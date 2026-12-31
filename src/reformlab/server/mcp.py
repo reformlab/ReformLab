@@ -21,7 +21,7 @@ import sys
 from collections.abc import Awaitable, Callable, Iterable
 from datetime import date
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import anyio.to_thread
 from mcp.server import MCPServer
@@ -68,6 +68,7 @@ from reformlab.server.reading import (
     choices,
     english,
     equipment,
+    equipment_by_group,
     read,
     received,
     recipe_of,
@@ -260,6 +261,13 @@ async def simulate(
         ),
     ] = [],  # noqa: B006
     end_year: Annotated[int | None, Field(description="By default, the first year only")] = None,
+    step_years: Annotated[
+        Literal[1, 2, 5, 10],
+        Field(
+            description="Give the results of one year in so many, up to `end_year`: lighter over many years. "
+            "Households that decide still choose every year, so the results of these years do not change"
+        ),
+    ] = 1,
     vary: Annotated[
         dict[str, Annotated[list[Any], Field(min_length=1)]],
         Field(
@@ -325,24 +333,25 @@ async def simulate(
     """
     found = get_population_library().find(population)
     last = start_year if end_year is None else end_year
-    years = range(start_year, last + 1)
+    every_year = range(start_year, last + 1)
     names = [policy.name or policy.policy for policy in policies]
     parameters = [(name, policy.parameters) for name, policy in zip(names, policies, strict=True)]
     combinations = _combinations(parameters, vary)
-    rows = int(found.recipe["output"]["rows"]) * len(years) * len(combinations)
+    rows = int(found.recipe["output"]["rows"]) * len(every_year[::step_years]) * len(combinations)
     asked = [
         (
             tried,
             RunRequest(
                 portfolio_name=", ".join([title, *(f"{key} = {value}" for key, value in tried.items())]),
                 policies=[
-                    _policy(policy.model_copy(update={"parameters": kept[name]}), years)
+                    _policy(policy.model_copy(update={"parameters": kept[name]}), every_year)
                     for name, policy in zip(names, policies, strict=True)
                     if name in kept
                 ],
                 population_id=population,
                 start_year=start_year,
                 end_year=last,
+                step_years=step_years,
                 compare_with=compare_with,
                 decisions=decisions,
                 keep="households" if rows <= MAX_ROWS_KEPT else "groups",
@@ -353,7 +362,8 @@ async def simulate(
     ]
     size = await memory_check(asked[0][1])
     if size.should_warn:
-        raise _refusal("There is not enough memory", str(size.message), "Simulate fewer years")
+        fix = "Simulate fewer years, or raise `step_years`"
+        raise _refusal("There is not enough memory", str(size.message), fix)
     path = _table_path(save_table) if save_table else None
     runs: list[Answer] = []
     table: list[Answer] = []
@@ -421,18 +431,19 @@ async def read_run(
 
     When households decide, `equipment`, `choices`, `aid` and the amounts named `aid_…` say the same as
     in simulate. `aid_received` says who receives the aid: for each payer and group, the amount and the
-    households, with the policies and the change. It and `choices` are by group for one column, and by tenth
+    households, with the policies and the change. `equipment_by_group` says what each group owns, in %, and
+    the change in points, without a range. These two and `choices` are by group for one column, and by tenth
     when several are crossed.
     """
     run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
-    first, last = run.about["years"]
-    year = last if year is None else year
-    if not first <= year <= last:
+    years = run.about["years"]
+    year = years[-1] if year is None else year
+    if year not in years:
         fix = "Choose one of them, or simulate other years"
-        raise _refusal(f"This run has no year {year}", f"Its years are {first} to {last}", fix)
+        raise _refusal(f"This run has no year {year}", f"Its years are {', '.join(map(str, years))}", fix)
     return {
         **run.about,
-        f"all_{run.about['unit']}": {one: run.shown(one)[0] for one in range(first, last + 1)},
+        f"all_{run.about['unit']}": {one: run.shown(one)[0] for one in years},
         "groups": {"year": year, "by": group_by, "results": run.shown(year)[1]},
         **(_decided(run, year, group_by) if run.about["investment_decisions"] else {}),
         "limits": run.limits,
@@ -443,6 +454,7 @@ def _decided(run: Reading, year: int, columns: list[str]) -> Answer:
     by = columns[0] if len(columns) == 1 else DECILE
     return {
         "equipment": equipment(run.id, year),
+        "equipment_by_group": equipment_by_group(run.id, year, by),
         "choices": choices(run.id, year, by),
         "aid": aid(run.id, year),
         "aid_received": received(run.id, year, by) if run.about["aid_paid_by"] else {},

@@ -13,7 +13,7 @@ import pytest
 
 from reformlab.investment import InvestmentRun, read_decision
 from reformlab.templates.schema import CarbonTaxParameters
-from tests.investment.test_aid import _purchase, _value
+from tests.investment.test_aid import _purchase, _value, _with_aid
 
 _YEARS = range(2026, 2031)
 _LIMIT = 2000.0
@@ -35,9 +35,12 @@ def houses() -> pa.Table:
     )
 
 
-def _run(houses: pa.Table, *decisions: dict[str, Any], **changes: dict[str, Any]) -> InvestmentRun:
-    tax = CarbonTaxParameters(dict.fromkeys(_YEARS, 100.0), covered_categories=("natural_gas",))
-    return InvestmentRun(tuple(map(read_decision, decisions)), houses, (tax,), _YEARS, changes=changes)
+def _run(
+    houses: pa.Table, *decisions: dict[str, Any], years: range = _YEARS, **changes: dict[str, Any]
+) -> InvestmentRun:
+    rates = {year: 100.0 + 10 * (year - years[0]) for year in range(years[0], years[-1] + 1)}
+    tax = CarbonTaxParameters(rates, covered_categories=("natural_gas",))
+    return InvestmentRun(tuple(map(read_decision, decisions)), houses, (tax,), years, changes=changes)
 
 
 def test_a_limit_on_an_energy_never_cuts_households_followed_as_one(houses: pa.Table) -> None:
@@ -51,6 +54,40 @@ def test_a_limit_on_an_energy_never_cuts_households_followed_as_one(houses: pa.T
     ours = [row["before"] * row["weight"] for row in rows.to_pylist() if row["group"]]
     weight = houses["household_weight"].to_numpy()
     assert ours == pytest.approx(0.1 * np.bincount(run._tenths, weight * under, 11)[1:])
+
+
+def test_what_each_household_can_expect_to_own_year_after_year(houses: pa.Table) -> None:
+    """One house in ten without a pump buys one each year, more with an aid. Others are not insulated."""
+    pump = _purchase("pump", 10)
+    pump["who"] |= {"insulated": [1]}
+    owned = _run(houses, pump, pump={"aid": 300}).owned()
+    assert [*owned] == ["own_pump_yes", "own_pump_yes_by_law"]
+    insulated = houses["insulated"].to_numpy() == 1
+    for column, rate in zip(owned.values(), (_with_aid(0.1, 300), 0.1), strict=True):
+        for year, of_all in enumerate(column.reshape(len(_YEARS), -1)):  # bought in a year, owned the next
+            assert of_all[insulated] == pytest.approx(1 - (1 - rate) ** year)
+            assert not of_all[~insulated].any()
+
+
+def test_the_results_of_one_year_in_five_are_those_of_a_run_with_every_year(houses: pa.Table) -> None:
+    """Households choose every year, with the tax of that year, even when the results leave this year out."""
+    pump = _purchase("pump", 10)
+    all_years = range(2026, 2037)
+    every, some = (_run(houses, pump, years=all_years[::step], pump={"aid": 300}) for step in (1, 5))
+    kept = [year for year in every.years if year in some.years]
+    assert kept == [2026, 2031, 2036]
+    for name, column in every.owned().items():
+        by_year = column.reshape(len(every.years), -1)[::5]
+        assert some.owned()[name].reshape(3, -1) == pytest.approx(by_year, rel=1e-12)
+    chosen = every.choices()
+    assert some.choices().equals(chosen.filter(pc.is_in(chosen["year"], pa.array(kept))))
+    ours, theirs = some.entry["value"], every.entry["value"]
+    assert ours["equipment"] == {year: theirs["equipment"][year] for year in ("2026", "2031", "2036")}
+    # What the aid cost and brought since the first year counts the years left out
+    assert ours["aid"] == [row for row in theirs["aid"] if row["year"] in kept]
+    last = ours["aid"][-1]
+    each_year = [row["more"][0] for row in theirs["aid"] if row["decision"] == last["decision"]]
+    assert len(each_year) == 11 and last["more_so_far"][0] == pytest.approx(sum(each_year))
 
 
 def test_a_household_that_stands_for_nobody_changes_nothing(houses: pa.Table) -> None:

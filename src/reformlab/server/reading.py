@@ -147,7 +147,7 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
         "run_id": run_id,
         "title": metadata.portfolio_name or metadata.template_name,
         "population": metadata.population_id,
-        "years": [metadata.start_year, metadata.end_year],
+        "years": [*metadata.years],
         "policies": metadata.policies,
         "unit": unit,
         "tenths_by": told["tenths_by"],
@@ -224,7 +224,7 @@ def _rounded(value: float) -> float:
 
 def causes_of_range(run: Reading) -> Answer:
     """Name the inputs that changed, and those behind each end of the range in the last year."""
-    rows = [row for row in run.variants if row["year"] == run.about["years"][1]]
+    rows = [row for row in run.variants if row["year"] == run.about["years"][-1]]
     if not rows:
         return {}
     changed = [[row["label"], row["source"]] for row in rows if row["variant"] != CENTRAL.name]
@@ -252,6 +252,20 @@ def equipment(run_id: str, year: int) -> Answer:
         for row in _rows(response)
         if row["year"] == year
     }
+
+
+def equipment_by_group(run_id: str, year: int, group_by: str = DECILE) -> Answer:
+    """Return what the households of each group own on 1 January, in %, and the change in points."""
+    asked = ViewRequest(run_id=run_id, view="owned", by=[group_by], year=year)
+    groups: Answer = {}
+    for row in _rows(show_view(asked, get_result_cache(), get_result_store(), get_population_library())):
+        if row["out_of"]:
+            groups.setdefault(row["thing"], {})[str(row[group_by])] = {
+                "with_policies": _rounded(row["share"]),
+                "with_current_law": _rounded(row["share_by_law"]),
+                "effect": _rounded(row["share_change"]),
+            }
+    return groups
 
 
 def choices(run_id: str, year: int, group_by: str = DECILE) -> Answer:
