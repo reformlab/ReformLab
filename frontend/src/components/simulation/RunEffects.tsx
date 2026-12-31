@@ -195,6 +195,7 @@ export function RunEffects({ runId, policies, source, limited }: RunEffectsProps
           {words.aid(payer, year, signedTotal(cost), t.range(signedTotal(lowest), signedTotal(highest)))}
           {windfall ? ` ${words.windfall(formatTotal(windfall))}` : null}
           {withdrawn ? ` ${words.withdrawn(formatTotal(withdrawn))}` : null}
+          {windfall || withdrawn ? ` ${words.changedMind}` : null}
         </p>
       ))}
 
