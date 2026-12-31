@@ -84,14 +84,15 @@ function linesFor(runs: LoadedRun[]): Line[] {
   const metadata = together(runs.map((run) => run.effects.metadata));
   const { lowest, highest } = t.sorted[metadata.tenths_by];
   const reform = metadata.compared_with === "tax_law";
-  const { tax, voucher } = kindsOf(metadata.policy_types);
+  const { voucher } = kindsOf(metadata.policy_types);
   const aids = onlyAids(runs.map((run) => run.effects.metadata));
   const payments = [...new Map(runs.flatMap((run) => run.effects.metadata.payments).map((one) => [one.column, one])).values()];
   const budget: Line = reform
     ? { label: t.taxReform.costOrGain, column: "cost", format: formatTotal, difference: signedTotal }
     : { label: wordsOf(metadata).budget, column: "budget", format: signedTotal };
+  const taxed = runs.some((run) => run.effects.data.revenue.some((revenue) => revenue !== null));
   return [
-    ...(tax && !reform ? [{ label: t.effects.tax, column: "revenue" as const, format: formatTotal, difference: signedTotal }] : []),
+    ...(taxed && !reform ? [{ label: wordsOf(metadata).tax, column: "revenue" as const, format: formatTotal, difference: signedTotal }] : []),
     ...(runs.every((run) => run.effects.metadata.weighted) ? [budget] : []),
     // An aid changes no income
     ...(aids ? [] : [

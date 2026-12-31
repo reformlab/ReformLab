@@ -776,6 +776,8 @@ export const fr: Texts = {
     },
     alone: {
       title: "Qui gagne, qui perd ?",
+      tax: "Taxe ou prélèvement payé par les ménages",
+      taxOfFile: "Taxe ou prélèvement payé par les ménages du fichier",
       budget: "Variation du budget de l'État",
       leftOut: "Ni les impôts ni les autres aides ne changent.",
       taxByInput: "Variation du budget de l'État selon chaque hypothèse",

@@ -807,6 +807,8 @@ export const en = {
     },
     alone: {
       title: "Who gains, who loses?",
+      tax: "Tax or levy paid by households",
+      taxOfFile: "Tax or levy paid by the households of the file",
       budget: "Change in the State budget",
       leftOut: "Taxes and the other benefits do not change.",
       taxByInput: "Change in the State budget with each input",

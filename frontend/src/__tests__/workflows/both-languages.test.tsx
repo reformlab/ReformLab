@@ -12,8 +12,10 @@ import { AppProvider } from "@/contexts/AppContext";
 import type { Language } from "@/language";
 import { en } from "@/language/en";
 import aidAnswers from "../fixtures/aid-answers.json";
+import malusAnswers from "../fixtures/malus-answers.json";
 import reformAnswers from "../fixtures/reform-answers.json";
 import answers from "../fixtures/server-answers.json";
+import transferAnswers from "../fixtures/transfer-answers.json";
 import voucherAnswers from "../fixtures/voucher-answers.json";
 import { answer, click, openApp } from "../open-app";
 
@@ -100,6 +102,18 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     await go("#run");
     openAll();
   },
+  "the values of a targeted aid": async () => {
+    await openApp("#policies");
+    await click("Targeted aid or levy");
+    await click("Add Aid against energy poverty");
+    await screen.findAllByLabelText(`${en.editor.addCondition}: ${en.rules.who}`);
+    openAll();
+  },
+  "the choices of a run with a targeted aid": async () => {
+    await PAGES["the values of a targeted aid"]();
+    await go("#run");
+    openAll();
+  },
   "the window to write a decision": async () => {
     await PAGES["the choices of a run with an aid"]();
     await click(en.decisions.write);
@@ -176,6 +190,20 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     await screen.findByText(en.effects.whereRange);
     openAll();
     await screen.findByRole("heading", { name: en.views.questions.aid(false, null, false) });
+  },
+  "the results of a targeted aid": async () => {
+    answer(transferAnswers);
+    await openApp("#results/run-1");
+    await screen.findByText(en.effects.whereRange);
+    openAll();
+    await screen.findByText(en.details.started);
+  },
+  "the results of a tax on a purchase": async () => {
+    answer(malusAnswers);
+    await openApp("#results/run-1");
+    await screen.findByText(en.effects.whereRange);
+    openAll();
+    await screen.findByRole("heading", { name: en.views.questions.aid(false, null, true) });
   },
   "runs side by side": async () => {
     answer({ "GET /api/results": [...answers["GET /api/results"], { ...answers["GET /api/results"][0], run_id: "run-2" }] });
