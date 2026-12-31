@@ -141,7 +141,7 @@ def _run_again(
     manifest, policy = package.manifest, package.manifest.policy
     years = sorted(set(package.panel["year"].to_pylist()))
     seed = manifest.seeds.get("master")
-    laws = recorded_law(manifest.assumptions, years)
+    laws = recorded_law(manifest.assumptions)
 
     def simulate(adapter: ComputationAdapter) -> SimulationResult:
         if "policies" in policy:

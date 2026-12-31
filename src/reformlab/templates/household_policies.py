@@ -1,26 +1,114 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""The policies computed on a table with one row per household, by type.
+"""What ReformLab knows of each type of policy: one record per type, read by all that follows a policy.
 
-To add one: its parameters in ``schema.py``, its formula in this list, the law in force in
-``current_law.py``, and a first example in ``packs/``.
+To add one: its parameters in ``schema.py``, its record here, and a first example in ``packs/``. The
+comparison with the law, the revenue and the spending of the State, the ranges and the refusals follow.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from typing import Any, Literal
 
 import pyarrow as pa
 
 from reformlab.templates.carbon_tax import simulate_household_carbon_tax
-from reformlab.templates.energy_voucher import simulate_energy_voucher
+from reformlab.templates.current_law import (
+    CURRENT_LAW_ASSUMPTION,
+    CURRENT_LAW_SOURCE,
+    current_law,
+    voucher_in_force,
+)
+from reformlab.templates.energy_voucher import LAW_SOURCE, LAW_YEARS, simulate_energy_voucher
+from reformlab.templates.schema import PolicyParameters
+from reformlab.text import Text
 
 # From the households, the policy and the year: their results, with ``income`` and ``disposable_income``,
 # and the assumptions behind them for the manifest
 Formula = Callable[[pa.Table, Any, int], tuple[pa.Table, dict[str, Any]]]
 
-FORMULAS: dict[str, Formula] = {
-    "carbon_tax": simulate_household_carbon_tax,
-    "energy_voucher": simulate_energy_voucher,
+
+@dataclass(frozen=True)
+class Law:
+    """What a policy is compared with: the same type of policy, with the values in force.
+
+    ``name`` goes after "today's law:". ``in_force`` gives the values for some years. ``assumption`` is what
+    the manifest says of them.
+    """
+
+    name: Text
+    in_force: Callable[[Iterable[int]], PolicyParameters]
+    source: Text
+    assumption: Text
+
+
+@dataclass(frozen=True)
+class HouseholdPolicy:
+    """A type of policy.
+
+    ``name`` has no article and no capital: sentences are composed from it.
+    ``formula`` and ``law`` go together. Without them, the policy is computed elsewhere, with the law it is
+    compared with: by OpenFisca for the income tax, or from what households choose.
+    ``collects`` and ``gives`` are the columns of the results that the State receives and pays.
+    ``depends_on`` says which inputs of a ``sensitivity.json`` change its results: the energy that households
+    use, or their incomes.
+    """
+
+    name: Text
+    formula: Formula | None = None
+    law: Law | None = None
+    collects: str = ""
+    gives: str = ""
+    depends_on: tuple[Literal["energy", "incomes"], ...] = ()
+
+    def __post_init__(self) -> None:
+        if (self.formula is None) != (self.law is None):
+            raise ValueError(f"{self.name}: without a law, its effect would be compared with nothing")
+
+
+POLICIES: dict[str, HouseholdPolicy] = {
+    "carbon_tax": HouseholdPolicy(
+        Text("carbon tax", "taxe carbone"),
+        simulate_household_carbon_tax,
+        Law(
+            Text("the carbon tax already in fuel prices", "la taxe carbone déjà comprise dans les prix"),
+            current_law,
+            CURRENT_LAW_SOURCE,
+            CURRENT_LAW_ASSUMPTION,
+        ),
+        collects="carbon_tax",
+        gives="redistribution",
+        depends_on=("energy",),
+    ),
+    "energy_voucher": HouseholdPolicy(
+        Text("energy voucher", "chèque énergie"),
+        simulate_energy_voucher,
+        Law(
+            Text("the energy voucher of 2025", "le chèque énergie de 2025"),
+            voucher_in_force,
+            Text.same(LAW_SOURCE),
+            LAW_YEARS,
+        ),
+        gives="energy_voucher",
+        depends_on=("incomes",),
+    ),
+    "tax_benefit": HouseholdPolicy(Text("income tax", "impôt sur le revenu"), collects="income_tax"),
 }
+
+
+def state_columns(names: Iterable[str]) -> tuple[list[str], list[str]]:
+    """Return the columns of a table of results that the State receives, then those that it pays.
+
+    In a set of policies, ``add_up`` writes the type of the policy before the name of a column, and its rank
+    when the set has two policies of the type.
+    """
+    names = [*names]
+    received: list[str] = []
+    paid: list[str] = []
+    for type_, about in POLICIES.items():
+        for column, found in ((about.collects, received), (about.gives, paid)):
+            found += [name for name in names if column and re.fullmatch(rf"({type_}_(\d+_)?)?{column}", name)]
+    return received, paid

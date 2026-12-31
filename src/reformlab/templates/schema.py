@@ -74,7 +74,7 @@ def _refuse_unread(policy: PolicyParameters, names: Iterable[str], what: Text, i
     for name in names:
         if getattr(policy, name):
             raise PolicyError(
-                Text(f"{what.en} has no {name}", f"{what.fr} n'a pas de {name}"),
+                Text(f"{what.en} has no '{name}'", f"{what.fr} n'a pas de paramètre « {name} »"),
                 Text("It would be left out of the calculation", "Le calcul n'en tiendrait pas compte"),
                 instead,
                 invalid_fields=(f"policy.{name}",),

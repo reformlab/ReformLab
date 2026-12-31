@@ -119,8 +119,9 @@ def test_the_record_says_the_law_and_what_is_not_counted(api: TestClient, table:
     recorded = {entry["key"]: entry for entry in result.manifest.assumptions}
 
     law = recorded["comparison_point"]
-    assert law["value"]["rate_eur_per_tonne"] == 44.6
-    assert law["value"]["energy_voucher"]["scale"]["ceiling_4"] == 11000
+    tax, voucher = (law["value"]["laws"][type_]["policy"] for type_ in ("carbon_tax", "energy_voucher"))
+    assert tax["rate_schedule"]["2026"] == 44.6
+    assert (voucher["rate_schedule"]["2026"], voucher["changes"]["ceiling_4"]) == (1, 11000)
     assert "service-public.gouv.fr/particuliers/vosdroits/F33667" in law["source"]["fr"]
     assert "Every household entitled" in str(recorded["energy_voucher.take_up"]["value"])
 
@@ -223,7 +224,7 @@ def test_each_line_of_the_results_says_what_decided_its_voucher(api: TestClient,
 def test_what_a_voucher_does_not_read_is_refused(api: TestClient, table: str) -> None:
     answer = _ask(api, table, {**_voucher(), "covered_categories": ["natural_gas"]})
     assert answer.status_code == 422, answer.text
-    assert answer.json()["what"]["fr"] == "Un chèque énergie n'a pas de covered_categories"
+    assert answer.json()["what"]["fr"] == "Un chèque énergie n'a pas de paramètre « covered_categories »"
 
 
 def test_the_range_of_a_voucher_on_ones_own_table_advises_a_population_that_has_one(

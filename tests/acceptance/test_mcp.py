@@ -153,8 +153,8 @@ def test_an_assistant_writes_another_decision_from_the_example() -> None:
     assert "There is no example with this name" in ask("describe_decision", decision="boat")
 def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> None:
     law = ask("list_policies_and_populations")["law_in_force"]
-    assert law["rate_eur_per_tonne"] == 44.6
-    assert law["energy_voucher"]["scale"]["ceiling_4"] == 11000
+    assert [*law["carbon_tax"]["policy"]["rate_schedule"].values()] == [44.6]
+    assert law["energy_voucher"]["policy"]["changes"]["ceiling_4"] == 11000
 
     double = {"policy": "energy_voucher", "name": "voucher", "parameters": {"rate_schedule": 2}}
     vary = {"tax": [True, False], "voucher.changes.ceiling_4": [11000, 11100]}

@@ -8,12 +8,13 @@ that is not in the run does not change, so it does not count.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, Any, Literal
 
-from reformlab.templates.energy_voucher import LAW_SOURCE, LAW_YEARS, scale
+from reformlab.templates.energy_voucher import scale
+from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
 from reformlab.templates.schema import CarbonTaxParameters, EnergyVoucherParameters, PolicyParameters
-from reformlab.text import Text
+from reformlab.text import Refusal, Text
 
 if TYPE_CHECKING:
     from reformlab.governance.manifest import AssumptionEntry
@@ -24,6 +25,16 @@ ComparisonPoint = Literal["current_law", "none"]
 CURRENT_LAW_RATE = 44.6  # EUR per tonne of CO2
 _GUIDE = "Ministère de la Transition écologique, Guide 2026 sur la fiscalité des énergies"
 CURRENT_LAW_SOURCE = Text(f"{_GUIDE}, pages 8, 9, 17, 18 and 26", f"{_GUIDE}, pages 8, 9, 17, 18 et 26")
+CURRENT_LAW_ASSUMPTION = Text(
+    "The rate of 2018, kept since for most products, applies to every simulated year. "
+    "Not counted: the excise on heating gas went from 8.45 EUR/MWh in 2018 to 16.66 in "
+    "August 2026, and that on heating oil from 15.62 in 2024 to 16.66. The guide does "
+    "not present these rises as a price of carbon.",
+    "Le taux de 2018, gardé depuis pour la plupart des produits, s'applique à chaque année "
+    "simulée. Ce qui n'est pas compté : l'accise sur le gaz de chauffage est passée de 8,45 "
+    "€/MWh en 2018 à 16,66 en août 2026, et celle sur le fioul domestique de 15,62 en 2024 à "
+    "16,66. Le guide ne présente pas ces hausses comme un prix du carbone.",
+)
 _CATEGORIES = ("transport_fuel", "heating_fuel", "natural_gas")
 
 # Column that holds, in the result of a reform, the income of the same household under current law.
@@ -39,61 +50,67 @@ def current_law(years: Iterable[int], rate: float = CURRENT_LAW_RATE) -> CarbonT
     return CarbonTaxParameters(rate_schedule=dict.fromkeys(years, rate), covered_categories=_CATEGORIES)
 
 
-def voucher_in_force(
-    years: Iterable[int], recorded: Mapping[str, float] | None = None
-) -> EnergyVoucherParameters:
-    """Return the energy voucher in force, for each of the years. ``recorded`` is the scale of an old run."""
-    return EnergyVoucherParameters(dict.fromkeys(years, 1.0), changes=dict(recorded or {}))
+def voucher_in_force(years: Iterable[int]) -> EnergyVoucherParameters:
+    """Return the energy voucher in force, for each of the years, with every number of its scale."""
+    return EnergyVoucherParameters(dict.fromkeys(years, 1.0), changes=scale({}))
 
 
 def law_in_force(types: Iterable[str], years: Iterable[int]) -> tuple[PolicyParameters, ...]:
-    """Return the law in force for each of these types of policy. Without any known type: the carbon tax."""
-    years = [*years]
-    laws: dict[str, PolicyParameters] = {
-        "carbon_tax": current_law(years),
-        "energy_voucher": voucher_in_force(years),
-    }
-    return tuple(laws[type_] for type_ in dict.fromkeys(types) if type_ in laws) or (laws["carbon_tax"],)
+    """Return the law in force for each of these types of policy.
+
+    A type that comes with its own comparison, see ``household_policies.py``, has none here.
+
+    Raises:
+        Refusal: If ReformLab does not know the law of a type: its effect would be compared with another one.
+    """
+    from reformlab.templates.household_policies import POLICIES  # it reads the laws above
+
+    years, laws = [*years], []
+    for type_ in dict.fromkeys(types):
+        if type_ not in POLICIES:
+            raise Refusal(
+                Text(
+                    "The effects cannot be compared with current law",
+                    "Les effets ne peuvent pas être comparés à la loi actuelle",
+                ),
+                Text(
+                    f"ReformLab does not know the law in force for a policy of the type '{type_}'",
+                    f"ReformLab ne connaît pas la loi en vigueur pour une politique de type « {type_} »",
+                ),
+                Text(
+                    "Compare with the absence of these policies",
+                    "Comparez avec l'absence de ces politiques",
+                ),
+            )
+        if law := POLICIES[type_].law:
+            laws.append(law.in_force(years))
+    return tuple(laws)
 
 
-def comparison_entry(laws: Sequence[PolicyParameters] = ()) -> AssumptionEntry:
+def comparison_entry(laws: Sequence[PolicyParameters] | None = None) -> AssumptionEntry:
     """Return the manifest entry that says what the effects of a run are compared with.
 
-    Without ``laws``, the user chose to compare with none of the policies of the run.
+    It keeps each law as a policy, by type: a run keeps the law it was computed with. Without ``laws``, the
+    user chose to compare with none of the policies of the run.
     """
-    if not laws:
+    from reformlab.templates.household_policies import POLICIES
+
+    if laws is None:
         return {
             "key": COMPARISON_POINT,
             "value": {"point": "none"},
             "source": Text("choice of the user", "choix de l'utilisateur"),
             "is_default": False,
         }
-    value: dict[str, Any] = {"point": "current_law"}
+    kept: dict[str, Any] = {}
     sources: list[Text] = []
     for law in laws:
-        if isinstance(law, CarbonTaxParameters):
-            value |= {
-                "rate_eur_per_tonne": next(iter(law.rate_schedule.values())),
-                "covered_categories": list(_CATEGORIES),
-                "redistribution": "none",
-                "assumption": Text(
-                    "The rate of 2018, kept since for most products, applies to every simulated year. "
-                    "Not counted: the excise on heating gas went from 8.45 EUR/MWh in 2018 to 16.66 in "
-                    "August 2026, and that on heating oil from 15.62 in 2024 to 16.66. The guide does "
-                    "not present these rises as a price of carbon.",
-                    "Le taux de 2018, gardé depuis pour la plupart des produits, s'applique à chaque année "
-                    "simulée. Ce qui n'est pas compté : l'accise sur le gaz de chauffage est passée de 8,45 "
-                    "€/MWh en 2018 à 16,66 en août 2026, et celle sur le fioul domestique de 15,62 en 2024 à "
-                    "16,66. Le guide ne présente pas ces hausses comme un prix du carbone.",
-                ),
-            }
-            sources.append(CURRENT_LAW_SOURCE)
-        elif isinstance(law, EnergyVoucherParameters):
-            value["energy_voucher"] = {"scale": scale(law.changes), "assumption": LAW_YEARS}
-            sources.append(Text.same(LAW_SOURCE))
+        if about := POLICIES[law.policy_type].law:
+            kept[law.policy_type] = {"policy": policy_to_dict(law), "assumption": about.assumption}
+            sources.append(about.source)
     return {
         "key": COMPARISON_POINT,
-        "value": value,
+        "value": {"point": "current_law", "laws": kept},
         "source": Text("; ".join(one.en for one in sources), " ; ".join(one.fr for one in sources)),
         "is_default": True,
     }
@@ -105,27 +122,16 @@ def comparison_point(assumptions: Sequence[AssumptionEntry]) -> str:
     return str(found[0]) if found else "none"
 
 
-def recorded_law(
-    assumptions: Sequence[AssumptionEntry], years: Iterable[int]
-) -> tuple[PolicyParameters, ...]:
-    """Read back from a manifest the laws that the effects of the run are compared with, if any.
-
-    They come from the manifest, not from this module: a run keeps the law it was computed with.
-    """
+def recorded_law(assumptions: Sequence[AssumptionEntry]) -> tuple[PolicyParameters, ...]:
+    """Read back from a manifest the laws that the effects of the run are compared with, if any."""
     entries = [entry["value"] for entry in assumptions if entry["key"] == COMPARISON_POINT]
-    value = entries[0] if entries else {}
-    years = [*years]
-    laws: list[PolicyParameters] = []
-    if (rate := value.get("rate_eur_per_tonne")) is not None:
-        laws.append(current_law(years, float(rate)))
-    if voucher := value.get("energy_voucher"):
-        laws.append(voucher_in_force(years, voucher["scale"]))
-    return tuple(laws)
+    laws = entries[0].get("laws", {}) if entries else {}
+    return tuple(policy_from_dict(law["policy"], type_) for type_, law in laws.items())
 
 
 def current_law_rate(assumptions: Sequence[AssumptionEntry]) -> float | None:
     """Read back from a manifest the rate of the carbon tax that a run is compared with, None without one."""
-    for law in recorded_law(assumptions, [0]):
+    for law in recorded_law(assumptions):
         if isinstance(law, CarbonTaxParameters):
-            return law.rate_schedule[0]
+            return next(iter(law.rate_schedule.values()))
     return None

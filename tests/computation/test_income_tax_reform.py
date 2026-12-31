@@ -11,6 +11,9 @@ from __future__ import annotations
 import io
 import json
 import runpy
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +25,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import reformlab.server.dependencies as deps
+from reformlab.computation import openfisca_api_adapter
 from reformlab.computation.exceptions import ApiMappingError
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
 from reformlab.computation.types import ComputationResult, PopulationData
@@ -180,6 +184,28 @@ def test_the_values_in_force_are_those_of_the_law(france: OpenFiscaApiAdapter) -
     )
 
 
+def test_two_requests_at_the_same_time_are_computed_one_after_the_other(
+    france: OpenFiscaApiAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In the same thread, which uses the same memory again. The real calculation, only watched."""
+    compute, running, seen = openfisca_api_adapter._calculate, [], []
+
+    def watched(*arguments: Any) -> Any:
+        running.append(1)
+        seen.append((len(running), threading.current_thread().name))
+        time.sleep(0.2)  # longer than the other request needs to get here
+        result = compute(*arguments)
+        running.pop()
+        return result
+
+    monkeypatch.setattr(openfisca_api_adapter, "_calculate", watched)
+    with ThreadPoolExecutor(2) as requests:
+        first, second = requests.map(france.income_tax, [tax_households()] * 2)
+    assert seen == [(1, "openfisca_0")] * 2
+    assert first == second
+    assert round(first["income_tax"][1].as_py()) == 4137
+
+
 @pytest.mark.integration
 def test_the_study_of_the_cut_of_2020_has_the_documented_gaps() -> None:
     """Winners, gains and tenths are within the tolerances set beforehand. The cost has its written gap."""
@@ -291,6 +317,16 @@ def test_an_income_that_does_not_follow_from_the_declaration_is_refused_at_uploa
         answer = api.post("/api/populations/upload", files={"file": ("mine.csv", table.getvalue())})
         assert answer.status_code == 422, answer.text
         assert f"give {right} with the law of 2019" in answer.json()["why"]["en"]
+
+
+def test_the_example_of_the_page_about_tables_agrees_with_the_law(
+    api: TestClient, france: OpenFiscaApiAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(deps, "_adapter", france)
+    page = Path(__file__).resolve().parents[2] / "docs/src/content/docs/your-own-table.mdx"
+    example = page.read_text(encoding="utf-8").split("```csv\n")[2].split("```")[0]
+    answer = api.post("/api/populations/upload", files={"file": ("mine.csv", example)})
+    assert (answer.status_code, answer.json().get("warnings")) == (200, []), answer.text
 
 
 @pytest.mark.integration

@@ -22,12 +22,12 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 8 | Un écran clair pour une administration | Fait |
 | 8 bis | L'écran en français et en anglais, avec un bouton | Fait |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Fait |
-| 10 | Chèque énergie, seul ou avec une taxe carbone | Calcul écrit, écran à faire |
-| 10 bis | Un seul cadre de décision : options, barrières, préférences | Étape 1 faite, étapes 2 et 3 à juger, puis écran |
+| 10 | Chèque énergie, seul ou avec une taxe carbone | Calcul, écran et assistant écrits ; correction des plafonds à rejuger |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Étape 1 faite ; étapes 2 et 3 corrigées, à rejuger ; écran en cours |
 | 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Étude faite ; chaîne écrite et prouvée sur l'Espagne ; France en cours |
-| 10 quater | Plusieurs graphiques clairs pour un même résultat | En cours |
+| 10 quater | Plusieurs graphiques clairs pour un même résultat | Sept vues écrites, à juger |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
-| 11 | Aide à l'achat d'une voiture | À faire |
+| 11 | Aide à l'achat d'une voiture | En cours |
 | 11 bis | Malus automobile | À faire, selon les données |
 | 12 | Aide à la rénovation (MaPrimeRénov') | À faire |
 | 13 | Une population avec personnes, familles et foyers fiscaux | À faire |
@@ -72,7 +72,7 @@ L'agent décide seul de tout ce qui est réversible et le note ici. Il ne s'arr�
 1. Lire `CLAUDE.md`, puis ce fichier. Prendre le premier lot qui n'est pas fait.
 2. Partir de `master` à jour. Si le lot est gros, le couper en pull requests qui passent chacune les tests.
 3. Écrire d'abord le test qui prouve le « Fini quand » du lot, sans mock. Puis coder.
-4. Lancer `bash .claude/check.sh`. Pousser après chaque commit : la machine cloud est effacée à la fin.
+4. Lancer `bash .claude/check.sh`. Si une réponse du serveur ou l'impôt change, lancer aussi les tests avec le vrai OpenFisca (`-m integration tests/computation`, un processus par test) : ni `check.sh` ni GitHub ne les lancent, et une réponse enregistrée périmée est passée inaperçue ainsi. Pousser après chaque commit : la machine cloud est effacée à la fin.
 5. Faire juger par un agent neuf (règles ci-dessous). Corriger, rejuger. Après trois refus : laisser la branche poussée sans la fusionner, noter ici ce qui bloque par une pull request séparée, et passer au lot suivant.
 6. Ouvrir la pull request, avec le verdict du juge dans sa description et le tableau des lots à jour dans ses fichiers. `gh pr` est refusé dans le cloud : passer par `gh api repos/reformlab/ReformLab/pulls`.
 7. Avant de fusionner : `check`, `frontend` et `images` verts sur GitHub, verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
@@ -349,6 +349,11 @@ Brancher un assistant sur l'outil : lister les populations et les politiques, la
 - Points de sécurité : dans `SECURITE.local.md`, sur l'ordinateur de Lucas seulement, parce que le dépôt est public. Un agent cloud ne les voit pas.
 - `config/deploy.yml` ajoute un volume `reformlab-saved` pour les travaux enregistrés. Les populations déposées à la main dans `/data/reformlab` ne sont plus lues : l'image contient les siennes.
 - Jamais vérifiés : Kamal, les secrets, le serveur en ligne, l'accessibilité avec un lecteur d'écran.
+- **Promesses du site public** (`website/src/`, relues le 31 décembre 2026), à trancher par Lucas :
+  - Fausses : licence « MIT » (`Footer.astro:35`, c'est AGPL-3.0) ; résultats par région (`UseCases:23`, `HowItWorks:22`, `Features:38`) ; suivi du parc par âge et isolation (`UseCases:34`, `HowItWorks:30`, `Features:22`, `Comparison:5`, `FAQ:46`, `FAQ:80`) ; optimiseur (`HowItWorks:30`, `BeforeAfter:7`) ; résumés pour décideurs (`HowItWorks:22`) ; comparer deux empreintes de manifeste (`UseCases:39`) ; relancer un manifeste (`FAQ:71`, possible en Python seulement).
+  - Trop larges : l'Europe (`Closing:21`, `Footer:17`, `Comparison:8`, `FAQ:8`, `FAQ:80`, `Layout.astro:8`), quand seule la France a des populations ; « Bring your own models » (`Comparison:9`), en écrivant du Python ; « 9 scenario combinations » (`Features:30`) : l'écran en compare 5, l'assistant 60.
+  - Non vérifiées : ce qui est dit de PolicyEngine et d'EUROMOD, « Nothing like this exists in Europe » (`Comparison`), la vitesse et la mémoire (`FAQ:54`, `FAQ:58`).
+  - Avec le lot 10, les textes sur les politiques simulées sont corrigés.
 
 ## Limites connues de l'économie
 
