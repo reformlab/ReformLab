@@ -47,6 +47,11 @@ def bonus(under: float, above: float) -> dict[str, Any]:
     return {"state_aid": {"under the ceiling": under, "above the ceiling": above}}
 
 
+def decision_on_cars() -> Decision:
+    """Return the decision on cars of the population."""
+    return next(one for one in load_decisions(POPULATION) if one.id == "car")
+
+
 class Buyers:
     """The buyers of new cars of 2022 in ``fr-types-2019``, who chose with a bonus and meet another one."""
 
@@ -57,7 +62,7 @@ class Buyers:
             ceiling: Highest income by part for the bonus under the ceiling, in the incomes of 2023, which
                 are those of the population. None: that of the decision.
         """
-        (decision,) = load_decisions(POPULATION)
+        decision = decision_on_cars()
         moved = {"aid_ceiling": ceiling, "income_ratio": 1} if ceiling else {}
         values = {**ONLY_THE_STATE, **given, **moved}
         self.decision: Decision = with_variant(decision, {"set": values})
@@ -128,6 +133,5 @@ if __name__ == "__main__":
         ],
     )
     for variant in ("car_buyers_low", "car_buyers_same", "car_buyers_high"):
-        (decision,) = load_decisions(POPULATION)
-        given = next(v["set"] for v in decision.variants if v["name"] == variant)
+        given = next(v["set"] for v in decision_on_cars().variants if v["name"] == variant)
         print(f"{variant}: {without_the_bonus(given):+.1f} % of electric cars without the bonus")

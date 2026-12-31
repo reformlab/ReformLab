@@ -26,8 +26,7 @@ _NEW_CARS_OF_2022 = 733_859
 
 @pytest.fixture(scope="module")
 def car() -> Decision:
-    (decision,) = load_decisions(_FOLDER)
-    return decision
+    return next(one for one in load_decisions(_FOLDER) if one.id == "car")
 
 
 @pytest.fixture(scope="module")

@@ -602,6 +602,18 @@
       "set": {"certificate_price": {"under the ceiling": 9.1, "above the ceiling": 5.6}}
     },
     {
+      "name": "aid_at_market_price",
+      "label": {
+        "en": "Energy suppliers pay the whole market price of the certificates",
+        "fr": "Les fournisseurs d'énergie versent tout le prix de marché des certificats"
+      },
+      "source": {
+        "en": "Ministry, note of 13 November 2026, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11-13%20Flash%20Info%20Indices%20de%20prix%20%C3%A0%20terme.pdf: certificates traded in October 2026, to be delivered in 2027",
+        "fr": "Ministère, note du 13 novembre 2026, https://www.ecologie.gouv.fr/sites/default/files/documents/2026-11-13%20Flash%20Info%20Indices%20de%20prix%20%C3%A0%20terme.pdf : certificats échangés en octobre 2026, à livrer en 2027"
+      },
+      "set": {"certificate_price": {"under the ceiling": 17.06, "above the ceiling": 8.92}}
+    },
+    {
       "name": "aid_every_car",
       "label": {
         "en": "Every new electric car receives the aid",
