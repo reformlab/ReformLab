@@ -112,6 +112,8 @@ def _described(
         except Refusal as exc:
             problems[one.id] = exc.why
     written, parameters = decision.written, parameters_of([decision])
+    groups = {word for one in parameters if isinstance(one.value, dict) for word in (one.by, *one.value)}
+    known = _words({one.by for one in parameters if one.by}, {}, populations)
     ways = written.get("ways", [written])
     return DecisionItem(
         id=decision.id,
@@ -134,7 +136,7 @@ def _described(
         ],
         parameters=parameters,
         classes={name: [label for label, _ in rules] for name, rules in decision.classes.items()},
-        words=_words({one.by for one in parameters if one.by}, decision.words, populations),
+        words={word: said_so for word, said_so in known.items() if word in groups} | dict(decision.words),
         assumptions=[*([decision.check] if decision.check else []), *assumptions_of([decision])],
         populations=[one.id for one in checked if one.id not in problems],
         problems=problems,
