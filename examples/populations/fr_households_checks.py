@@ -12,7 +12,7 @@ source says so.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -35,8 +35,8 @@ from fr_households_tables import (
     lines,
     sheet,
 )
+from fr_types_2019 import ENERGY_AT_HOME, income_figures, known_gaps
 from fr_types_2019 import FOLDER as TYPES
-from fr_types_2019 import income_figures
 from french_figures import Compared, carbon_tax_figures, explained
 
 from reformlab.data.weights import household_weights
@@ -45,14 +45,53 @@ from reformlab.text import Text, number
 
 # Housing aid of tenants in 2019, all schemes: CNAF, copied in design/lot-15.md
 HOUSING_AID_OF_TENANTS = 14.3e9
+_NO_OCCUPATION = Text(
+    "Known error, not corrected. No table used here gives the income by occupation. So a manager has here "
+    "the income of the households alike by age, family, tenure and size, and spends like them.",
+    "Erreur connue, non corrigée. Aucun tableau utilisé ici ne donne le revenu selon le métier. Un cadre a "
+    "donc ici le revenu des ménages semblables par l'âge, la famille, le statut d'occupation et la taille, "
+    "et dépense comme eux.",
+)
 # What is known of the gap of a check that fails, by its English name
-EXPLANATIONS: dict[str, Text] = {}
+EXPLANATIONS = {
+    ENERGY_AT_HOME: known_gaps()[ENERGY_AT_HOME],
+    "Spending on gas and oil at home that is in the right group, by tenth": Text(
+        "Known error, not corrected. Gas alone follows the survey, but not oil: the survey finds nearly as "
+        "much of it in every tenth but the first. The assumption on the link between income and heating "
+        "puts oil just below gas, so it gives too much of it to the well-off.",
+        "Erreur connue, non corrigée. Le gaz seul suit l'enquête, mais pas le fioul : l'enquête en trouve "
+        "presque autant dans tous les dixièmes, sauf le premier. L'hypothèse sur le lien entre revenu et "
+        "chauffage place le fioul juste avant le gaz, donc en donne trop aux plus aisés.",
+    ),
+    "Mean wealth, under 30": Text(
+        "Known error, not corrected. The source gives three limits by age: the first decile, the median and"
+        " the last decile. The curve that goes through them rises too high above the last one for the "
+        "youngest.",
+        "Erreur connue, non corrigée. La source donne trois limites par âge : le premier décile, la médiane"
+        " et le dernier décile. La courbe qui passe par elles monte trop haut au-delà du dernier pour les "
+        "plus jeunes.",
+    ),
+    **{
+        f"Mean spending, {group}": _NO_OCCUPATION for group in ("farmers", "managers", "employees", "workers")
+    },
+    "Median declared income under 12,984 EUR by unit, couples without children": Text(
+        "Known error, not corrected. The first decile of these couples, 14,090 EUR, is above this limit. No"
+        " table used here says how the incomes are spread below it: the curve gives them, and goes too low.",
+        "Erreur connue, non corrigée. Le premier décile de ces couples, 14 090 €, est au-dessus de cette "
+        "limite. Aucun tableau utilisé ici ne dit comment les revenus se répartissent en dessous : la "
+        "courbe les donne, et descend trop bas.",
+    ),
+}
 
 _NOT_EXPLAINED = Text("Not explained.", "Écart non expliqué.")
 _PERCENT, _EUROS = Text("%", "%"), Text("EUR a year", "€ par an")
 _MADE_FROM_IT = Text(
     ". The population is made from it: this proves the construction only",
     ". La population est faite avec : cela ne prouve que la construction",
+)
+_SEEN_BEFORE = Text(
+    ". The strength of the link with income was chosen with it in view",
+    ". La force du lien avec le revenu a été choisie en le regardant",
 )
 # English and French words for the groups of the checks
 _WORDS = {
@@ -109,6 +148,12 @@ class Households:
         values = self.table[name].to_numpy()
         return values.astype(str) if values.dtype == object else values
 
+    def ages(self, names: Collection[str], first: int) -> np.ndarray:
+        """Return the class of age of each household: the classes last ten years, and the second one starts
+        at ``first``."""
+        starts = [first + 10 * place for place in range(len(names) - 1)]
+        return np.array(list(names))[np.digitize(self["age"], starts)]
+
     def mean(self, values: np.ndarray, who: np.ndarray | None = None) -> float:
         """Return the mean by household, of all or of some."""
         who = np.ones(len(values), dtype=bool) if who is None else who
@@ -155,13 +200,15 @@ def _energy_and_cars(homes: Households, files: Path) -> list[Compared]:
         (motor, homes["spending_motor_fuels"], ("0722",)),
         (at_home, homes["spending_gas_and_oil"], ("0452", "0453")),
     )
+    alone = np.isin(homes["family"], ["man alone", "woman alone"])
+    families = np.where(alone, "alone", homes["family"])
     groups = {
-        6: ("income_decile", range(1, 11), Text("tenth", "dixième")),
-        5: ("family_of_budget", FAMILIES_OF_BUDGET, Text("kind of family", "type de famille")),
-        2: ("age_of_budget", AGES_OF_BUDGET, Text("age", "tranche d'âge")),
+        6: (homes["income_decile"], range(1, 11), Text("tenth", "dixième")),
+        5: (families, FAMILIES_OF_BUDGET, Text("kind of family", "type de famille")),
+        2: (homes.ages(AGES_OF_BUDGET, 25), AGES_OF_BUDGET, Text("age", "tranche d'âge")),
     }
     figures = []
-    for number_of_table, (column, names, by) in groups.items():
+    for number_of_table, (group, names, by) in groups.items():
         for what, amounts, products in uses:
             tables = [budget(files / BUDGET, number_of_table, product) for product in products]
             means = {name: sum(one[str(n)] for one in tables) for n, name in enumerate(names, start=1)}
@@ -170,11 +217,13 @@ def _energy_and_cars(homes: Households, files: Path) -> list[Compared]:
                 f"{what.fr} : part dans le bon groupe, par {by.fr}",
             )
             source = Text.same(f"Q, TM10{number_of_table}, 2017")
-            figures.append(homes.split(placed, amounts, homes[column], means, source))
+            if number_of_table == 6 and what is at_home:
+                source = Text(f"{source.en}{_SEEN_BEFORE.en}", f"{source.fr}{_SEEN_BEFORE.fr}")
+            figures.append(homes.split(placed, amounts, group, means, source))
     tenths = pa_csv.read_csv(TYPES / "published_by_tenth.csv").to_pylist()
     cars = {line["tenth"]: line["cars_per_household"] for line in tenths}
     name = Text("Cars that are in the right tenth", "Voitures : part dans le bon dixième")
-    source = Text("B, table 1", "B, tableau 1")
+    source = Text(f"B, table 1{_SEEN_BEFORE.en}", f"B, tableau 1{_SEEN_BEFORE.fr}")
     return [*figures, homes.split(name, homes["cars"], homes["income_decile"], cars, source)]
 
 
@@ -209,7 +258,8 @@ def _labels(homes: Households, files: Path) -> list[Compared]:
 def _wealth(homes: Households, files: Path) -> list[Compared]:
     """Compare the mean wealth by age. The deciles by age are given, and not these means."""
     means = {str(line[0]): float(line[1]) for line in sheet(files / WEALTH, "Figure 2a")[3:] if len(line) > 4}
-    wealth, ages, source = homes["wealth"], homes["age_of_wealth"], Text.same("W, figure 2a, 2021")
+    wealth, ages = homes["wealth"], homes.ages(AGES_OF_WEALTH.values(), 30)
+    source = Text.same("W, figure 2a, 2021")
     figures = [
         Compared(
             Text(f"Mean wealth, {ours}", f"Patrimoine moyen, {theirs.lower()}"),

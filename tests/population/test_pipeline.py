@@ -292,6 +292,24 @@ def test_an_amount_can_be_linked_with_two_others_at_once(tmp_path: Path) -> None
     }
 
 
+def test_a_survey_shows_what_it_gives_with_its_keys_but_not_two_keys_together(tmp_path: Path) -> None:
+    """Every household had its persons and its heating before: the survey does not link them."""
+
+    def change(description: dict[str, Any], tables: dict[str, str]) -> None:
+        lines = [f"{persons},{heating},{persons}" for persons in (1, 2) for heating in ("gas", "electricity")]
+        tables["survey.csv"] = "persons,heating,cars,weight\n" + "".join(f"{line},1\n" for line in lines * 5)
+        description["sources"][0]["tables"] = list(tables)
+        copied = {"match": "survey.csv", "keys": ["persons", "heating"], "copy": ["cars"]}
+        description["steps"].append(copied)
+
+    built = build(read_description(_region(tmp_path, change)))
+    homes = _columns(built)
+    assert (homes["cars"] == homes["persons"]).all()
+    known = {frozenset(pair.columns): pair.known for pair in built.pairs}
+    assert known[frozenset(("cars", "persons"))] == known[frozenset(("cars", "heating"))] == "seen"
+    assert known[frozenset(("persons", "heating"))] == "apart"
+
+
 @pytest.mark.parametrize("strength", [-1, -0.4, 0, 0.7])
 def test_a_table_of_persons_holds_by_person_even_when_large_households_are_poorer(
     strength: float, tmp_path: Path

@@ -234,7 +234,7 @@ assumptions:
 - name: rent_and_surface
   label: {en: How the rent by m² changes with the surface, fr: Évolution du loyer par m² avec la surface}
   value: -0.41
-  unit: {en: "% for a surface larger by 1%", fr: "% pour une surface plus grande de 1 %"}
+  unit: {en: power of the surface, fr: puissance de la surface}
   range: *not_tested
   source:
     en: "U: 17.2 EUR by m² for flats of 27 m² and 10.4 for those of 92 m²"
@@ -299,11 +299,11 @@ warnings:
     France métropolitaine seulement. Les logements où ne vivent que des étudiants sont laissés de côté. Les
     deux-roues motorisés ne sont pas comptés.
 - en: >-
-    No open file shows the income of a household with its occupation, its heating or its wealth. The step 'What
-    goes with what' says how each pair is known.
+    No source used here shows the income of a household with its occupation, its heating or its rent. Do not
+    conclude on one by the other. The step 'What goes with what' says how each pair is known.
   fr: >-
-    Aucun fichier ouvert ne montre le revenu d'un ménage avec son métier, son chauffage ou son patrimoine. L'étape
-    « Ce qui va avec quoi » dit comment chaque couple est connu.
+    Aucune source utilisée ici ne montre le revenu d'un ménage avec son métier, son chauffage ou son loyer. Ne
+    concluez pas sur l'un selon l'autre. L'étape « Ce qui va avec quoi » dit comment chaque couple est connu.
 - en: >-
     All the households of a group spend the same: read the spending by group, never its spread between households.
   fr: >-

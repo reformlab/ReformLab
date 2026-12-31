@@ -141,10 +141,13 @@ def write_tables(folder: Path = INPUTS) -> None:
 # --- What the result is worth -----------------------------------------------------------------------------
 
 
+ENERGY_AT_HOME = "Tax paid on energy at home"
+
+
 def known_gaps() -> dict[str, Text]:
     """Give the published amounts that the households do not find again, and what is known of the reason."""
     return {
-        "Tax paid on energy at home": Text(
+        ENERGY_AT_HOME: Text(
             "Not explained. Homes burn here what D measured in 2019. S9 was written in March 2019, so its "
             "amount is a forecast, and its table on homes could not be read.",
             "Écart non expliqué. Les logements consomment ici ce que D a mesuré en 2019. S9 date de mars "
@@ -350,9 +353,8 @@ def write_all(
     ranges = [*carbon_ranges(built.table, checks), *heating_ranges(built.table, inputs)]
     write_variants(folder, [*ranges, *voucher_ranges(folder, inputs)])
     complete: Built = replace(built, steps=(*built.steps, made_again(folder)))
-    asked = [source for source in VOUCHER_SOURCES if source.id in ("K", "L", "M", "N", "P")]
     voucher = {"not_by": says_little, "precision": complete.description.warnings[-1]}
-    complete.write(folder, checks, [*(SOURCES[name] for name in others.split()), *asked], voucher)
+    complete.write(folder, checks, [*(SOURCES[name] for name in others.split()), *VOUCHER_SOURCES], voucher)
     print(f"{built.table.num_rows} households written to {folder}")
     for check in checks:
         gap = check.obtained / check.published - 1

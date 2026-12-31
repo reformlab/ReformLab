@@ -1,24 +1,32 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""``fr-households-2019``: its readers and its comparisons, on small invented files.
+"""``fr-households-2019``: its description, its readers and its comparisons, on small invented files.
 
-The population itself is not in the repository, and its public files are too large to download here.
+The population is not in the repository. The last test makes it, on a computer that has its public files in
+the folder ``PUBLIC_FILES``: the script says which ones. A test never downloads them.
 """
 
 from __future__ import annotations
 
+import json
 import zipfile
 from pathlib import Path
 
+import fr_households_2019
 import fr_households_tables as tables
 import numpy as np
 import pyarrow as pa
 import pytest
-from fr_households_checks import Households
+from fr_households_checks import EXPLANATIONS, Households
 from french_figures import Compared, explained
 
+from reformlab.population.pipeline import read_description
 from reformlab.text import Text
+from tests.population.test_synthesis import compare_with_published_amounts
 
+PUBLIC_FILES = Path.home() / ".reformlab" / "public-files"
+# A new gap fails the test, and so does one that closes. The other checks are named in EXPLANATIONS
+TAX_OUT_OF_TOLERANCE: set[str] = set()
 _NAME = Text("Cars", "Voitures")
 _UNIT, _SOURCE = Text("%", "%"), Text("a table", "un tableau")
 
@@ -80,3 +88,39 @@ def test_a_gap_out_of_tolerance_is_never_silent() -> None:
         explained([fails], {})
     with pytest.raises(ValueError, match="no check is named"):
         explained([fails], {"Car": reason})
+
+
+def test_the_description_has_what_it_takes_from_the_other_one(tmp_path: Path) -> None:
+    """Reading it refuses an unknown word, a table without a source, a number without a range."""
+    fr_households_2019.write_description(tmp_path)
+
+    read = read_description(tmp_path / "description.yaml")
+    assert read.id == "fr-households-2019"
+    assert {source.id for source in read.sources} >= set(tables.FILES.values())
+    assert read.number("households_in_2019") == 29_253_120  # written in fr-types-2019 only
+    assert read.number("rent_and_surface") == tables.LARGER_IS_CHEAPER
+    copied = {path.name for path in tmp_path.iterdir()}
+    assert {"heating_2019.csv", "declared_2019_tenure.csv", "declared_2023_size.csv"} <= copied
+
+
+def test_a_missing_file_is_named_with_its_page(tmp_path: Path) -> None:
+    fr_households_2019.write_description(tmp_path)
+    sources = {one.id: one for one in read_description(tmp_path / "description.yaml").sources}
+
+    with pytest.raises(SystemExit, match=r"has no fd-indcvi-2020.parquet.*insee.fr/fr/statistiques/7706119"):
+        tables.check_files(tmp_path, sources)
+    (tmp_path / tables.CENSUS).write_text("another file")
+    with pytest.raises(SystemExit, match="is not the file read on 2026-12-30"):
+        tables.check_files(tmp_path, sources)
+
+
+@pytest.mark.network()
+@pytest.mark.skipif(not PUBLIC_FILES.is_dir(), reason=f"no public files in {PUBLIC_FILES}")
+def test_the_households_are_made_from_the_public_files(tmp_path: Path) -> None:
+    fr_households_2019.main(tmp_path, PUBLIC_FILES)
+
+    compare_with_published_amounts(tmp_path, TAX_OUT_OF_TOLERANCE)
+    recipe = json.loads((tmp_path / "recipe.json").read_text(encoding="utf-8"))
+    assert recipe["output"]["rows"] == 300_000
+    failed = {check["name"]["en"] for check in recipe["checks"] if not check["passed"]}
+    assert failed == set(EXPLANATIONS)

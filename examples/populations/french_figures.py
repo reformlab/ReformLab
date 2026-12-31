@@ -36,52 +36,11 @@ _NO_DATE = Text("not given", "date non donnée")
 # Copied for an earlier version, from a page that did not answer when the sources were read again
 _NOT_READ = Text("not read again", "page non rouverte")
 
-_SURVEY_PAGE = f"{_SDES}/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019"
 _READ_ON = "2026-12-30"
 
-# A to F are files, downloaded and read as a whole. The figures of S1 to S15 were copied by hand
+# E and F are files, downloaded and read as a whole. The figures of S1 to S15 were copied by hand
 # from their pages, so there is no file to recognise.
 _SOURCES = [
-    Source(
-        "A",
-        "SDES, Enquête mobilité des personnes 2018-2019, données individuelles anonymisées",
-        _SURVEY_PAGE,
-        "2024-12-16",
-        _READ_ON,
-        _SDES_LICENCE,
-        f"{_SDES}/media/5052/download?inline",
-        "bf8bf76fcdf4b7700701ff91832e484ec79a0651be53dda9d753069d1be450e3",
-    ),
-    Source(
-        "B",
-        "SDES, Équipement des ménages en véhicules - EMP 2019, tableaux 1, 2, 4.2 et 4.3",
-        _SURVEY_PAGE,
-        "2021-12-22",
-        _READ_ON,
-        _SDES_LICENCE,
-        f"{_SDES}/media/5038/download?inline",
-        "1ab2d7876ae719dd1bbb789adcf6a60e84d0449ec611389c84bccd8c70624c28",
-    ),
-    Source(
-        "C",
-        "INSEE, Logements ordinaires en 2023, recensement de la population, fichier détail",
-        "https://www.insee.fr/fr/statistiques/9070285",
-        "2026-10-15",
-        _READ_ON,
-        INSEE_LICENCE,
-        "https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemt.parquet",
-        "5c3c036df350bb21b4a5109f647f1609683c540ecc5c7d193a801f512bf2e137",
-    ),
-    Source(
-        "D",
-        "SDES (source Ceren), Consommation d'énergie par usage et parc de logements par énergie de chauffage",
-        f"{_SDES}/consommation-denergie-par-usage-et-parc-de-logements-par-energie-de-chauffage",
-        "2026-07-17",
-        _READ_ON,
-        _SDES_LICENCE,
-        f"{_SDES}/media/6410/download?inline",
-        "ac766d1f06f1d51c3a2a666fe298d5e78f7d0927acd8e7d1597bda2a8923e7cc",
-    ),
     Source(
         "E",
         "SDES, Bilan de la circulation en 2022, tableau G3.b",
