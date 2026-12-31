@@ -106,22 +106,18 @@ class Situations:
         return np.bincount(self.household, self.chance * amounts)
 
     def merged(self, columns: Collection[str]) -> Situations:
-        """Add up the rows of a household that hold the same things, so that they stay few over the years.
+        """Add up the rows of a household in the same situation, so that they stay few over the years.
 
-        The columns named here tell the rows apart. The amounts of rows put together, such as the energy
-        burnt, become their mean: exactly the same amount if they had the same, whatever the rounding.
+        ``columns``: all those that can differ between two rows of a household.
         """
         first, group = alike([self.household, *(self.columns[name] for name in columns)])
-        chance = np.bincount(group, self.chance)
+        return replace(self.where(first), chance=np.bincount(group, self.chance))
 
-        def together(column: np.ndarray) -> np.ndarray:
-            one: np.ndarray = column[first]
-            if column.dtype.kind != "f":
-                return one
-            return np.asarray(one + np.bincount(group, self.chance * (column - one[group])) / chance)
 
-        merged = {name: together(column) for name, column in self.columns.items()}
-        return Situations(self.household[first], chance, self.weight[first], merged, self.words)
+def about(amounts: np.ndarray, digits: int) -> np.ndarray:
+    """Round each amount to so many digits."""
+    unit = 10.0 ** (np.floor(np.log10(np.where(amounts != 0, np.abs(amounts), 1))) - digits + 1)
+    return np.asarray(np.round(amounts / unit) * unit)
 
 
 def alike(columns: Sequence[np.ndarray]) -> tuple[np.ndarray, np.ndarray]:

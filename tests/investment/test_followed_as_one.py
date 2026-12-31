@@ -116,6 +116,31 @@ def test_nor_does_a_limit_cut_what_one_household_may_burn(houses: pa.Table) -> N
     assert owned[-1] == pytest.approx(1 - without.sum(axis=0), rel=1e-9)
 
 
+def test_each_one_counts_the_bill_of_what_it_burns_not_of_a_mean(houses: pa.Table) -> None:
+    """One house in five saves 30 % of its gas, and can again the next year. A pump then stops a bill of
+    0.50 EUR for each kWh: 1,000 EUR for those who saved nothing, 700 after a first saving."""
+    save, pump = _saves_gas(_purchase("save", 20), 0.7), _saves_gas(_purchase("pump", 10), 0)
+    del save["start"], save["options"][1]["sets"]
+    pump["values"].append(_value("unit", 0.5))
+    gas = np.full(1000, 2000.0)
+    houses = houses.set_column(houses.column_names.index("energy_natural_gas"), "energy_natural_gas", [gas])
+    run = _run(houses, save | {"who": {}}, pump | {"prices": {"energy_natural_gas": "unit"}})
+
+    odds = np.exp(2 * 1000 * 0.7 ** np.arange(len(_YEARS)) / 1000)  # 2 more in logs for 1,000 EUR less
+    without, constant = np.eye(len(_YEARS))[0], 0.0  # chance to have no pump, by number of savings made
+    for year in _YEARS[:-1]:  # what they own is counted on 1 January
+        without = 0.8 * without + 0.2 * np.array([0, *without[:-1]])
+        if year == _YEARS[0]:  # one house in ten buys a pump the first year
+            low, high = 0.0, 1.0
+            for _ in range(60):
+                constant = (low + high) / 2
+                many = without @ (constant * odds / (1 + constant * odds)) > 0.1
+                low, high = (low, constant) if many else (constant, high)
+        without /= 1 + constant * odds
+    owned = run.owned()["own_pump_yes_by_law"].reshape(len(_YEARS), -1)
+    assert owned[-1] == pytest.approx(1 - without.sum(), rel=1e-9)
+
+
 def test_what_a_roof_saves_is_still_saved_after_the_next_boiler() -> None:
     """Average homes that change their heating over the years. All have a new roof after the first one."""
     folder = Path(__file__).parents[2] / "data" / "populations" / "fr-deciles-2017"

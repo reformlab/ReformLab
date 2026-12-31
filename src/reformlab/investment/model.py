@@ -46,10 +46,9 @@ from reformlab.investment.decision import (
     check_limits,
     named,
     names_of,
-    read_exactly,
     wrong,
 )
-from reformlab.investment.situations import Situations, joined
+from reformlab.investment.situations import Situations, about, joined
 from reformlab.population.table import columns_by_name
 from reformlab.text import Text, in_both, listed, number
 
@@ -179,7 +178,6 @@ class Model:
         decisions: Sequence[Decision],
         households: Situations,
         energies: Collection[str] = (),
-        changed: Sequence[Decision] = (),
     ) -> None:
         """Split average households between what they own, then read the constants of each choice.
 
@@ -192,7 +190,6 @@ class Model:
                 households own: see ``households_read``.
             energies: Energy columns of the population. The others only count what changes: they can be
                 below 0.
-            changed: The same decisions as policies change them: their limits matter too.
 
         Raises:
             ValueError: If nobody decides, if shares do not add up, or if no constants give them.
@@ -201,11 +198,6 @@ class Model:
         self.owned = [decision.owned for decision in decisions if decision.owned]
         options = [option for decision in decisions for option in decision.options]
         self._energies = {column for option in options for column in option.energy}
-        # What tells the situations of a household apart: things, and energies that have a limit. The mean of
-        # two amounts could be on the other side of it.
-        limited = self._energies.union(*(owned.energies for owned in self.owned))
-        limited &= read_exactly([*decisions, *changed])
-        self._told_apart = sorted({column for option in options for column in option.sets} | limited)
         self._measured = set(energies)
         self.weight = households.weight
         # The class of each household before the policies: they can move its limits
@@ -215,6 +207,12 @@ class Model:
             if decision.owned:
                 with named(decision):
                     self.start = self._split(decision.owned, self.start)
+        # What options change tells the situations of a household apart. To give two of them the mean of their
+        # energies would change who is under a limit, and what each one counts for its bill.
+        apart = {column for option in options for column in (*option.sets, *option.energy)}
+        for owned in self.owned:
+            apart |= {owned.column, *(_if_burnt(column) for column in self._energies & {*owned.energies})}
+        self._told_apart = sorted(apart)
         self.constants: dict[tuple[str, str], dict[str, np.ndarray]] = {}
         self.sensitivity: dict[tuple[str, str], Number] = {}
         self._first: dict[str, Situations] = {}  # those who decide, the first time
@@ -382,14 +380,15 @@ class Model:
 
     def _after(self, option: Option, rows: Situations) -> Situations:
         """Return the rows once they took an option: what they own, and the energy that they burn."""
-        burnt = {column: energy.read(rows) for column, energy in option.energy.items()}
+        # To twelve digits: two savings leave the same amount whatever their order
+        burnt = {column: about(energy.read(rows), 12) for column, energy in option.energy.items()}
         for owned in self.owned:
             # What a new roof saves is still saved after the next boiler. An energy that stops with the thing
             # that burnt it is not a saving
             thing = option.sets.get(owned.column)
             for column in option.energy.keys() & (owned.states[thing].burns if thing else owned.energies):
                 needed = rows.with_columns({column: rows.columns[_if_burnt(column)]})
-                burnt[_if_burnt(column)] = option.energy[column].read(needed)
+                burnt[_if_burnt(column)] = about(option.energy[column].read(needed), 12)
         return self._own(option.sets, rows).with_columns(burnt)
 
     def _by_household(self, rows: Situations, amounts: np.ndarray) -> np.ndarray:
