@@ -1,0 +1,33 @@
+name: Slow tests
+
+# What the checks of each push leave out: the real OpenFisca, the large populations, and fr-types-2019 made
+# again from its tables. Each night, and before a merge that changes the code or the data. They only read.
+# GitHub writes to the owner when they fail.
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  pull_request:
+    paths: ["src/**", "tests/**", "examples/**", "data/**", "uv.lock"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false # one failure does not hide the other
+      matrix:
+        tests:
+          - -n 2 -m integration tests/computation
+          - -m "scale or nightly" tests
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv python install 3.13
+      - run: uv sync --locked --all-extras --dev
+      - run: uv run pytest --durations=15 ${{ matrix.tests }}

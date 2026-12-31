@@ -54,7 +54,7 @@ markers = [
     "integration: marks tests as integration tests requiring openfisca-france (run with '-m integration')",
     "network: marks tests requiring real network access to institutional APIs (opt-in with '-m network')",
     "scale: marks tests as scale validation tests (100k-500k population, may be slow)",
-    "nightly: marks tests as nightly tests (100k+ population, slow, excluded from default CI runs)",
+    "nightly: slow, run each night and before a merge that changes the code or the data (slow-tests.yml)",
 ]
 
 [tool.ruff]

@@ -65,6 +65,7 @@ Prises le 30 décembre 2026. Elles ne sont plus à redemander.
     - ne sont refusés que les calculs impossibles : une colonne absente, des règles qui se contredisent, un nombre qui n'a pas de sens. Le refus dit quoi ajouter ;
     - remplace la règle fixée au lot 13 (« une prestation hors tolérance reste refusée ») et l'attente de données pour les lots 11 bis et 12.
 14. **Les années s'enchaînent** (Lucas, 31 décembre 2026) : les ménages investissent, la population change en N+1, on doit le voir, puis on recommence en N+2. L'utilisateur choisit le pas (tous les ans, tous les 5 ans…). La mémoire est un critère à part entière : plusieurs décisions, 200 000 ménages et des dizaines d'années doivent tenir sur un petit serveur. État ce jour-là : l'enchaînement annuel marche ; il manque le choix du pas, ce que possède chaque ménage chaque année dans les résultats détaillés (seulement des parts, pour le pays et par dixième), et la mémoire (voitures et panneaux ensemble : plus de 10 Go avec la fourchette, 1,4 Go sans). Revenus et nombre de ménages ne bougent pas d'une année à l'autre : à voir après.
+15. **Rythme des tests** (Lucas, 31 décembre 2026 : « ok pour le nouveau rythme de tests, sans rien supprimer »). Pendant l'écriture : les tests des fichiers modifiés. À la fin d'un lot : la suite complète, une fois, sur GitHub. Chaque nuit, et dans chaque pull request qui change le code ou les données : le vrai OpenFisca, les grandes populations et `fr-types-2019` refaite depuis ses tableaux (`slow-tests.yml`). Rien n'entre dans `master` sans la suite complète et ces tests lents au vert. La France détaillée ne se refait qu'à la main : ses fichiers publics ne se téléchargent pas par programme. Mesuré ce jour-là sur GitHub : dix tests sur 1 200 prennent 7 minutes de calcul sur les 32 de la suite.
 
 Plus anciennes :
 
@@ -80,10 +81,10 @@ L'agent décide seul de tout ce qui est réversible et le note ici. Il ne s'arr�
 1. Lire `CLAUDE.md`, puis ce fichier. Prendre le premier lot qui n'est pas fait.
 2. Partir de `master` à jour. Si le lot est gros, le couper en pull requests qui passent chacune les tests.
 3. Écrire d'abord le test qui prouve le « Fini quand » du lot, sans mock. Puis coder.
-4. Lancer `bash .claude/check.sh`. Si une réponse du serveur ou l'impôt change, lancer aussi les tests avec le vrai OpenFisca (`-m integration tests/computation`, un processus par test) : ni `check.sh` ni GitHub ne les lancent, et une réponse enregistrée périmée est passée inaperçue ainsi. Pousser après chaque commit : la machine cloud est effacée à la fin.
+4. Pendant l'écriture, lancer les tests des fichiers modifiés. À la fin du lot, la suite complète une fois : pousser, et GitHub la lance (ou `bash .claude/check.sh` ici). Une réponse enregistrée périmée ne se voit qu'avec le vrai OpenFisca : `slow-tests.yml` le lance dans chaque pull request qui change le code. Pousser après chaque commit : la machine cloud est effacée à la fin.
 5. Faire juger par un agent neuf (règles ci-dessous). Corriger, rejuger. Après trois refus : laisser la branche poussée sans la fusionner, noter ici ce qui bloque par une pull request séparée, et passer au lot suivant.
 6. Ouvrir la pull request, avec le verdict du juge dans sa description et le tableau des lots à jour dans ses fichiers. `gh pr` est refusé dans le cloud : passer par `gh api repos/reformlab/ReformLab/pulls`.
-7. Avant de fusionner : `check`, `frontend` et `images` verts sur GitHub, verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
+7. Avant de fusionner : `check`, `frontend`, `images` et les deux `slow` verts sur GitHub, verdict « accepté », et aucun `push` parmi les déclencheurs de `deploy.yml` et `docs.yml` sur la branche. Sinon, fusionner mettrait en ligne. `tests/test_ci_quality_gates.py` le contrôle pour tous les workflows.
 
 ### Travail en autonomie du 30 au 31 décembre 2026
 

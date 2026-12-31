@@ -46,7 +46,7 @@ if [ "$1" = "full" ]; then
   start openfisca uv run pytest -q -n 2 -m integration tests/computation
   start web-build npm --prefix frontend run build
   finish
-  start large uv run pytest -q -m "scale or nightly" tests/benchmarks tests/orchestrator
+  start large uv run pytest -q -m "scale or nightly" tests
   finish
 fi
 
