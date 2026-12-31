@@ -64,6 +64,7 @@ export function Groups<Row extends { name: string }>({
   const group = { ...AXIS, type: "category" as const, dataKey: "name", interval: 0 as const };
   return (
     <BarChart
+      key={String(lying)} // another chart: the library would first draw the new bars along the axes of the old ones
       data={rows}
       width={width}
       height={lying ? rows.length * (beside * (thickness + 2) + 10) + 40 : HEIGHT}

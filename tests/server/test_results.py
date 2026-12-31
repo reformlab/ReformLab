@@ -43,6 +43,13 @@ MANIFEST = RunManifest(
     "manifest-1", RUN.started_at, "0.1.0", "1.0.0", policy={"rate_schedule": {"2025": 44.0}}
 )
 
+_POLICY = {
+    "name": {"en": "Tax", "fr": "Taxe"},
+    "policy_type": "carbon_tax",
+    "rate_schedule": {"2025": 80.0},
+    "parameters": {},
+}
+
 
 def _panel(tax: float = 100.0) -> PanelOutput:
     return PanelOutput(
@@ -158,9 +165,11 @@ class TestRoutes:
                 "older",
                 {"en": "tax + voucher", "fr": "tax + voucher"},
             ),
+            ({"version": 1, "policies": [_POLICY], "portfolio_name": "green"}, "older", "green"),
             ({"version": 0, "timestamp": "last week", "portfolio_name": {"de": "?"}}, "older", None),
             ({"compare_with": "no_carbon_tax", "portfolio_name": "green"}, "damaged", "green"),
             ({"policies": [{"policy_type": "a type nobody knows", "name": "x"}]}, "damaged", "carbon_tax"),
+            ({"policies": 3}, "damaged", "carbon_tax"),
             ({"timestamp": 12}, "damaged", "carbon_tax"),
             ("{not json", "damaged", None),
             ("[]", "damaged", None),
@@ -195,7 +204,10 @@ class TestRoutes:
         said = {"older": "Faite avec une version antérieure", "damaged": "abîmés"}
         bad, text = listed["bad"], said[problem]
         assert text in bad["problem"]["fr"] and "relancez-la" in bad["problem"]["fr"]
-        assert (bad["portfolio_name"], bad["data_available"], bad["policies"]) == (title, False, [])
+        assert (bad["portfolio_name"], bad["data_available"]) == (title, False)
+        # Two runs of the same name differ by their policies, when the record still gives them
+        written = record.get("policies") if isinstance(record, dict) else None
+        assert bad["policies"] == ([_POLICY] if written == [_POLICY] else [])
         assert datetime.fromisoformat(bad["timestamp"]).tzinfo is not None
 
         assert runs_api.get("/api/results/good").json()["data_available"] is True
@@ -218,6 +230,21 @@ class TestRoutes:
         ):
             assert answer.status_code == 409
             assert "plus ancienne de ReformLab" in answer.json()["why"]["fr"]
+            assert answer.json()["fix"]["fr"] == "Relancez la simulation"
+
+    def test_a_run_with_a_type_of_policy_that_no_longer_exists_says_to_run_it_again(
+        self, runs_api: TestClient, store: ResultStore
+    ) -> None:
+        _save(store, "gone", policies=[{**_POLICY, "policy_type": "scrappage_bonus"}])
+        _save(store, "new", policies=[_POLICY])
+
+        assert runs_api.get("/api/results/gone").status_code == 200
+        for answer in (
+            runs_api.post("/api/indicators/effects", json={"run_id": "gone"}),
+            runs_api.post("/api/indicators/sensitivity", json={"run_id": "gone"}),
+            runs_api.post("/api/comparison", json={"run_ids": ["new", "gone"]}),
+        ):
+            assert answer.status_code == 409, answer.text
             assert answer.json()["fix"]["fr"] == "Relancez la simulation"
 
     def test_the_detail_describes_the_run(self, runs_api: TestClient, store: ResultStore) -> None:

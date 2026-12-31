@@ -7,7 +7,9 @@ import { say, t } from "@/language";
 import { formatTimestamp } from "@/utils/formatters";
 import { pointText, policiesText, policiesValues } from "@/utils/policies";
 
-const yearsOf = (run: ResultListItem) => ({ startYear: run.start_year ?? 0, endYear: run.end_year ?? 0 });
+/** The years of a run, or null when it cannot be read. */
+const yearsOf = ({ start_year, end_year }: ResultListItem) =>
+  (start_year === null || end_year === null ? null : { startYear: start_year, endYear: end_year });
 
 /** What a run computed: its policies, with their rates and their fuels, or with the values they change. */
 export const computedText = (run: ResultListItem, templates: Template[]): string => policiesText(run.policies, yearsOf(run), templates);

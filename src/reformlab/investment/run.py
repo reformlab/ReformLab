@@ -314,8 +314,10 @@ class InvestmentRun:
                 if entry is not None:
                     named = Variant(entry["name"], entry["label"], entry["source"])
                     effects = [replace(effect, variant=named) for effect in effects]
+                paid = {"purchase_aid": outcome.paid_with_policies(year)}
                 results[year] += [
-                    replace(effect, budget=effect.budget - outcome.cost(year)) for effect in effects
+                    replace(effect, budget=effect.budget - outcome.cost(year), paid={**effect.paid, **paid})
+                    for effect in effects
                 ]
         return results
 

@@ -114,7 +114,8 @@ export function runRequest(scenario: Scenario): RunRequest {
     end_year: settings.endYear,
     population_id: populationId,
     compare_with: settings.compareWith,
-    investment_decisions: settings.investmentDecisions,
+    // Those that fr-deciles-2017 describes, in this order
+    decisions: settings.investmentDecisions ? ["car", "heating"] : [],
     keep: settings.keep,
     group_by: settings.keep === "groups" ? settings.groupBy : [],
   };
