@@ -19,7 +19,7 @@ export function WelcomeScreen() {
       <div className="space-y-2">
         <Button
           size="lg"
-          onClick={() => { replace(["policies", "decisions"], () => { setScenario(exampleScenario()); navigateTo("run"); }); }}
+          onClick={() => { replace(() => { setScenario(exampleScenario()); navigateTo("run"); }); }}
         >
           <Play className="h-4 w-4" /> {t.tryExample}
         </Button>
@@ -29,7 +29,7 @@ export function WelcomeScreen() {
         <Button
           size="lg"
           variant="outline"
-          onClick={() => { replace(["policies", "decisions"], () => { setScenario(newScenario()); navigateTo("policies"); }); }}
+          onClick={() => { replace(() => { setScenario(newScenario()); navigateTo("policies"); }); }}
         >
           {t.welcome.start} <ArrowRight className="h-4 w-4" />
         </Button>

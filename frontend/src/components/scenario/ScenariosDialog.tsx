@@ -18,7 +18,7 @@ import { yearsText } from "@/utils/runs";
 import { exampleScenario, keptTitle, newScenario, scenarioTitle } from "@/utils/scenario";
 
 export function ScenariosDialog({ onClose }: { onClose: () => void }) {
-  const { scenario, templates, setScenario, savedScenarios, saveScenarios, replace, navigateTo } = useAppState();
+  const { scenario, templates, setScenario, savedScenarios, saveScenario, deleteScenario, replace, navigateTo } = useAppState();
   const [name, setName] = useState(scenarioTitle(scenario, templates));
   const trimmed = name.trim();
   const taken = savedScenarios.some((saved) => say(saved.name) === trimmed);
@@ -27,7 +27,7 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
     event.preventDefault();
     // The name proposed stays the one of the screen: it follows the language, and a change of the policies forgets it
     const named = { ...scenario, name: trimmed === scenarioTitle(scenario, templates) ? keptTitle(scenario, templates) : trimmed };
-    if (!saveScenarios([named, ...savedScenarios.filter((saved) => say(saved.name) !== trimmed)])) {
+    if (!saveScenario(named)) {
       toast.error(t.scenarios.noRoom, { description: t.scenarios.makeRoom });
       return;
     }
@@ -38,7 +38,7 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
 
   function open(next: Scenario, step: "policies" | "run") {
     onClose();
-    replace(["policies", "decisions"], () => {
+    replace(() => {
       setScenario(next);
       navigateTo(step);
     });
@@ -50,7 +50,7 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
         <label htmlFor="scenario-name" className="font-medium text-slate-700">{t.scenarios.name}</label>
         <div className="flex gap-2">
           <Input id="scenario-name" value={name} onChange={(event) => { setName(event.target.value); }} />
-          <Button type="submit" size="sm" disabled={!trimmed || (scenario.policies.length === 0 && scenario.ownDecisions.length === 0)}>{taken ? t.scenarios.replace : t.save}</Button>
+          <Button type="submit" size="sm" disabled={!trimmed || (scenario.policies.length === 0 && scenario.ownDecisions.length === 0 && !scenario.drafts)}>{taken ? t.scenarios.replace : t.save}</Button>
         </div>
         <p className="text-slate-600">{t.scenarios.what}</p>
       </form>
@@ -71,7 +71,7 @@ export function ScenariosDialog({ onClose }: { onClose: () => void }) {
                     ].filter(Boolean).join(" · ")}
                   </span>
                 </button>
-                <DeleteButton name={say(saved.name)} onDelete={() => { saveScenarios(savedScenarios.filter((other) => other !== saved)); }} />
+                <DeleteButton name={say(saved.name)} onDelete={() => { deleteScenario(saved.name); }} />
               </li>
             ))}
           </ul>

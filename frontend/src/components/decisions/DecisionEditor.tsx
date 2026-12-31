@@ -2,8 +2,8 @@
 // Copyright 2026 Lucas Vivier
 /**
  * The window where a user writes a decision, from a copy, a file or nothing: who chooses, the options, and each value
- * with its source and its range. The server checks it while the user types, and says where a mistake is. The browser
- * remembers what is typed: closing the window loses nothing.
+ * with its source and its range. The server checks it while the user types, and says where a mistake is. The scenario
+ * holds what is typed: closing the window loses nothing.
  */
 
 import { Plus, Trash2 } from "lucide-react";
@@ -28,17 +28,16 @@ import { cn } from "@/lib/utils";
 import { type Column, columnsOf, filledBy } from "@/utils/columns";
 import { askedFirst, eachDecision } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
-import { loadForm, storeForm } from "@/utils/storage";
+import { withDraft } from "@/utils/scenario";
 import {
-  behind, copyOf, type Draft, emptyDecision, type End, type Field, FIELDS, type Form, freeId, isComplete, ownColumns, rangeEnd,
-  readFile, sent, type Start, takenBefore, withField, withId, withNamedOption, withOption, withoutOption, withRangeEnd, withValue,
+  behind, copyOf, type Draft, emptyDecision, type End, type Field, FIELDS, type Form, formKey, isComplete, newId, ownColumns, rangeEnd,
+  readFile, sent, type Start, takenBefore, withField, withNamedOption, withOption, withoutOption, withRangeEnd, withValue,
   type WrittenValue,
 } from "@/utils/written-decision";
 
 const TYPING_MS = 500;
 const EMPTY = "";
 const FILE = " file";
-const NEW = "my_decision";
 
 interface DecisionEditorProps {
   start: Start;
@@ -66,21 +65,16 @@ function useCheck(draft: Draft, before: (string | Draft)[]): { read: Decision | 
 }
 
 export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) {
-  const { decisions, populations, scenario } = useAppState();
+  const { decisions, populations, scenario, setScenario } = useAppState();
   const known = askedFirst(scenario.policies, scenario.settings.decisions, eachDecision(decisions, scenario.populationId));
   const others = known.filter(({ id }) => !start || !("own" in start) || id !== start.own.id);
-  const free = (id: string) => freeId(id, [...decisions, ...scenario.ownDecisions]);
   const begun = (from: string, opened: Draft): Form => ({ from, opened, draft: opened });
-  const [form, setForm] = useState((): Form => {
-    const found = loadForm(start);
-    if (start && "own" in start) return found ? { ...found, found: true } : begun(EMPTY, start.own);
-    // Its id may have been taken since, in another scenario
-    if (found) return { ...found, opened: withId(found.opened, free(found.opened.id)), draft: withId(found.draft, free(found.draft.id)), found: true };
-    return start ? begun(start.copy.id, copyOf(start.copy, free(start.copy.id))) : begun(EMPTY, emptyDecision(free(NEW)));
-  });
+  const [found] = useState(scenario.drafts?.[formKey(start)]);
+  const [form, setForm] = useState(() => found
+    ?? (start === null ? begun(EMPTY, emptyDecision()) : "own" in start ? begun(EMPTY, start.own) : begun(start.copy.id, copyOf(start.copy))));
   const { from, opened, draft } = form;
   const setDraft = (next: Draft) => { setForm({ ...form, draft: next }); };
-  useEffect(() => { storeForm(start, form.draft === form.opened ? null : form); }, [start, form]);
+  useEffect(() => { setScenario((now) => withDraft(now, start, form.draft === form.opened ? null : form)); }, [setScenario, start, form]);
   const [losing, setLosing] = useState<(() => void) | null>(null); // what waits for an answer: it replaces what is typed
   const [reading, setReading] = useState(false);
   const [wrongFile, setWrongFile] = useState<Problem | null>(null);
@@ -96,7 +90,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
     setWrongFile(null);
     const copied = known.find(({ id }) => id === next);
     if (next === FILE) setForm({ ...form, from: FILE });
-    else replace(() => { setForm(begun(next, copied ? copyOf(copied, free(copied.id)) : emptyDecision(free(NEW)))); });
+    else replace(() => { setForm(begun(next, copied ? copyOf(copied) : emptyDecision())); });
   }
   async function open(file: File) {
     setReading(true);
@@ -105,7 +99,9 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
       const inFile = readFile(await file.text());
       if (inFile) {
         const { written } = await checkDecision(inFile);
-        setForm(begun(FILE, withId(written as Draft, free(written.id))));
+        // The same decision can come back from its file: it is then a copy
+        const taken = !("id" in inFile) || [...decisions, ...scenario.ownDecisions].some(({ id }) => id === written.id);
+        setForm(begun(FILE, { ...(written as Draft), id: taken ? newId() : written.id }));
       } else setWrongFile({ what: both(() => t.editor.notRead), why: both(() => t.editor.notAFile), fix: both(() => t.editor.seeOne) });
     } catch (error) {
       setWrongFile(describeError(error, both(() => t.editor.notRead)));
@@ -139,7 +135,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
   const rest = draft.values.filter(({ name }) => !inOptions.has(name) && name !== reaction);
   const possible = read ? populations.filter(({ id }) => read.populations.includes(id)).map(({ name }) => say(name)) : [];
   const where = problem?.where ?? "";
-  const shownBeside = ["who", "values"].some((place) => where.startsWith(place)) || (where.startsWith("options") && options.length > 0);
+  const shownBeside = ["name", "who", "values"].some((place) => where.startsWith(place)) || (where.startsWith("options") && options.length > 0);
 
   return (
     <Dialog form title={t.editor.title} onClose={onClose} className="max-w-3xl">
@@ -163,7 +159,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
           </div>
         ) : null}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600">
-          <p>{form.found ? t.editor.found : t.editor.remembered}</p>
+          <p>{form === found ? t.editor.found : t.editor.remembered}</p>
           <button type="button" className="text-blue-700 underline disabled:text-slate-500 disabled:no-underline" disabled={draft === opened}
             onClick={() => { replace(() => { setForm(begun(from, opened)); }); }}>{t.editor.startAgain}</button>
         </div>
@@ -173,6 +169,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
           {t.editor.name}
           <Input data-first value={say(draft.name)} onChange={(event) => { setDraft({ ...draft, name: event.target.value }); }} />
         </label>
+        <Refusal of={at("name")} />
 
         <Section title={t.editor.whoChooses}>
           <Conditions condition={draft.who} columns={columns} own={own} label={t.editor.whoChooses} empty={t.editor.everybody} onChange={(who = {}) => { setDraft({ ...draft, who }); }} />
@@ -241,7 +238,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
         <p className="text-slate-600">{t.editor.advanced}</p>
         {problem && !shownBeside ? <ErrorAlert {...problem} /> : null}
         <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-3">
-          <Button disabled={!read} onClick={() => { storeForm(start, null); onKeep(sent(draft)); }}>{t.editor.keep}</Button>
+          <Button disabled={!read} onClick={() => { setScenario((now) => withDraft(now, start, null)); onKeep(sent(draft)); }}>{t.editor.keep}</Button>
           <p role="status" className={read && possible.length === 0 ? "text-amber-800" : "text-slate-600"}>
             {!isComplete(draft) ? t.editor.incomplete : checking ? t.editor.checking : read ? (possible.length > 0 ? t.editor.readyWith(possible.join(", ")) : t.editor.nowhere) : null}
           </p>

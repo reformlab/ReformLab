@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+from functools import reduce
+from operator import getitem
 from typing import Any
 
 import pytest
@@ -272,6 +274,10 @@ def test_a_decision_is_checked_while_it_is_written(api: TestClient) -> None:
     assert written["values"] == []
 
 
+def _end(name: str, end: str, value: float) -> dict[str, Any]:
+    return {"name": f"{name}_{end}", "label": "Another value", "source": "A quote", "set": {name: value}}
+
+
 @pytest.mark.parametrize(
     ("place", "wrong", "where", "why"),
     [
@@ -282,21 +288,39 @@ def test_a_decision_is_checked_while_it_is_written(api: TestClient) -> None:
         (("values", 2, "value"), None, "values.2.value", "It does not say 'value'"),
         (("values", 2, "source"), {"en": "A quote"}, "values.2", "source is not given in both languages"),
         (("variants", 0, "set"), None, "variants.0", "It does not say 'set'"),
+        (("options", 1), "small", "options.1", "What is here must be an object, between { }"),
+        (("variants",), {}, "", "'variants' must be a list, between [ ]"),
+        # What a user can type
+        (("name",), "", "name", "The name is empty"),
+        (("options", 1, "name"), {"en": "", "fr": ""}, "options.1.name", "The name is empty"),
+        (("options", 1, "name"), "Nothing", "options.1.name", "Two options are called 'Nothing'"),
+        (("values", 0, "value"), 150, "values.0.value", "is 150%, and must be between 0 and 100%"),
+        (
+            ("values", 0, "value"),
+            99.6,
+            "values.1.value",
+            "add up to 100.033%, and must",
+        ),
+        (("values", 2, "value"), -9000, "values.2.value", "is -9000, and must be 0 or more"),
+        (("variants",), [_end("small_price", "low", 9500)], "values.2", "9500, is above 9000"),
+        (("variants",), [_end("small_price", "high", 8000)], "values.2", "8000, is below 9000"),
+        (("variants",), [_end("small_price", "low", -1)], "values.2.value", "must be 0 or more"),
     ],
 )
 def test_a_mistake_in_a_decision_says_where_it_is(
-    api: TestClient, place: tuple[str, int, str], wrong: Any, where: str, why: str
+    api: TestClient, place: tuple[str | int, ...], wrong: Any, where: str, why: str
 ) -> None:
     """``None``: it is missing. The screen shows these words, for what is typed as for a file."""
-    mine = load_example("solar_panels")
-    part, i, key = place
+    mine: Any = load_example("solar_panels")
+    *path, key = place
+    part = reduce(getitem, path, mine)
     if wrong is None:
-        del mine[part][i][key]
+        del part[key]
     else:
-        mine[part][i][key] = wrong
+        part[key] = wrong
     refused = api.post("/api/decisions", json={"written": mine})
     assert refused.status_code == 422
-    assert refused.json()["where"] == where and why in refused.json()["why"]["en"]
+    assert refused.json().get("where", "") == where and why in refused.json()["why"]["en"]
 
 
 def test_the_words_of_a_decision_stay_its_own(api: TestClient) -> None:

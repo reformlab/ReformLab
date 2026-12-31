@@ -121,7 +121,7 @@ export const en = {
     makeRoom: "Delete a saved scenario, then try again",
     lose: "Lose what is not saved?",
     loseText: (what: string) => `What you are opening replaces what is saved nowhere: ${what}.`,
-    made: { policies: "the policies of step 1", decisions: "the decisions you wrote" },
+    made: { policies: "the policies of step 1", decisions: "the decisions you wrote", drafts: "the decision you started to write" },
     loseThem: "Lose them and continue",
     keepThem: "Keep them",
   },
@@ -397,6 +397,7 @@ export const en = {
     noAid: (name: string) => `“${name}” changes nothing yet: give an aid or a price in step 1.`,
     turnOff: (why: string) => `${why} Turn it off here, or choose another population in step 2.`,
     aidFromLaw: "Without a carbon tax among the policies, compare with today's law: what households decide starts from it.",
+    noDecision: (name: string) => `“${name}” is for a decision that is not in this scenario: import its file in step 3, or remove this aid in step 1.`,
     otherGroups: (name: string) => `“${name}” depends on groups that this population does not have: choose again who gets it, in step 1.`,
     twice: (names: string) => `${names} are the same purchase: households would choose twice. Turn off one of them, or remove its aid.`,
     decidedFrom: (name: string, year: number) =>

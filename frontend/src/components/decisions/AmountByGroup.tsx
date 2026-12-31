@@ -12,7 +12,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { Select } from "@/components/ui/select";
 import { t } from "@/language";
 import type { Column } from "@/utils/columns";
-import { mapped } from "@/utils/decisions";
+import { mapped, uncapital } from "@/utils/decisions";
 
 /** How the numbers are given. A column names the last one. */
 const [ALL, TENTHS, YEARS] = ["", "tenths", "year"];
@@ -44,7 +44,7 @@ export function AmountByGroup({ label, value, by, columns, unit, sign, signed, o
     { key: ALL, name: t.decisions.forAll },
     { key: TENTHS, name: t.decisions.byTenth },
     ...(form === YEARS ? [{ key: YEARS, name: t.decisions.byYear }] : groups && !column ? [{ key: form, name: t.decisions.byGroup(form) }] : []),
-    ...columns.map(({ name, title }) => ({ key: name, name: t.decisions.byGroup(title) })),
+    ...columns.map(({ name, title }) => ({ key: name, name: t.decisions.byGroup(uncapital(title)) })),
   ];
   const changeForm = (next: string) => {
     const first = firstOf(value);
