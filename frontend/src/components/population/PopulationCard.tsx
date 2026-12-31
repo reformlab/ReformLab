@@ -46,11 +46,8 @@ export function PopulationCard({ population, chosen, whyNot, onChoose, onOpen, o
       {problem ? <ErrorAlert {...problem} /> : (
         <p className="text-xs text-slate-700">{sizeOf(population)}{years.length > 0 ? ` · ${years.join(", ")}` : null}</p>
       )}
-      {description ? <p className="text-xs text-slate-600">{say(description)}</p> : null}
-      <PopulationWarnings warnings={warnings} />
-
-      {whyNot ? <p className="mt-auto text-xs text-amber-800">{whyNot}</p> : null}
-      <div className={`${whyNot ? "" : "mt-auto "}flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-3`}>
+      {whyNot ? <p className="text-xs text-amber-800">{whyNot}</p> : null}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3">
         {problem ? null : (
           <>
             <Button size="sm" variant={chosen ? "default" : "outline"} aria-pressed={chosen} disabled={whyNot !== null} onClick={onChoose}>
@@ -76,6 +73,8 @@ export function PopulationCard({ population, chosen, whyNot, onChoose, onOpen, o
           <DeleteButton shared name={name} onDelete={onDelete} />
         ) : null}
       </div>
+      {description ? <p className="text-xs text-slate-600">{say(description)}</p> : null}
+      <PopulationWarnings warnings={warnings} />
     </article>
   );
 }

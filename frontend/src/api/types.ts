@@ -16,8 +16,8 @@ export interface RunRequest {
   end_year: number;
   population_id: string;
   compare_with: ComparisonPoint;
-  /** What households decide: the id of each decision. */
-  decisions: string[];
+  /** What households decide: the id of a decision that the server knows, or one that the user wrote. */
+  decisions: (string | WrittenDecision)[];
   keep: Keep;
   /** Columns of the population, three at most, that group the results besides the tenth. */
   group_by: string[];
@@ -92,8 +92,10 @@ export interface AboutRun {
   compared_with: StartingPoint;
   /** EUR per tonne of CO2; null when the run is not compared with the carbon tax in force. */
   current_law_rate: number | null;
-  /** Whether households buy cars and heating systems during the run. */
+  /** Whether households decide something during the run, such as buying a car. */
   investment_decisions: boolean;
+  /** Who pays an aid for it, each with its name. Empty when nobody does. */
+  aid_paid_by: Partial<Record<Payer, Written>>;
   tenths_by: TenthsBy;
   keep: Keep;
   group_columns: GroupColumn[];
@@ -120,19 +122,6 @@ export interface EffectsResponse {
     entitled?: number[];
     /** What the State gains compared with the starting point. */
     budget: number[];
-    /** When households decide, what the policies change in the aid for what they choose, in EUR. At most, how much more
-     * goes to those who would choose the same the same year anyway, and how much less to those who choose the same all
-     * the same. `budget` counts the part of the State. */
-    aid_cost?: number[];
-    aid_cost_lowest?: number[];
-    aid_cost_highest?: number[];
-    aid_windfall?: number[];
-    aid_withdrawn?: number[];
-    aid_cost_energy_suppliers?: number[];
-    aid_cost_energy_suppliers_lowest?: number[];
-    aid_cost_energy_suppliers_highest?: number[];
-    aid_windfall_energy_suppliers?: number[];
-    aid_withdrawn_energy_suppliers?: number[];
   } & Record<PaidColumn, number[]>;
   metadata: AboutRun & {
     payments: Payments;
@@ -183,25 +172,119 @@ export interface InvestmentResponse {
   };
 }
 
-/** A value behind what households buy: one for all, one per tenth, or one per year or group. */
-export interface InvestmentParameter {
+/** Who pays an aid. The part of energy suppliers is not money of the State. */
+export type Payer = "state" | "energy_suppliers";
+
+/** One number for all, ten for the tenths, or one for each year or group. Null for one that was typed and cannot be read. */
+export type Numbers = number | null | (number | null)[] | Record<string, number | null>;
+
+/** The same with what it is a share of, in %, and the column of its groups. A policy leaves out what does not change. */
+export interface Amount {
+  value: Numbers;
+  by?: string;
+  percent_of?: string | null;
+}
+
+/** A value behind what households decide. */
+export interface InvestmentParameter extends Amount {
   name: string;
   role: Text; // What the value is for
   label: Text;
   unit: Text;
-  value: number | number[] | Record<string, number>;
   source: Text;
+  /** By a policy. */
+  can_change?: boolean;
   assumption: Text | null;
   tested_range: [number, number] | null;
 }
 
-export interface InvestmentDecisions {
-  available: boolean;
-  why: Text | null;
+/** One of the choices. `values` and `aid` name the values behind its share today and what it costs. */
+export interface DecisionOption {
+  id: string;
+  /** The market, such as "New car", when there are several. */
+  way: Text | null;
+  name: Written;
+  values: Partial<Record<"share" | "price" | "bill", string>>;
+  aid: Partial<Record<Payer, string>>;
+}
+
+/** A decision as a file holds it: `reader.py` on the server describes the format. */
+export type WrittenDecision = { id: string; name: Written } & Record<string, unknown>;
+
+/** What households can decide, with every value behind it and who can take it. */
+export interface Decision {
+  id: string;
+  name: Written;
+  /** The one that describes it. Null for an example, or for the decision of a user. */
+  population: string | null;
+  who: Text;
   first_year: number | null;
+  options: DecisionOption[];
   parameters: InvestmentParameter[];
-  words: Record<string, Text>; // The groups of households that some values name
+  /** The groups that some values name, by column, and how to say them. */
+  classes: Record<string, string[]>;
+  words: Record<string, Text>;
   assumptions: Text[];
+  /** Those that can take it, and why each other one cannot. */
+  populations: string[];
+  problems: Record<string, Text>;
+  written: WrittenDecision;
+}
+
+/** In EUR, on average for those who can take the option. Null for what the decision does not say. */
+export interface OptionCost {
+  price: number | null;
+  aid: Partial<Record<Payer, number>>;
+  bill: number | null;
+}
+
+/** What an option is for those who choose in the first year. `share` of them, 1 for all, take it today. */
+export interface Offer {
+  decision: string;
+  way: string;
+  option: string;
+  deciders: number;
+  share: number;
+  today: OptionCost | null;
+  with_policies: OptionCost | null;
+}
+
+/** [result, lowest, highest]. */
+type Ranged<T = number> = [T, T, T];
+
+/** What the policies change in the aid of one payer for one decision, in one year. */
+export interface AidOfYear {
+  year: number;
+  decision: string;
+  paid_by: Payer;
+  cost: Ranged;
+  /** At most, how much more goes to those who would choose the same anyway, and how much less. */
+  windfall: Ranged;
+  withdrawn: Ranged;
+  /** When a policy changes the aid: how many more take the options that have it, in the year and since the first one. */
+  more?: Ranged;
+  more_so_far?: Ranged;
+  /** For all the years so far, in EUR. Null when more is paid and nothing more is taken. */
+  cost_per_more?: Ranged<number | null>;
+}
+
+/** Shares before the policies and after, 1 for all, one entry per year, option and group. The tenth 0 stands for all. */
+export interface ChoicesResponse {
+  data: Record<string, (string | number | boolean | null)[]>;
+  metadata: {
+    group_by: string;
+    decisions: Record<string, {
+      name: Written;
+      ways: Record<string, Written>;
+      options: Record<string, Written>;
+      check: Text | null;
+      by_group: Text | null;
+    }>;
+    aid: AidOfYear[];
+    payers: Record<Payer, Text>;
+    barriers: InvestmentParameter[];
+    assumptions: Text[];
+  };
 }
 
 /** One entry per year and variant, with the columns `mean_effect_d0` to `mean_effect_d10`. */
@@ -234,6 +317,8 @@ export interface Template {
   parameters: Parameter[];
   start_year: number;
   end_year: number;
+  /** What an aid is for: added by the screen, with a line of the list for each decision. */
+  decision?: Decision;
 }
 
 /** An amount or a rate of the law. A policy keeps a new value in `parameters.changes`, under `name`. */
@@ -257,6 +342,8 @@ export interface Problem {
   what: Written;
   why: Written;
   fix: Written;
+  /** The place of the mistake in what the user wrote, such as "options.1.price". */
+  where?: string;
 }
 
 // ============================================================================

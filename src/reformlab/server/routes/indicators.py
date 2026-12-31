@@ -68,10 +68,6 @@ _ONLY_THE_DECISIONS = Text(
     "La fourchette vient des seules décisions des ménages : cette population ne documente aucune autre "
     "valeur de ses propres données.",
 )
-_NOT_THE_VOUCHER = Text(
-    "The range does not change the incomes, which decide who receives the energy voucher.",
-    "La fourchette ne change pas les revenus, qui décident de qui reçoit le chèque énergie.",
-)
 
 
 @router.post("/effects", response_model=IndicatorResponse)
@@ -439,14 +435,9 @@ def compute_sensitivity(
                 )
                 for year, of_year in years_of(groups)
             }
-        elif recorded_decisions:
-            run = recorded_run(recorded_decisions, population, policies, years)
-            # Another file of incomes has other households: the energy only
-            energy = [variant for variant in concerning(variants, policies) if not variant.data]
-            outcomes = run.sensitivity(energy, reference)
         else:
             variants = concerning(variants, policies)
-            if not variants:
+            if not variants and not recorded_decisions:
                 raise unavailable(
                     Text(
                         "This population gives no other value for what decides the amounts of these policies",
@@ -462,9 +453,13 @@ def compute_sensitivity(
                 name: made_again(population, data_path.parent / name)
                 for name in {variant.data for variant in variants} - {""}
             }
-            outcomes = household_sensitivity(
-                population, policies, years, variants, reference=reference, made_again=others
-            )
+            if recorded_decisions:
+                run = recorded_run(recorded_decisions, population, policies, years)
+                outcomes = run.sensitivity(variants, reference, others)
+            else:
+                outcomes = household_sensitivity(
+                    population, policies, years, variants, reference=reference, made_again=others
+                )
     except (ValueError, KeyError, PopulationError) as exc:
         fix = Text(
             f"Correct the population or its {SENSITIVITY_FILE}",
@@ -496,8 +491,6 @@ def compute_sensitivity(
     payers = payments(result.by_group(), asked).column_names[1:]
     paid = [outcome.paid for year in years for outcome in outcomes[year]]
     warnings = [] if documented else [_ONLY_THE_DECISIONS]
-    if recorded_decisions and any("incomes" in POLICIES[one.policy_type].depends_on for one in policies):
-        warnings.append(_NOT_THE_VOUCHER)
     answer = IndicatorResponse(
         indicator_type="sensitivity",
         data={**{key: [row[key] for row in rows] for key in rows[0]}, **_spending(paid, payers)},

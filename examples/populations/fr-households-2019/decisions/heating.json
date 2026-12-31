@@ -986,6 +986,7 @@
     "fr": "Ne comparez pas les groupes ici. Ce modèle attribue les pompes à chaleur à des ménages plus aisés que ceux qui les ont choisies en 2019 : ce contrôle échoue, voir validation/heating_france. Seul le total est utilisable."
   },
   "words": {
+    "aid_class": {"en": "income class", "fr": "classe de revenu"},
     "very modest": {"en": "very modest incomes", "fr": "revenus très modestes"},
     "modest": {"en": "modest incomes", "fr": "revenus modestes"},
     "intermediate": {"en": "intermediate incomes", "fr": "revenus intermédiaires"},

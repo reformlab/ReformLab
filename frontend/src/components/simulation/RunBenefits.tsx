@@ -5,7 +5,7 @@
 import type { EffectsResponse, RecipeCheck } from "@/api/types";
 import { signedTotal } from "@/components/simulation/effects";
 import { say, t } from "@/language";
-import { formatExact, formatTotal } from "@/utils/formatters";
+import { formatExact, formatPercent, formatTotal } from "@/utils/formatters";
 
 /** The figures that this population does not find again, next to those published. */
 export function KnownErrors({ title, checks }: { title: string; checks: RecipeCheck[] }) {
@@ -21,6 +21,13 @@ export function KnownErrors({ title, checks }: { title: string; checks: RecipeCh
       </ul>
     </div>
   );
+}
+
+/** "+€1.8 M (+14.2%)". */
+function changeText(by_law: number, with_policy: number): string {
+  const change = with_policy - by_law;
+  if (by_law === 0 || change === 0) return signedTotal(change);
+  return `${signedTotal(change)} (${change > 0 ? "+" : ""}${formatPercent(change / by_law, { decimals: 1 })})`;
 }
 
 /** Each benefit in a year, with the law and with the reform: the first figures can be compared with published ones. */
@@ -40,7 +47,7 @@ export function RunBenefits({ about }: { about: NonNullable<EffectsResponse["met
           {about.benefits.map(({ name, by_law, with_policy }) => (
             <tr key={say(name)} className="border-t border-slate-100 text-slate-700">
               <th className="px-3 py-1 font-normal">{say(name)}</th>
-              {[formatTotal(by_law), formatTotal(with_policy), signedTotal(with_policy - by_law)].map((text, i) => (
+              {[formatTotal(by_law), formatTotal(with_policy), changeText(by_law, with_policy)].map((text, i) => (
                 <td key={i} className="px-3 py-1 text-right tabular-nums">{text}</td>
               ))}
             </tr>
