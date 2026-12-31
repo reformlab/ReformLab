@@ -73,7 +73,7 @@ The tolerances were set before any calculation and have not moved. No published 
 Not compared:
 
 - **The money by tenth**: we found no official figure.
-- **The rule in force since 2025.** The official figure, 4.2 million, counts the vouchers sent. Ours, 5.1 million, counts the households entitled. Since 2025 a part of them must ask for it. Only the mean voucher can be compared: 147.9 against 151.4 EUR.
+- **The rule in force since 2025.** The official figure, 4.2 million, counts the vouchers sent. Ours, 5.1 million, counts the households entitled. Since 2025 a part of them must ask for it. Only the mean voucher can be compared: 147.8 against 151.4 EUR.
 
 ## Gaps of the households of Spain made from tables
 

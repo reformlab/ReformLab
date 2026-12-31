@@ -159,7 +159,7 @@ class Start:
             if gap > MOST_MISPLACED:
                 raise table.refusal(
                     Text(
-                        f"The other tables of 'margins' contradict it: {gap:.3g} % of the households are "
+                        f"The other tables of 'margins' contradict it: {gap:.3g}% of the households are "
                         "in another case",
                         f"Les autres tableaux de « margins » le contredisent : {gap:.3g} % des ménages sont "
                         "dans un autre cas",
@@ -461,7 +461,7 @@ class Amount:
                 moved = number(gap, ".3g")
                 raise table.refusal(
                     Text(
-                        f"It contradicts {listed(others).en}: {moved.en} % of the amount is in another group",
+                        f"It contradicts {listed(others).en}: {moved.en}% of the amount is in another group",
                         f"Il contredit {listed(others).fr} : {moved.fr} % du montant change de groupe",
                     ),
                     CHECK_THE_TABLES,

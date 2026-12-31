@@ -249,7 +249,7 @@
   {
     "name": "voucher_taxed_85",
     "label": {
-      "en": "The reference tax income is 85 % of the declared income, instead of 90 %",
+      "en": "The reference tax income is 85% of the declared income, instead of 90%",
       "fr": "Le revenu fiscal de référence est de 85 % du revenu déclaré, au lieu de 90 %"
     },
     "source": {
@@ -261,7 +261,7 @@
   {
     "name": "voucher_taxed_95",
     "label": {
-      "en": "The reference tax income is 95 % of the declared income, instead of 90 %",
+      "en": "The reference tax income is 95% of the declared income, instead of 90%",
       "fr": "Le revenu fiscal de référence est de 95 % du revenu déclaré, au lieu de 90 %"
     },
     "source": {

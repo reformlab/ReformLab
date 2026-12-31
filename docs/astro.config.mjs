@@ -42,6 +42,7 @@ export default defineConfig({
         { label: 'Getting Started', link: '/getting-started/' },
         { label: 'Your Own Table', link: '/your-own-table/' },
         { label: 'Make a Population', link: '/make-a-population/' },
+        { label: 'Ask an Assistant', link: '/mcp/' },
         { label: 'Domain Model', link: '/domain-model/' },
         { label: 'Contributing', link: '/contributing/' },
         { label: 'API Reference', link: '/api-reference/' },

@@ -193,7 +193,7 @@ def _broken(rule: Rule, homes: Households, broken: np.ndarray) -> PopulationErro
             f"Des ménages ne sont pas possibles : « {name.fr} »",
         ),
         Text(
-            f"{count.en} rows of {size.en} ({share.en} %) break this rule, such as households "
+            f"{count.en} rows of {size.en} ({share.en}%) break this rule, such as households "
             f"{listed(shown).en}",
             f"{count.fr} lignes sur {size.fr} ({share.fr} %) ne respectent pas cette règle, comme les "
             f"ménages {listed(shown).fr}",

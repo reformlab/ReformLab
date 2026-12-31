@@ -1,6 +1,6 @@
 # French energy voucher of 2021: ours against the published figures
 
-Written by `study.py`. Data: `description.yaml`, SHA-256 `7dae50a0dbca810f428899f6a1d16e9b320695001bf2298f5866211e67e6060b`. Computed by ReformLab, `run_scenario` with the policy `energy-voucher-france` and the ceilings of 2021.
+Written by `study.py`. Data: `description.yaml`, SHA-256 `bb1cb4db294d83ca3af904995dd7d8ec80f8e04d22eaa75ca1aba5cdb2d85fe3`. Computed by ReformLab, `run_scenario` with the policy `energy-voucher-france` and the ceilings of 2021.
 
 | Figure | Published | Ours | Gap | Where the published one comes from |
 | --- | --- | --- | --- | --- |

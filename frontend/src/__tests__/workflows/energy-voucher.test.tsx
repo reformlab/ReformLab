@@ -33,7 +33,7 @@ it("a user doubles the voucher and reads who is entitled, what it costs, and wha
   await add();
   type("The same every year", "2");
   await click(/^Step 2/);
-  await userEvent.click(within(screen.getByRole("article", { name: /1,680 types/ })).getByRole("button", { name: "Choose" }));
+  await userEvent.click(within(screen.getByRole("article", { name: /from published tables/ })).getByRole("button", { name: "Choose" }));
   await click(/^Step 3/);
   type("Last year", "2026");
   expect(points()).toEqual(["Today's law: the energy voucher of 2025", "No energy voucher"]);
@@ -47,18 +47,18 @@ it("a user doubles the voucher and reads who is entitled, what it costs, and wha
   expect(said).toHaveTextContent("On average in 2026, tenths 1 to 4 gain income.");
   expect(said).toHaveTextContent("Compared with today's law, the same in every year simulated: the energy voucher of 2025. The policies replace it.");
   expect(said).toHaveTextContent("Cost of the vouchers€1.5 bnfrom €1.3 bn to €1.6 bn");
-  expect(said).toHaveTextContent("Change in the State budget-€765 M");
+  expect(said).toHaveTextContent("Change in the State budget-€755 M");
   expect(said).toHaveTextContent("Households entitled to the voucher5.1 million");
   expect(said).toHaveTextContent("Not verified: ReformLab has no official costing to compare this result with.");
   expect(said).toHaveTextContent("The State sent 4.2 million vouchers in 2025, for 632 million EUR");
-  expect(said).toHaveTextContent("Households of tenth 2 entitled to the energy voucher in 2021: 73.4 here, 59.9 published");
-  expect(said).toHaveTextContent("every voucher doubled: 28.6 here, 24.6 in another calculation of ours");
+  expect(said).toHaveTextContent("Households of tenth 2 entitled to the energy voucher in 2021: 74.5 here, 59.9 published");
+  expect(said).toHaveTextContent("every voucher doubled: 21.2 here, 24.6 in another calculation of ours");
   expect(said).not.toHaveTextContent("24.6 published");
   // Who is entitled and who loses, that an average hides
   await userEvent.click(screen.getByText("Figures by tenth"));
   const shares = within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(0, 4).map((row) =>
     within(row).getAllByRole(row.querySelector("th") ? "columnheader" : "cell").slice(-2).map((cell) => cell.textContent));
-  expect(shares).toEqual([["Entitled to the voucher", "Lose income"], ["99%", "0%"], ["61%", "0%"], ["11%", "0%"]]);
+  expect(shares).toEqual([["Entitled to the voucher", "Lose income"], ["100%", "0%"], ["60%", "0%"], ["11%", "0%"]]);
   // The words of a carbon tax: this run has none
   expect(said.textContent?.match(/VAT|€0 per tonne|Tax paid/gi)).toBeNull();
 });
