@@ -12,7 +12,7 @@ The result is not in the repository, nor the tables: they follow a survey and a 
 Run: ``uv run python examples/populations/fr_households_2019.py FOLDER FILES``
 
 FILES is a folder where you put the public files. Nothing is downloaded: the script says which one is missing,
-and the page to take it from. It needs about 5 GB of memory.
+and the page to take it from. It needs about 4 GB of memory and 20 minutes.
 """
 
 from __future__ import annotations
