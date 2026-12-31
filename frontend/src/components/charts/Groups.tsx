@@ -9,8 +9,11 @@ import type { ReactNode } from "react";
 import { BarChart, CartesianGrid, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 
 import { brand } from "@/lib/brand-tokens";
-import { AXIS, AXIS_TEXT, DIGIT, HEIGHT, type Layout, LETTER, padding, shadeOf, TIP_PLACE } from "./layout";
+import { AXIS, AXIS_TEXT, DIGIT, HEIGHT, LANE, type Layout, LETTER, padsOf, shadeOf, TIP_PLACE } from "./layout";
 import { type Color, scaleOf, wrap } from "./table";
+
+/** Pixels between a name and its bar, and for the names whose letters are wider than others. */
+const BESIDE_NAME = 16;
 
 interface GroupsProps<Row extends { name: string }> {
   rows: Row[];
@@ -19,7 +22,7 @@ interface GroupsProps<Row extends { name: string }> {
   tick: (value: number) => string;
   /** Pixels of the longest text at the end of a bar. */
   label?: number;
-  /** Whether some bars have a range: their figure stands next to them, not on it. */
+  /** Whether some bars have a range. */
   ranged?: boolean;
   lying?: boolean;
   following?: boolean;
@@ -36,22 +39,27 @@ export function Groups<Row extends { name: string }>({
   rows, amounts, tick, label = 0, ranged = false, beside, thickest, width, tip, children, following = false, withoutZero, ...options
 }: GroupsProps<Row>) {
   const widestOf = (marks: number[]) => Math.max(...marks.map((mark) => tick(mark).length)) * DIGIT;
-  let { domain, ticks } = scaleOf(amounts, width < 500 ? 4 : 5, withoutZero);
+  let { domain, ticks } = scaleOf(amounts, tick, width < 500 ? 4 : 5, withoutZero);
   const widest = widestOf(ticks);
   const longest = Math.max(0, ...rows.map(({ name }) => name.length)) * LETTER;
   const slot = (width - widest - 24) / Math.max(1, rows.length);
   const lying = options.lying === true || (!following && (longest + 6 > slot || slot / beside < 9));
   // Several bars side by side are as wide as their figures, if there is room for them
   const each = Math.floor((slot * 0.86) / beside) - 2;
-  const thickness = lying ? (beside > 1 ? 13 : 18) : Math.min(beside > 1 && each >= label ? Math.max(thickest, label) : thickest, each);
-  const names = Math.min(longest + 10, width * 0.4);
-  const aside = ranged && !lying && beside === 1 && slot - thickness >= label + 6;
+  const needed = label + (ranged ? LANE.upright : 0);
+  const thickness = lying ? (beside > 1 && !ranged ? 13 : 18) : Math.min(beside > 1 && each >= needed ? Math.max(thickest, needed) : thickest, each);
+  const names = Math.min(longest + BESIDE_NAME, width * 0.4);
+  const room = label === 0 ? 8 : lying ? label + 6 : 16;
   // Amounts written from left to right need room for each
-  if (lying) ({ domain, ticks } = scaleOf(amounts, Math.min(5, Math.max(1, Math.floor((width - names - 100) / (widest + 12)))), withoutZero));
+  if (lying) {
+    const [before, after] = padsOf(domain, room);
+    ({ domain, ticks } = scaleOf(amounts, tick, Math.min(5, Math.max(2, Math.floor((width - names - before - after) / (widest + 12)))), withoutZero));
+  }
+  const [before, after] = padsOf(domain, room);
 
   const amount = {
     ...AXIS, type: "number" as const, domain, ticks,
-    interval: 0 as const, tickFormatter: tick, padding: padding(domain, lying),
+    interval: 0 as const, tickFormatter: tick, padding: lying ? { left: before, right: after } : { bottom: before, top: after },
   };
   const group = { ...AXIS, type: "category" as const, dataKey: "name", interval: 0 as const };
   return (
@@ -60,14 +68,14 @@ export function Groups<Row extends { name: string }>({
       width={width}
       height={lying ? rows.length * (beside * (thickness + 2) + 10) + 40 : HEIGHT}
       layout={lying ? "vertical" : "horizontal"}
-      margin={{ top: 4, right: lying ? 12 : aside ? Math.max(4, label + 8 - (slot - thickness) / 2) : 4, bottom: 0, left: 0 }}
+      margin={{ top: 4, right: lying ? 12 : Math.max(4, needed + 4 - (slot + thickness) / 2), bottom: 0, left: 0 }}
       barGap={2}
       barCategoryGap={0}
     >
       <CartesianGrid stroke={brand.slate200} vertical={lying} horizontal={!lying} syncWithTicks />
       {lying ? <XAxis {...amount} height={24} /> : <XAxis {...group} height={24} interval={following ? "preserveStartEnd" : 0} />}
       {lying
-        ? <YAxis {...group} width={names} tick={<Name letters={Math.floor(names / LETTER)} />} />
+        ? <YAxis {...group} width={names} tick={<Name letters={Math.floor((names - BESIDE_NAME) / LETTER)} />} />
         : <YAxis {...amount} width={widest + 12} />}
       <ReferenceLine {...(lying ? { x: 0 } : { y: 0 })} stroke={brand.slate500} />
       <Tooltip
@@ -81,8 +89,8 @@ export function Groups<Row extends { name: string }>({
       {children({
         lying,
         thickness,
-        labels: lying || (beside > 1 ? each >= label : slot >= label),
-        aside,
+        labels: lying || (beside > 1 ? each : slot) >= needed,
+        room,
       })}
     </BarChart>
   );

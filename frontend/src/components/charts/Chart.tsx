@@ -12,13 +12,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Safe } from "@/components/ui/safe";
 import { t } from "@/language";
-import { saveFile } from "@/utils/save-file";
+import { saveCsv, saveFile } from "@/utils/save-file";
 import { Bars } from "./Bars";
 import { Swatch } from "./Groups";
 import { pictureOf } from "./picture";
 import { Points } from "./Points";
 import { Spread } from "./Spread";
-import { type Column, columnsOf, csvOf, type Drawing, legendOf, type Line, type Parts } from "./table";
+import { type Column, columnsOf, type Drawing, legendOf, type Line, type Parts } from "./table";
 
 /** A longer table is in the file only. */
 const MOST_LINES = 100;
@@ -43,7 +43,7 @@ export interface ChartProps {
 }
 
 /** An error in what it draws does not reach the rest of the page. */
-export const Chart = (props: ChartProps) => <Safe chart of={`${props.file} ${props.title}`}><Figure {...props} /></Safe>;
+export const Chart = (props: ChartProps) => <Safe chart><Figure {...props} /></Safe>;
 
 function Figure({ title, note = "", lines, drawing, panels, more = [], source = "", file }: ChartProps) {
   const body = useRef<HTMLDivElement>(null);
@@ -110,7 +110,7 @@ function Figure({ title, note = "", lines, drawing, panels, more = [], source = 
         <Button
           variant="outline"
           size="sm"
-          onClick={() => { saveFile(new Blob(["\ufeff", csvOf(lines)], { type: "text/csv" }), `${file}.csv`); }}
+          onClick={() => { saveCsv(lines, file); }}
         >
           <Download className="h-3.5 w-3.5" aria-hidden />CSV
         </Button>

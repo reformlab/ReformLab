@@ -98,33 +98,35 @@ def test_spread_inside_a_group() -> None:
     names = ("rows", "households", "p10", "p25", "p50", "p75", "p90")
     assert [owners[name] for name in names] == [3, 8, -300, -200, -50, 0, 0]
     assert [tenants[name] for name in names] == [2, 2, -20, -20, 40, 100, 100]
-    assert view.about == {"rows": 5}
+    assert view.about == {"rows": 5, "few_rows": 20}
 
 
 def test_households_by_amount() -> None:
     table = _RESULT.view("distribution").table
     held = {(row["from"], row["to"]): row["households"] for row in table.to_pylist()}
-    # Bands of 50 EUR, and one for those whose income does not change. The last one has no end
+    # Bands of 50 EUR, and one for those whose income does not change. A loss of exactly 100 EUR is with
+    # those of 100 to 150, as a gain of exactly 100 would be. The first and the last band have no end
     assert {band: count for band, count in held.items() if count} == {
-        (-300, -250): 2, (-100, -50): 2, (-50, 0): 1, (0, 0): 4, (100, None): 1,
+        (None, -300): 2, (-150, -100): 2, (-50, 0): 1, (0, 0): 4, (100, None): 1,
     }  # fmt: skip
     assert list(held) == [
-        *((low, low + 50) for low in range(-300, 0, 50)), (0, 0), (0, 50), (50, 100), (100, None),
+        (None, -300), *((low, low + 50) for low in range(-300, 0, 50)), (0, 0),
+        (0, 50), (50, 100), (100, None),
     ]  # fmt: skip
     assert sum(table["share"].to_pylist()) == pytest.approx(100)
 
     parts = _RESULT.view("distribution", ["tenure"]).table
     owners = [row["households"] for row in parts.to_pylist() if row["tenure"] == "owner"]
-    assert (sum(owners), owners[0], owners[6]) == (8, 2, 4)
+    assert (sum(owners), owners[0], owners[7]) == (8, 2, 4)
 
-    # In the bands of another run, to compare both
-    assert _RESULT.view("distribution").about["step"] == 50
-    wide = _RESULT.view("distribution", step=200).table.to_pylist()
+    # In the bands of another run, to compare both: all of them, even where nobody is
+    assert _RESULT.view("distribution").about["bands"] == (-300, 100, 50)
+    wide = _RESULT.view("distribution", bands=(-200, 400, 200)).table.to_pylist()
     assert [(row["from"], row["to"], row["households"]) for row in wide] == [
-        (None, -200, 2), (-200, 0, 3), (0, 0, 4), (0, None, 1),
+        (None, -200, 2), (-200, 0, 3), (0, 0, 4), (0, 200, 1), (200, 400, 0), (400, None, 0),
     ]  # fmt: skip
     with pytest.raises(ValueError, match="Bands of 1 euros would be too many"):
-        _RESULT.view("distribution", step=1)
+        _RESULT.view("distribution", bands=(-300, 100, 1))
 
 
 def test_nobody_whose_income_changes() -> None:
@@ -136,8 +138,9 @@ def test_nobody_whose_income_changes() -> None:
 
 def test_state_each_year() -> None:
     first, second = _RESULT.view("budget").table.to_pylist()
-    assert first == {"year": 2026, "received": 1720.0, "given_back": 1000.0, "change": 720.0}
-    assert second == {"year": 2027, "received": 3440.0, "given_back": 1000.0, "change": 2440.0}
+    none = {"given_back": -1000.0, "already_paid": 0.0}
+    assert first == {"year": 2026, "received": 1720.0, **none, "change": 720.0}
+    assert second == {"year": 2027, "received": 3440.0, **none, "change": 2440.0}
 
 
 def test_every_line_is_a_point_when_there_are_few() -> None:
@@ -145,7 +148,7 @@ def test_every_line_is_a_point_when_there_are_few() -> None:
     assert view.table["effect"].to_pylist() == [100, -20, -300, 0, -100]
     assert view.table["sorted_by"].to_pylist() == _LINES["income"]
     assert view.table["households"].to_pylist() == _LINES["household_weight"]
-    assert view.about == {"rows": 5, "outside": 0}
+    assert view.about == {"rows": 5, "outside": 0, "colours": ["owner", "tenant"]}
 
 
 def _many() -> pa.Table:
@@ -188,16 +191,71 @@ def test_a_colour_for_the_values_that_most_households_have() -> None:
     weights = np.asarray(population["household_weight"])
     most = sorted(range(8), key=lambda n: -weights[children == n].sum())
 
+    colours = {"colours": most[:4], "put_together": 4}
     view = result.view("means", ["decile", "children"])
-    assert view.about == {"put_together": 4}
+    assert view.about.items() >= colours.items()
     assert set(view.table["children"].to_pylist()) == {*map(str, most[:4]), OTHERS}
     assert sum(view.table["households"].to_pylist()) == pytest.approx(weights.sum(), rel=1e-4)
-    for name, colours in (("spread", 5), ("points", 4)):
+    # The same ones in every view, and in every year
+    for name in ("spread", "distribution", "points"):
         by = ["decile", "children"] if name == "spread" else ["children"]
-        assert len(set(result.view(name, by).table["children"].to_pylist())) == colours
+        assert result.view(name, by).about.items() >= colours.items()
     # The first dimension keeps all its values, and years or tenths are shown, never put together
-    assert result.view("means", ["children", "decile"]).about == {"shown": [1, 5, 10]}
+    tenths = result.view("means", ["children", "decile"])
+    assert tenths.about["shown"] == tenths.about["colours"] == [1, 5, 10]
     assert result.view("means", ["children"]).table.num_rows == 8
+
+
+def test_a_tax_given_back_in_full_has_no_mean_effect() -> None:
+    """What each household pays has cents, and the sum of the effects is not exactly zero for a computer."""
+    population = _many()
+    weights, tax = np.asarray(population["household_weight"]), 0.0123 * np.asarray(population["income"])
+    given = np.average(tax, weights=weights)
+    income = np.asarray(population["income"])
+    years = (2026, 2027, 2028)
+    panel = pa.concat_tables(
+        pa.table(
+            {
+                "household_id": population["household_id"],
+                "income": income,
+                "disposable_income": income - times * tax + times * given,
+                "year": [year] * len(tax),
+            }
+        )
+        for times, year in enumerate(years, start=1)
+    )
+    table = PanelOutput(describe_households(panel, population)[0])
+    result = SimulationResult(True, "tax", {}, table, _MANIFEST)
+    residue = (panel["disposable_income"].to_numpy() - np.tile(income, 3))[: len(tax)] @ weights
+    assert residue != 0  # else this test proves nothing
+
+    by_year = result.view("means").table
+    assert by_year["mean_effect"].to_pylist() == by_year["share_of_income"].to_pylist() == [0, 0, 0]
+    assert result.view("budget").table["change"].to_pylist() == [0, 0, 0]
+    assert all(row["losers"] > 0 for row in by_year.to_pylist())
+
+
+def test_the_column_whose_groups_are_furthest_apart() -> None:
+    """Tenants pay 1% of their income, owners nothing: they are further apart than the tenths."""
+    population = _many()
+    rng = np.random.default_rng(2)
+    owns = rng.random(population.num_rows) < 0.5
+    size = np.where(np.arange(population.num_rows) < 10, "a few", "all others")
+    population = population.append_column("owns", pa.array(owns)).append_column("size", pa.array(size))
+    # Ten rows pay much more, by chance: they do not count
+    tax = np.where(owns, 0, 300) + np.where(size == "a few", 5_000, 0)
+    result = _result(population, tax)
+    about = result.view("means", ["decile"]).about["further_apart"]
+    assert (about["column"], about["lowest"], about["highest"]) == (
+        "owns", pytest.approx(-200, abs=5), pytest.approx(100, abs=5),
+    )  # fmt: skip
+    # From the groups that a run kept, the same; and nothing to say when the tenths are the furthest apart
+    assert result.panel_output is not None
+    groups = group_households(result.panel_output.table, ["owns", "size"])
+    small = SimulationResult(True, "tax", {}, None, _MANIFEST, groups)
+    assert small.view("means", ["decile"]).about["further_apart"] == pytest.approx(about)
+    richest = _result(population, 0.05 * np.asarray(population["income"]))
+    assert "further_apart" not in richest.view("means", ["decile"]).about
 
 
 def test_a_run_that_kept_its_groups_gives_its_means_and_says_why_not_the_rest() -> None:

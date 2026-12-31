@@ -39,7 +39,7 @@ export function ResultsStageScreen() {
           {run.status !== "completed" ? (
             <p className="text-sm text-slate-700">{t.results.notFinished}</p>
           ) : run.data_available ? (
-            <Safe of={run.run_id}>
+            <Safe>
               <RunEffects
                 runId={run.run_id}
                 policies={run.policies}
@@ -64,7 +64,7 @@ export function ResultsStageScreen() {
 
       <RunsList shownId={run?.run_id ?? null} compared={comparedIds} onCompare={setComparedIds} />
       {compared.length > 1 ? (
-        <Safe of={comparedIds.join(" ")}>
+        <Safe>
           <RunsCompared
             runs={compared.map((one, i) => ({
               id: one.run_id, label: titles[i], computed: computedText(one, templates), values: computedValues(one, templates),

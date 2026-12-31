@@ -75,8 +75,12 @@ def test_each_view_of_a_run_checked_by_hand(api: TestClient) -> None:
     assert points["data"]["household_id"] == ["a", "b", "c", "d"]
     assert points["metadata"]["rows"] == 4 and "drawn" not in points["metadata"]
     state = _view(api, run_id, "budget")["data"]
-    assert state["received"] == pytest.approx([3000, 6000]) == state["given_back"]
-    assert state["change"] == pytest.approx([0, 0], abs=1e-6)
+    assert state["received"] == pytest.approx([3000, 6000])
+    assert state["given_back"] == pytest.approx([-3000, -6000])
+    assert state["already_paid"] == state["change"] == [0, 0]
+    # Given back in full: no mean effect, to the last digit
+    by_year = _view(api, run_id, "means", by=["year"])["data"]
+    assert by_year["mean_effect"] == by_year["share_of_income"] == [0, 0]
 
 
 def test_a_view_that_cannot_be_drawn_says_why_and_what_to_do(api: TestClient) -> None:
@@ -116,8 +120,12 @@ def _rounded(answer: Any) -> Any:
 
 
 def test_the_screen_draws_what_the_server_answers(api: TestClient) -> None:
-    """``run-1`` kept every household, ``run-2`` only its groups."""
-    runs = {"run-1": _run(api), "run-2": _run(api, keep="groups")}
+    """``run-1`` kept every household, ``run-2`` only its groups, ``run-3`` gives nothing back."""
+    runs = {
+        "run-1": _run(api),
+        "run-2": _run(api, keep="groups"),
+        "run-3": _run(api, template_name="carbon-tax-flat-no-redistribution"),
+    }
     recorded = json.loads(_RECORDED.read_text(encoding="utf-8"))
     answers = []
     for one in recorded:

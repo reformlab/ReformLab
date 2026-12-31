@@ -15,8 +15,8 @@ export function Points({ lines, panels, drawing, width }: ChartOf<"points">) {
   const everyone = panels.flat();
   // The line of equal amounts is only right when both axes hold the same amounts
   const amounts = (...keys: string[]) => everyone.flatMap((line) => keys.map((key) => line[key] as number));
-  const across = scaleOf(amounts(x.key, ...(equal ? [y.key] : [])), width < 500 ? 3 : 5);
-  const up = scaleOf(amounts(y.key, ...(equal ? [x.key] : [])));
+  const across = scaleOf(amounts(x.key, ...(equal ? [y.key] : [])), x.text, width < 500 ? 3 : 5);
+  const up = scaleOf(amounts(y.key, ...(equal ? [x.key] : [])), y.text);
   const weights = size ? everyone.map((line) => line[size.key] as number) : [1];
   const largest = weights.reduce((most, weight) => Math.max(most, weight), 0);
   // The largest first, so that they do not hide the others

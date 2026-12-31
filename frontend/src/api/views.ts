@@ -6,13 +6,15 @@ import type { Value } from "@/components/charts/table";
 import { apiFetch } from "./client";
 import type { AboutRun } from "./types";
 
+/** The amounts between which a distribution counts: the lowest limit, the highest, and what separates two of them. */
+type Bands = [low: number, high: number, step: number];
+
 /** `by` takes `year`, `decile` and columns of the population: two at most, the second one for the colours. */
 export interface ViewRequest {
   view: "means" | "spread" | "distribution" | "points" | "budget";
   by: string[];
   year: number;
-  /** Width in euros of the bands of a distribution. Default: the server chooses a round one. */
-  step?: number;
+  bands?: Bands;
 }
 
 export interface ViewResponse {
@@ -28,7 +30,13 @@ export interface ViewResponse {
     drawn?: number;
     /** Share in % of the households that are out of the frame. */
     outside?: number;
-    step?: number | null;
+    bands?: Bands | null;
+    /** The values that have a colour, the same in all the views of the run. */
+    colours?: Value[];
+    /** A group of fewer rows says little. */
+    few_rows?: number;
+    /** The column whose groups differ more than the tenths do, and their lowest and highest mean effects. */
+    further_apart?: { column: string; lowest: number; highest: number };
   };
 }
 
@@ -40,13 +48,16 @@ async function getView(runId: string, request: ViewRequest): Promise<ViewRespons
 }
 
 /**
- * The same view of several runs. Bands of amounts only compare when they are as wide: all take the widest ones.
+ * The same view of several runs. Bands of amounts only compare when they are the same: they hold all the runs.
  * A refusal is the `cause` of the error, whose message is the run that it is about.
  */
 export async function getViews(runIds: string[], request: ViewRequest): Promise<ViewResponse[]> {
   const ask = (asked: ViewRequest) => Promise.all(runIds.map((id) =>
     getView(id, asked).catch((cause: unknown) => { throw new Error(id, { cause }); })));
   const views = await ask(request);
-  const steps = views.flatMap(({ metadata }) => metadata.step ?? []);
-  return new Set(steps).size > 1 ? ask({ ...request, step: Math.max(...steps) }) : views;
+  const known = views.flatMap(({ metadata }) => (metadata.bands ? [metadata.bands] : []));
+  if (known.length === 0 || new Set(views.map(({ metadata }) => String(metadata.bands))).size === 1) return views;
+  const step = Math.max(...known.map((bands) => bands[2]));
+  const [low, high] = [Math.min(...known.map((bands) => bands[0])), Math.max(...known.map((bands) => bands[1]))];
+  return ask({ ...request, bands: [Math.floor(low / step) * step, Math.ceil(high / step) * step, step] });
 }
