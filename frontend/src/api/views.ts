@@ -33,10 +33,11 @@ export interface ViewResponse {
     bands?: Bands | null;
     /** The values that have a colour, the same in all the views of the run. */
     colours?: Value[];
-    /** A group of fewer rows says little. */
+    /** A group of fewer rows says little, unless each row is the average of many households. */
     few_rows?: number;
-    /** The column whose groups differ more than the tenths do, and their lowest and highest mean effects. */
-    further_apart?: { column: string; lowest: number; highest: number };
+    averages?: boolean;
+    /** The column on which the effect depends more than on the tenth, and the lowest and highest means of its groups. */
+    depends_more_on?: { column: string; lowest: number; highest: number };
   };
 }
 

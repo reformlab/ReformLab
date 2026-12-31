@@ -749,6 +749,7 @@
       }
     }
   },
+  "averages": false,
   "output": {
     "file": "data.parquet",
     "sha256": "49c45bc1c903e44cfe16c6b541292a884ba5dcd8c6dd103d5bb19763fb39bb6a",
