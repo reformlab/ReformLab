@@ -15,24 +15,29 @@ Un choix « Regarder », dans l'ordre où les questions viennent. Le titre du gr
 | Effet en euros | Qui gagne et qui perd, en moyenne ? | Barres autour de zéro, avec la fourchette | `means` |
 | Gagnants et perdants | Combien gagnent, combien perdent ? | Barres empilées sur 100 % | `means` |
 | Effet en part du revenu | L'effet est-il important par rapport au revenu ? | Barres autour de zéro | `means` |
-| Dispersion | Dans un même groupe, l'effet est-il le même pour tous ? | Trait de 80 % des ménages, rectangle de 50 %, médiane | `spread` |
+| Dispersion | Dans un même groupe, l'effet est-il le même pour tous ? | Trait d'au moins 80 % des ménages, rectangle de 50 %, médiane | `spread` |
 | Répartition des montants | Combien gagnent ou perdent chaque montant ? | Une barre couchée par tranche de montant | `distribution` |
 | Un point par ligne | À niveau de vie égal, l'effet est-il le même ? | Nuage de points, taille selon le poids | `points` |
-| Budget de l'État | Que reçoit l'État, et que gagne-t-il ou perd-il ? | Barres groupées par année | `budget` |
+| Budget de l'État | Que reçoit l'État, et que gagne-t-il ou perd-il ? | Payé, rendu, déjà payé, et la variation, qui est leur somme | `budget` |
 
 **« Par »** : dixième, année, puis chaque colonne de la population. **« Puis par »** croise avec une seconde dimension : barres groupées, ou rectangles côte à côte. L'année et le croisement sont donc des choix, pas des graphiques de plus. Pour la répartition des montants et le nuage, une colonne donne la couleur.
 
 **Une réforme de l'impôt sur le revenu** : les mêmes vues, qui parlent de foyers fiscaux. Elle ne porte que sur une année : « Par année » n'est alors pas proposé.
 
-**Plusieurs simulations** : les mêmes vues. Sans second groupe, une couleur par simulation sur le même graphique. Avec un second groupe, et pour le nuage, la répartition et l'État, un graphique par simulation, à la même échelle et avec les mêmes tranches. Pour les gagnants et perdants, les barres montrent alors la part de ceux qui perdent, et le tableau donne le reste.
+**Plusieurs simulations** : les mêmes vues. Sans second groupe, une couleur par simulation sur le même graphique. Avec un second groupe, et pour le nuage, la répartition et l'État, un graphique par simulation, à la même échelle et avec les mêmes tranches. Avant le graphique, l'effet sur le premier dixième est à côté de ce que chaque simulation coûte à l'État. Pour les gagnants et perdants, les barres montrent alors la part de ceux qui perdent, et le tableau donne le reste.
 
 ## Règles
 
 - Le serveur calcule, l'écran dessine. Une vue est une table plate, `indicators/views.py`. La table du graphique, son CSV et ses barres sont la même table.
 - Trois formes, trois composants, dans `components/charts/` : `Bars` (simples, groupées, empilées, groupées et empilées, debout ou couchées), `Spread` et `Points`. Un cadre commun, `Chart`, porte le titre, la légende, la table et les téléchargements. Les graphiques d'une population et ceux des décisions les utilisent aussi.
-- Au plus cinq couleurs, quatre dans le nuage. Une colonne qui a plus de valeurs garde celles qui comptent le plus de ménages ; le serveur réunit les autres. Des nombres, comme celui des voitures, ont cinq nuances d'un même bleu.
+- Au plus cinq couleurs. Une colonne qui a plus de valeurs garde les quatre qui comptent le plus de ménages dans toute la simulation, et le serveur réunit les autres, en gris. Il donne cette liste (`colours`) avec chaque vue : une valeur garde sa couleur d'une vue à l'autre, même quand une autre manque. Des nombres, comme celui des voitures, sont rangés et ont cinq nuances d'un même bleu.
 - Gains en vert foncé, pertes en orange : le vert et le rouge d'avant se confondent pour un daltonien (écart de 4 sur une échelle où il en faut 8). Les couleurs voisines alternent foncé et clair, et la légende suit l'ordre des barres : cela reste lisible en noir et blanc.
-- Le montant est écrit au bout de la barre quand il y a la place. Zéro est toujours visible. Les flèches du clavier parcourent les barres.
+- Le montant est écrit au bout de la barre quand il y a la place, et la fourchette est un trait le long de la barre : on lit les deux. Zéro est toujours visible, et l'axe ne s'étire jamais sur des montants qui s'écriraient tous zéro. Les flèches du clavier parcourent les barres.
+- Une moyenne de moins d'un centime est un reste d'arrondi : elle vaut zéro, comme pour les gagnants (`changes` de `groups.py`, seule fonction qui les calcule).
+- Une tranche de montants contient sa borne la plus proche de zéro : 50 € est dans « 50 € à moins de 100 € », pour un gain comme pour une perte. Plusieurs simulations ont les mêmes tranches, dans le même ordre.
+- Un groupe de moins de 20 lignes de la population est fragile : une phrase le dit, et le tableau donne le nombre de lignes. Ce seuil est celui sous lequel Eurostat ne publie pas un chiffre de l'enquête sur les revenus (métadonnées de EU-SILC, 7.2).
+- Sous l'effet par dixième, une ligne nomme la colonne de la population dont les groupes s'écartent plus que les dixièmes, et un lien l'ouvre. Le serveur la cherche parmi les moyennes des groupes de 20 lignes ou plus.
+- Le choix de la vue reste quand on ouvre une autre simulation.
 - Le nuage montre au plus 2 000 points. Au-delà, le serveur les prend à intervalles réguliers le long des ménages classés : toujours les mêmes, chacun pour autant de ménages. Le graphique le dit.
 - Tant que la réponse suivante n'est pas là, le graphique garde celle qu'il a, et ne lit qu'elle. Une erreur dans un graphique reste dans ce graphique, et une erreur dans une partie de la page reste dans cette partie (`Safe`).
 - Une vue impossible dit pourquoi et quoi faire. Une simulation qui n'a gardé que ses groupes ne donne ni dispersion, ni répartition, ni nuage.
