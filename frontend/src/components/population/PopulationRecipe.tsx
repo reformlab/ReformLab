@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** How a population was made: its checks against published figures, assumptions, steps and sources. */
+/** How a population was made: its checks against other figures, assumptions, steps and sources. */
 
 import type { ReactNode } from "react";
 
@@ -22,7 +22,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Check({ check }: { check: RecipeCheck }) {
-  const { name, obtained, published, unit, source, tolerance, passed, explanation } = check;
+  const { name, obtained, published, ours, unit, source, tolerance, passed, explanation } = check;
   const gap = published === 0 ? null : obtained / published - 1;
   // One decimal more than the published figure: rounded alike, 1.88 against 2.1 would hide the gap
   const decimals = Math.min((String(published).split(".")[1]?.length ?? 0) + 1, 4);
@@ -31,7 +31,10 @@ function Check({ check }: { check: RecipeCheck }) {
       <tr className="border-t border-slate-100 align-top">
         <td className="py-2 pr-4 text-slate-800">{say(name)}</td>
         <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">{formatNumber(obtained, { decimals })}</td>
-        <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">{formatExact(published)}</td>
+        <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">
+          {formatExact(published)}
+          {ours ? <span className="block text-slate-600">{t.recipe.ours}</span> : null}
+        </td>
         <td className="whitespace-nowrap py-2 pr-4">{say(unit)}</td>
         <td className="whitespace-nowrap py-2 pr-4 text-right tabular-nums">
           {gap === null ? "" : `${gap > 0 ? "+" : ""}${formatPercent(gap, { decimals: 1 })}`}
@@ -117,7 +120,7 @@ export function PopulationRecipe({ population }: { population: PopulationDetail 
                   <tr className="text-left text-slate-600">
                     <th className="pb-1 pr-4 font-medium">{t.recipe.figure}</th>
                     <th className="pb-1 pr-4 text-right font-medium">{t.recipe.obtained}</th>
-                    <th className="pb-1 pr-4 text-right font-medium">{t.recipe.published}</th>
+                    <th className="pb-1 pr-4 text-right font-medium">{t.recipe.comparedWith}</th>
                     <th className="pb-1 pr-4 font-medium">{t.recipe.unit}</th>
                     <th className="pb-1 pr-4 text-right font-medium">{t.recipe.gap}</th>
                     <th className="pb-1 pr-4 text-right font-medium">{t.recipe.accepted}</th>

@@ -364,8 +364,9 @@ async def explain_run(run_id: str) -> Answer:
         **run.about,
         "range": causes_of_range(run),
         "assumptions": assumptions,
-        "published_figures": [
-            {key: check.get(key) for key in ("name", "obtained", "published", "unit", "source", "passed")}
+        "checks": [
+            {key: check[key] for key in ("name", "obtained", "unit", "source", "passed")}
+            | {"our_other_calculation" if check.get("ours") else "published": check["published"]}
             for check in recipe.get("checks", [])
         ],
         "sources": {one["id"]: [one["title"], one["url"]] for one in recipe.get("sources", [])},

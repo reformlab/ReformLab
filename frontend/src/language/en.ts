@@ -90,7 +90,7 @@ export const en = {
   },
 
   welcome: {
-    title: "ReformLab estimates who gains and who loses with a carbon tax or a reform of the income tax in France, and how sure these figures are.",
+    title: "ReformLab estimates who gains and who loses with a carbon tax, an energy voucher or a reform of the income tax in France, and how sure these figures are.",
     example: (name: string) => `${name}. Everything is chosen: you only have to run it.`,
     start: "Start with my own policy",
     startText: "Choose a policy and its values, then a population, then run it.",
@@ -326,13 +326,14 @@ export const en = {
 
   recipe: {
     uploaded: "This is a file that you sent. ReformLab checked its format. It does not know where its figures come from.",
-    checks: "Checks against published figures",
+    checks: "Checks against other figures",
     noChecks: "This population has not been compared with a published figure.",
     pass: (passed: number, total: number) => `${passed} of ${total} pass.`,
     doNotRely: "Do not rely on this population for the figures that fail.",
     figure: "Figure",
     obtained: "This population",
-    published: "Published",
+    comparedWith: "Compared with",
+    ours: "our calculation",
     unit: "Unit",
     gap: "Gap",
     accepted: "Accepted",
@@ -571,7 +572,9 @@ export const en = {
     haveRight: "Entitled to the voucher",
     lose: "Lose income",
     knownErrors: "Known errors on the energy voucher, explained in step 2 under Sources and checks:",
-    knownError: (name: string, ours: string, published: string, unit: string) => `${name}: ${ours} here, ${published} published (${unit})`,
+    knownError: (name: string, here: string, other: string, unit: string) => `${name}: ${here} here, ${other} (${unit})`,
+    published: (figure: string) => `${figure} published`,
+    calculated: (figure: string) => `${figure} in another calculation of ours`,
   },
 
   /** What the results of a reform of the income tax say. */
@@ -677,7 +680,7 @@ export const en = {
     welcome: {
       summary: "A study takes four steps, in the panel on the left. You can go back to any of them.",
       tips: [
-        "Policy: the carbon taxes or the reform of the income tax to simulate, and their values",
+        "Policy: the carbon taxes, the energy voucher or the reform of the income tax to simulate, and their values",
         "Population: the households or tax households they apply to",
         "Run: the years, and what the effects are compared with",
         "Results: who pays, who gains, and the range of the figures",
@@ -708,7 +711,7 @@ export const en = {
       ],
       words: [
         { word: "Row", meaning: "One row can stand for many households, or tax households, that are alike. Its weight (household_weight) says how many." },
-        { word: "Check", meaning: "A total computed on the population, next to the figure that a public institution published. It fails when the gap is larger than the tolerance." },
+        { word: "Check", meaning: "A total computed on the population, next to the figure that a public institution published, or that we calculated another way: it is then marked 'our calculation'. It fails when the gap is larger than the tolerance." },
       ],
     } as HelpEntry,
     run: {

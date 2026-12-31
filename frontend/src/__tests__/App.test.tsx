@@ -37,7 +37,7 @@ it("a newcomer logs in, reads what the tool does, runs the example and reads who
   render(<AppProvider><App /></AppProvider>);
   await userEvent.type(screen.getByLabelText("Password"), "secret");
   await click(/enter/i);
-  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/who gains and who loses with a carbon tax or a reform of the income tax/);
+  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/who gains and who loses with a carbon tax, an energy voucher or a reform of the income tax/);
 
   await click("Try the example");
   expect(screen.getByRole("note")).toHaveTextContent(t.example.note);

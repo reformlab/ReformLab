@@ -88,10 +88,14 @@ interface Line {
   label: string;
   column: RangeColumn;
   format: (value: number) => string;
+  /** For a run minus another one, when `format` leaves out a plus sign. */
+  difference?: (value: number) => string;
 }
 
 /** The types of policy that at least one of the runs has. */
 const typesOf = (runs: LoadedRun[]): string[] => [...new Set(runs.flatMap((run) => run.effects.metadata.policy_types))];
+
+const signedCount = (value: number): string => `${value > 0 ? "+" : ""}${formatCount(value)}`;
 
 /** What several runs start from, with the policies of all of them. */
 function ofAll(runs: LoadedRun[], current_law_rate: number | null): Parameters<typeof startingPoint>[0] {
@@ -108,12 +112,15 @@ function linesFor(runs: LoadedRun[]): Line[] {
   const reform = metadata.compared_with === "tax_law";
   const { tax, voucher } = kindsOf(typesOf(runs));
   const budget: Line = reform
-    ? { label: t.taxReform.costOrGain, column: "cost", format: formatTotal }
+    ? { label: t.taxReform.costOrGain, column: "cost", format: formatTotal, difference: signedTotal }
     : { label: t.effects.budget, column: "budget", format: signedTotal };
   return [
-    ...(tax && !reform ? [{ label: t.effects.tax, column: "revenue" as const, format: formatTotal }] : []),
+    ...(tax && !reform ? [{ label: t.effects.tax, column: "revenue" as const, format: formatTotal, difference: signedTotal }] : []),
     ...(runs.every((run) => run.effects.metadata.weighted) ? [budget] : []),
-    ...(voucher ? [{ label: t.voucher.entitled, column: "entitled_households" as const, format: formatCount }] : []),
+    ...(voucher ? [
+      { label: t.voucher.cost, column: "spending" as const, format: formatTotal, difference: signedTotal },
+      { label: t.voucher.entitled, column: "entitled_households" as const, format: formatCount, difference: signedCount },
+    ] : []),
     { label: textsOf(metadata.unit).comparison.everyone, column: "mean_effect_d0", format: signed },
     ...TENTHS.map((tenth): Line => ({
       label: t.effects.oneTenth(tenth, tenth === 1 ? lowest : tenth === 10 ? highest : null),
@@ -287,7 +294,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
             </tr>
           </thead>
           <tbody>
-            {linesFor(loaded).map(({ label, column, format }) => (
+            {linesFor(loaded).map(({ label, column, format, difference = format }) => (
               <tr key={column} className="border-t border-slate-100 align-top">
                 <td className="py-1 text-left text-slate-700">{label}</td>
                 {loaded.map((run) => (
@@ -299,8 +306,8 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
                     <Cell
                       key={run.id}
                       value={value === null || before === null ? null : value - before}
-                      format={format}
-                      range={rangeText(rangeOfDifference(run.sensitivity, reference.sensitivity, column, year), format)}
+                      format={difference}
+                      range={rangeText(rangeOfDifference(run.sensitivity, reference.sensitivity, column, year), difference)}
                     />
                   );
                 })}

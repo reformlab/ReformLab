@@ -74,6 +74,7 @@ export function sensitivityOf({ years = [2026], population = "fr-deciles-2017", 
       source: pick([text("population file"), text("S1")]),
       revenue: pick([revenue.central, revenue.survey]),
       budget: pick([budgetOf(effects.central), budgetOf(effects.survey)]),
+      spending: pick([null, null]),
       entitled_households: pick([null, null]),
       // The server gives every tenth, with 0 for those without households.
       ...Object.fromEntries([2, 3, 4, 5, 6, 7, 8, 9].map((tenth) => [`mean_effect_d${tenth}`, both.map(() => 0)])),

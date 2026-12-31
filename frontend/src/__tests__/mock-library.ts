@@ -53,7 +53,7 @@ export function mockPopulationDetail(overrides: Partial<PopulationDetail> = {}):
     ],
     checks: [
       { name: text("Tax on fuel"), obtained: 2.9021, published: 3.13, unit: text("bn EUR a year"), source: text("S1, table 3"), tolerance: 0.1, passed: true, explanation: null },
-      { name: text("Tax at home"), obtained: 1.8848, published: 2.1, unit: text("bn EUR a year"), source: text("S1, part 2"), tolerance: 0.1, passed: false, explanation: text("Not explained.") },
+      { name: text("Tax at home"), obtained: 1.8848, published: 2.1, unit: text("bn EUR a year"), source: text("S1, part 2"), tolerance: 0.1, passed: false, explanation: text("Not explained."), ours: true },
     ],
     values: {},
     ...overrides,

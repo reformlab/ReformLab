@@ -122,7 +122,9 @@ def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> Non
 
     read = ask("read_run", run_id=alone["run_id"], group_by=["decile", "heating"])
     everyone = read["all_households"]["2026"]
-    assert everyone["spending"] == 2 * 765 - 1  # every voucher, and not only what the policy adds
+    spending, lowest, highest = everyone["spending"]
+    assert spending == 2 * 765 - 1  # every voucher, and not only what the policy adds
+    assert lowest == pytest.approx(2 * 656, abs=2) and highest == pytest.approx(2 * 816, abs=2)
     assert everyone["revenue"] is None  # no policy of the run is a tax
     entitled = [group["entitled"] for group in read["groups"]["results"].values()]
     assert sum(entitled) == pytest.approx(5_115_368, abs=30)
@@ -130,6 +132,10 @@ def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> Non
     assert "The State sent 4.2 million vouchers in 2025" in limits
     assert "do not conclude on who is entitled to it in these groups" in limits
     assert "73.4 here, 59.9 published" in limits
+    assert "28.6 here, 24.6 in another calculation of ours" in limits
+    for check in ask("explain_run", run_id=alone["run_id"])["checks"]:
+        ours = "our calculation" in check["source"]
+        assert ("our_other_calculation" in check, "published" in check) == (ours, not ours)
 
     tax = ask("simulate", **_STUDY)
     assert "entitled" not in tax["runs"][0]

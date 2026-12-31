@@ -529,6 +529,7 @@ class RecipeCheck(BaseModel):
     passed: bool
     explanation: Text | None = None
     policy: str = ""  # the type of the only policy that this check is about
+    ours: bool = False  # ``published`` is then our own calculation: nobody published it
 
 
 class PopulationDetailResponse(PopulationLibraryItem):

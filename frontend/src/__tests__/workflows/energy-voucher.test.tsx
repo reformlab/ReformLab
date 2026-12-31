@@ -46,12 +46,14 @@ it("a user doubles the voucher and reads who is entitled, what it costs, and wha
   const said = screen.getByRole("main");
   expect(said).toHaveTextContent("On average in 2026, tenths 1 to 4 gain income.");
   expect(said).toHaveTextContent("Compared with today's law, the same in every year simulated: the energy voucher of 2025. The policies replace it.");
-  expect(said).toHaveTextContent("Cost of the vouchers€1.5 bn");
+  expect(said).toHaveTextContent("Cost of the vouchers€1.5 bnfrom €1.3 bn to €1.6 bn");
   expect(said).toHaveTextContent("Change in the State budget-€765 M");
   expect(said).toHaveTextContent("Households entitled to the voucher5.1 million");
   expect(said).toHaveTextContent("Not verified: ReformLab has no official costing to compare this result with.");
   expect(said).toHaveTextContent("The State sent 4.2 million vouchers in 2025, for 632 million EUR");
   expect(said).toHaveTextContent("Households of tenth 2 entitled to the energy voucher in 2021: 73.4 here, 59.9 published");
+  expect(said).toHaveTextContent("every voucher doubled: 28.6 here, 24.6 in another calculation of ours");
+  expect(said).not.toHaveTextContent("24.6 published");
   // Who is entitled and who loses, that an average hides
   await userEvent.click(screen.getByText("Figures by tenth"));
   const shares = within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(0, 4).map((row) =>

@@ -105,6 +105,8 @@ export interface EffectsResponse {
     energy_voucher: {
       take_up: { text: Text; source: string };
       failed_checks: RecipeCheck[];
+      /** What a move of a ceiling is worth on this population. Null when the policies move none. */
+      precision: Text | null;
     } | null;
     /** What the State expected the policy to cost, in EUR, and how far from it this run is. Null when no figure is known. */
     official_cost: { amount: number; gap: number; source: string } | null;
@@ -178,6 +180,8 @@ export interface SensitivityResponse {
     source: Text[];
     revenue: number[];
     budget: number[];
+    /** What the policies give to households. */
+    spending: (number | null)[];
     entitled_households: (number | null)[];
   } & Record<`mean_effect_d${number}`, number[]>;
   metadata: { population_id: string | null };
@@ -423,6 +427,8 @@ export interface RecipeCheck {
   name: Text;
   obtained: number;
   published: number;
+  /** Nobody published the figure to compare with: we calculated it. */
+  ours?: boolean;
   unit: Text;
   source: Text;
   /** Largest gap accepted, as a share of the published figure. */

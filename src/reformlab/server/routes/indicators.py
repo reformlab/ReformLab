@@ -32,7 +32,7 @@ from reformlab.server.models import (
     IndicatorRequest,
     IndicatorResponse,
 )
-from reformlab.templates.energy_voucher import POPULATION, TAKE_UP, TAKE_UP_SOURCE
+from reformlab.templates.energy_voucher import POPULATION, TAKE_UP, TAKE_UP_SOURCE, scale
 from reformlab.text import Refusal, Text, said
 
 if TYPE_CHECKING:
@@ -135,7 +135,7 @@ def compute_effects(
             "current_law_rate": law_rate,
             "investment_decisions": recorded_investment(result.manifest.assumptions) is not None,
             "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
-            "energy_voucher": _about_vouchers(about) if "entitled" in rows[0] else None,
+            "energy_voucher": _about_vouchers(about, metadata) if "entitled" in rows[0] else None,
         },
         warnings=_not_by(about, body.group_by) if "entitled" in rows[0] else [],
     )
@@ -157,11 +157,21 @@ def _official_cost(metadata: ResultMetadata, cost: float) -> dict[str, Any] | No
     return {"amount": official.amount, "gap": cost / official.amount - 1, "source": official.source}
 
 
-def _about_vouchers(recipe: dict[str, Any]) -> dict[str, Any]:
-    """Return what must be read next to the vouchers of a run: who gets one, and what is known to be wrong."""
+def _about_vouchers(recipe: dict[str, Any], run: ResultMetadata) -> dict[str, Any]:
+    """Return what must be read next to the vouchers of a run: who gets one, and what is known to be wrong.
+
+    And what a move of a ceiling is worth, when the run moves one.
+    """
+    law = scale({})
+    moved = any(
+        name.startswith("ceiling") and value != law.get(name)
+        for policy in run.policies
+        for name, value in policy["parameters"].get("changes", {}).items()
+    )
     checks = [check for check in recipe.get("checks", []) if check.get("policy") == "energy_voucher"]
     return {
         "take_up": {"text": TAKE_UP, "source": TAKE_UP_SOURCE},
+        "precision": recipe.get("energy_voucher", {}).get("precision") if moved else None,
         "failed_checks": [check for check in checks if not check["passed"]],
     }
 

@@ -74,7 +74,7 @@ export const fr: Texts = {
   },
 
   welcome: {
-    title: "ReformLab estime qui gagne et qui perd avec une taxe carbone ou une réforme de l'impôt sur le revenu en France, et à quel point ces chiffres sont sûrs.",
+    title: "ReformLab estime qui gagne et qui perd avec une taxe carbone, un chèque énergie ou une réforme de l'impôt sur le revenu en France, et à quel point ces chiffres sont sûrs.",
     example: (name) => `${name}. Tout est déjà choisi : il ne reste qu'à lancer la simulation.`,
     start: "Partir de ma propre politique",
     startText: "Choisissez une politique et ses valeurs, puis une population, et lancez la simulation.",
@@ -308,13 +308,14 @@ export const fr: Texts = {
 
   recipe: {
     uploaded: "Ce fichier a été envoyé par un utilisateur. ReformLab a vérifié son format, mais ne sait pas d'où viennent ses chiffres.",
-    checks: "Comparaison avec les chiffres publiés",
+    checks: "Comparaison avec d'autres chiffres",
     noChecks: "Cette population n'a été comparée à aucun chiffre publié.",
     pass: (passed, total) => `${passed} vérifications réussies sur ${total}.`,
     doNotRely: "N'utilisez pas cette population pour les chiffres dont la vérification échoue.",
     figure: "Chiffre",
     obtained: "Cette population",
-    published: "Publié",
+    comparedWith: "Comparé à",
+    ours: "notre calcul",
     unit: "Unité",
     gap: "Écart",
     accepted: "Accepté",
@@ -546,7 +547,9 @@ export const fr: Texts = {
     haveRight: "Ont droit au chèque",
     lose: "Perdent du revenu",
     knownErrors: "Erreurs connues sur le chèque énergie, expliquées à l'étape 2, sous « Sources et vérifications » :",
-    knownError: (name, ours, published, unit) => `${name} : ${ours} ici, ${published} publié (${unit})`,
+    knownError: (name, here, other, unit) => `${name} : ${here} ici, ${other} (${unit})`,
+    published: (figure) => `${figure} publié`,
+    calculated: (figure) => `${figure} selon un autre de nos calculs`,
   },
 
   taxReform: {
@@ -648,7 +651,7 @@ export const fr: Texts = {
     welcome: {
       summary: "Une étude se fait en quatre étapes, dans le panneau de gauche. Vous pouvez revenir à chacune.",
       tips: [
-        "Politique : les taxes carbone ou la réforme de l'impôt sur le revenu à simuler, et leurs valeurs",
+        "Politique : les taxes carbone, le chèque énergie ou la réforme de l'impôt sur le revenu à simuler, et leurs valeurs",
         "Population : les ménages ou les foyers fiscaux auxquels elles s'appliquent",
         "Simulation : les années, et la situation à laquelle on compare",
         "Résultats : qui paie, qui gagne, et la fourchette des chiffres",
@@ -679,7 +682,7 @@ export const fr: Texts = {
       ],
       words: [
         { word: "Ligne", meaning: "Une ligne peut représenter de nombreux ménages ou foyers fiscaux semblables. Son poids (household_weight) dit combien." },
-        { word: "Vérification", meaning: "Un total calculé sur la population, à côté du chiffre publié par une institution publique. Elle échoue quand l'écart dépasse la tolérance." },
+        { word: "Vérification", meaning: "Un total calculé sur la population, à côté du chiffre publié par une institution publique, ou que nous avons calculé autrement : la mention « notre calcul » le dit alors. Elle échoue quand l'écart dépasse la tolérance." },
       ],
     },
     run: {

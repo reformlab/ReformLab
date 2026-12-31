@@ -10,7 +10,7 @@ import { FUELS, fuelsOf, fuelsText, kindsOf, listText, pointText } from "@/utils
 
 export type Range = [low: number, high: number];
 /** The cost is the budget seen from the other side. */
-export type RangeColumn = "revenue" | "budget" | "cost" | "entitled_households" | `mean_effect_d${number}`;
+export type RangeColumn = "revenue" | "spending" | "budget" | "cost" | "entitled_households" | `mean_effect_d${number}`;
 
 /** The words for the effects of a run: a reform of the income tax and an energy voucher have some of their own. */
 export function wordsOf({ unit, compared_with, policy_types }: EffectsResponse["metadata"]): typeof t.effects {
