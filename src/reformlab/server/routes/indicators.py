@@ -9,7 +9,6 @@ range that takes ten seconds blocks nobody.
 from __future__ import annotations
 
 import logging
-from collections import defaultdict
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -63,7 +62,7 @@ def compute_effects(
 
     Tenth 0 stands for all households.
     """
-    from reformlab.indicators import budget, effects
+    from reformlab.indicators import effects, state_budget
     from reformlab.server.routes.views import about_run
 
     metadata = metadata_of(body.run_id, store)
@@ -80,25 +79,18 @@ def compute_effects(
                 "Choisissez une autre colonne, ou une population qui donne les revenus",
             ),
         ) from exc
-    fiscal = budget(groups).table.to_pylist()
-    revenue = {row["year"]: row["value"] for row in fiscal if row["metric"] == "revenue"}
-    # What households gain is what the State loses, and the other way round.
-    balance: dict[int, float] = defaultdict(float)
-    for row in rows:
-        effect = row.pop("total_effect")
-        if row.get("decile") != 0:  # it stands for the others together
-            balance[row["year"]] -= effect
+    state = {row["year"]: row for row in state_budget(groups).to_pylist()}
     return IndicatorResponse(
         indicator_type="effects",
         data={
             **{key: [row[key] for row in rows] for key in rows[0]},
-            "revenue": [revenue.get(row["year"]) for row in rows],
-            "budget": [balance[row["year"]] for row in rows],
+            "revenue": [state[row["year"]]["received"] for row in rows],
+            "budget": [state[row["year"]]["change"] for row in rows],
         },
         metadata={
             **about_run(result, metadata, library),
             "group_by": body.group_by,
-            "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
+            "official_cost": _official_cost(metadata, -state[rows[0]["year"]]["change"]),
         },
         warnings=[],
     )

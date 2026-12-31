@@ -19,6 +19,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    FiniteFloat,
     field_validator,
     model_validator,
 )
@@ -201,8 +202,8 @@ class ViewRequest(BaseModel):
     view: Literal["means", "spread", "distribution", "points", "budget"]
     by: list[str] = []
     year: int | None = None
-    # Width of the bands of a distribution: that of another run, to compare both
-    step: float | None = Field(default=None, gt=0)
+    # Limits of a distribution: the lowest, the highest and what separates two, to compare two runs
+    bands: tuple[FiniteFloat, FiniteFloat, Annotated[FiniteFloat, Field(gt=0)]] | None = None
 
 
 # ---------------------------------------------------------------------------

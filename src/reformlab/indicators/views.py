@@ -7,7 +7,7 @@
 ``spread``        what a tenth, a quarter, a half... of the households of each group stay below
 ``distribution``  households by amount that they gain or lose
 ``points``        one line per household, 2,000 at most: its standard of living and its effect
-``budget``        what the State receives and gives back each year
+``budget``        what the State gains each year, and the amounts that add up to it
 ================  ==============================================================================
 
 Groups are the years, the tenths of households or the values of a column of the population. The effect
@@ -34,14 +34,14 @@ from reformlab.data.weights import (
     weighted_quantile,
 )
 from reformlab.indicators.groups import (
-    _ONE_CENT,
     DECILE,
-    _income_without,
+    ONE_CENT,
+    changes,
     group_columns,
-    put_together,
+    income_without,
     years,
 )
-from reformlab.indicators.tables import budget
+from reformlab.indicators.tables import state_budget
 from reformlab.interfaces.errors import GroupingRefused
 from reformlab.text import Text, listed
 
@@ -52,12 +52,15 @@ YEAR = "year"
 MOST_POINTS = 2000
 # The value that stands for all those that do not get their own colour
 OTHERS = "other values"
-# A chart with more colours cannot be read. Points of different groups touch each other: fewer
+# A chart with more colours cannot be read
 _MOST_COLOURS = 5
-_MOST_COLOURS_OF_POINTS = 4
+# A group of fewer rows says little. Eurostat does not publish the figures of its survey on income that rest
+# on fewer than 20 observations: https://ec.europa.eu/eurostat/cache/metadata/EN/ilc_sieusilc.htm, 7.2
+FEW_ROWS = 20
 _QUANTILES = {"p10": 0.10, "p25": 0.25, "p50": 0.50, "p75": 0.75, "p90": 0.90}
 _ABOUT_AS_MANY_BANDS = 12
 _MOST_BANDS = 60
+Bands = tuple[float, float, float]  # the lowest limit, the highest one, and what separates two of them
 
 
 @dataclass(frozen=True)
@@ -73,14 +76,14 @@ def view_of(
     name: str,
     by: Sequence[str] = (),
     year: int | None = None,
-    step: float | None = None,
+    bands: Bands | None = None,
 ) -> View:
     """Return a view of a run by at most two groups, for one year: the first one if none is given.
 
     By ``year``, or for the ``budget``, it has every year. The second group of ``means`` and
     ``spread``, and the only one of ``distribution`` and ``points``, gives the colours: the values
-    that few households have are put together. ``step`` is the width of the bands of
-    ``distribution``: two runs can only be compared with the same one. Default: a round one.
+    that few households have are put together. ``bands`` gives the amounts of ``distribution``: two runs
+    can only be compared with the same ones. Default: round ones.
 
     Raises:
         GroupingRefused: If the view cannot be read by these groups.
@@ -89,16 +92,27 @@ def view_of(
     """
     draw, most_groups, needs_households = _VIEWS[name]
     if name == "distribution":
-        draw = partial(_distribution, step=step)
+        draw = partial(_distribution, bands=bands)
     by = tuple(by) or ((YEAR,) if name in ("means", "spread") else ())
     _check_groups(result, name, by, most_groups)
+    whole = _table_of(result)
     if YEAR in by or name == "budget":
         year = None
     elif year is None:
-        year = pc.min(_table_of(result)[YEAR]).as_py()
+        year = pc.min(whole[YEAR]).as_py()
+    about: dict[str, Any] = {}
     if needs_households:
-        return draw(_households(result.households(needs_households).table, by, year), by)
-    return draw(_only(result.by_group(*(column for column in by if column != YEAR)), year), by)
+        table = _households(result.households(needs_households).table, by, year)
+        about["rows"] = table.num_rows
+    else:
+        table = _only(result.by_group(*(column for column in by if column != YEAR)), year)
+    if 0 < len(by) == most_groups:
+        table, colours = _with_few_colours(table, by[-1], whole)
+        about |= colours
+    if name == "means" and by == (DECILE,):
+        about |= _further_apart(_only(whole, year))
+    view = draw(table, by)
+    return View(view.table, {**about, **view.about})
 
 
 def _check_groups(result: SimulationResult, name: str, by: Sequence[str], most: int) -> None:
@@ -144,7 +158,7 @@ def _households(panel: pa.Table, by: Sequence[str], year: int | None) -> pa.Tabl
     of_years = []
     for _, rows in years(_only(panel, year)):
         weights = household_weights(rows)
-        effect = numbers(rows, "disposable_income") - numbers(rows, _income_without(rows))
+        effect = numbers(rows, "disposable_income") - numbers(rows, income_without(rows))
         if not np.all(np.isfinite(effect[weights > 0])):
             raise ValueError(Text("Some households have no income", "Des ménages n'ont pas de revenu"))
         table = rows.select(["household_id", YEAR])
@@ -160,28 +174,52 @@ def _households(panel: pa.Table, by: Sequence[str], year: int | None) -> pa.Tabl
 
 
 def _means(groups: pa.Table, by: Sequence[str]) -> View:
-    groups, about = _with_few_colours(groups, by[1:])
-    table = put_together(groups, *by)
-    households, before = numbers(table, "households"), numbers(table, _income_without(table))
-    total = numbers(table, "disposable_income") - before
+    table = changes(groups, *by)
+    households, effect = numbers(table, "households"), numbers(table, "mean_effect")
     winners, losers = (100 * numbers(table, name) / households for name in ("winners", "losers"))
-    share = np.divide(100 * total, before, out=np.full(len(total), np.nan), where=before > 0)
+    before = numbers(table, "mean_income")
+    share = np.divide(100 * effect, before, out=np.full(len(effect), np.nan), where=before > 0)
     figures = {
-        "rows": numbers(table, "rows").astype(np.int64),
         "households": households.round().astype(np.int64),
-        "mean_income": before / households,
-        "mean_effect": total / households,
+        "mean_income": before,
+        "mean_effect": effect,
         "share_of_income": pa.array(share, from_pandas=True),
         "losers": losers,
-        "unchanged": (100 - winners - losers).round(9),
+        "unchanged": (100 - winners - losers).round(9) + 0.0,  # never -0
         "winners": winners,
     }
-    return View(_table(table.select(list(by)), figures), about)
+    return View(_table(table.select([*by, "rows"]), figures), {"few_rows": FEW_ROWS})
+
+
+def _further_apart(whole: pa.Table) -> dict[str, Any]:
+    """Say which column of the population has groups further apart than the tenths, in mean effect.
+
+    It is the one with the largest gap between two groups of ``FEW_ROWS`` rows or more. ``whole`` holds
+    the households of one year, or their groups.
+    """
+    grouped = "households" in whole.column_names
+    each = np.ones(whole.num_rows) if grouped else household_weights(whole)
+    gain = (numbers(whole, "disposable_income") - numbers(whole, income_without(whole))) * each
+    amounts = {
+        "households": numbers(whole, "households") if grouped else each,
+        "gain": gain,
+        "rows": numbers(whole, "rows") if grouped else np.ones(whole.num_rows),
+    }
+    tenths = whole[DECILE] if grouped else pa.array(household_tenths(whole))
+    widest, found = 0.0, {}
+    for name in (DECILE, *group_columns(whole.schema)):
+        table = pa.table({name: tenths if name == DECILE else _plain(whole[name]), **amounts})
+        summed = table.group_by(name).aggregate([(amount, "sum") for amount in amounts])
+        households, gains, rows = (numbers(summed, f"{amount}_sum") for amount in amounts)
+        known = (households > 0) & ((rows >= FEW_ROWS) | (name == DECILE))
+        means = gains[known] / households[known]
+        if len(means) and np.ptp(means) > widest + ONE_CENT:
+            widest = np.ptp(means)
+            found = {"column": name, "lowest": float(means.min()), "highest": float(means.max())}
+    return {} if found.get("column", DECILE) == DECILE else {"further_apart": found}
 
 
 def _spread(households: pa.Table, by: Sequence[str]) -> View:
-    rows_read = households.num_rows
-    households, about = _with_few_colours(households, by[1:])
     effect, weights = numbers(households, "effect"), numbers(households, "households")
     keys, members = _groups(households, by)
     figures: dict[str, list[Any]] = {"rows": [], "households": [], **{name: [] for name in _QUANTILES}}
@@ -191,67 +229,62 @@ def _spread(households: pa.Table, by: Sequence[str]) -> View:
         amounts = _below(effect[rows], weights[rows], *_QUANTILES.values())
         for name, amount in zip(_QUANTILES, amounts, strict=True):
             figures[name].append(amount)
-    return View(_table(keys, figures), about | {"rows": rows_read})
+    return View(_table(keys, figures), {"few_rows": FEW_ROWS})
 
 
-def _distribution(households: pa.Table, by: Sequence[str], step: float | None = None) -> View:
-    """Count households by band of amounts. Those whose income does not change have their own band."""
-    households, about = _with_few_colours(households, by)
+def _distribution(households: pa.Table, by: Sequence[str], bands: Bands | None = None) -> View:
+    """Count households by band of amounts, from the greatest loss to the greatest gain.
+
+    A band holds its amount that is nearest to zero, not the other one: 50 to less than 100 EUR, gained
+    or lost. The first and the last have no limit. Those whose income does not change have their own.
+    """
     effect, weights = numbers(households, "effect"), numbers(households, "households")
-    unchanged = np.abs(effect) <= _ONE_CENT
-    edges = _edges(effect[~unchanged], weights[~unchanged], step)
-    # The bands from the greatest loss to the greatest gain; the first and the last have no limit
-    bands: list[tuple[float | None, float | None]] = [
-        (low, high)
-        for low, high in zip([None, *edges], [*edges, None], strict=True)
-        if low is not None or high is not None
-    ]
-    of_band = np.searchsorted(edges, effect, side="right")
-    if unchanged.any():
-        middle = edges.index(0.0) + 1 if 0.0 in edges else 0
-        of_band[of_band >= middle] += 1
-        of_band[unchanged] = middle
-        bands.insert(middle, (0.0, 0.0))
+    unchanged = np.abs(effect) <= ONE_CENT
+    edges = _edges(effect[~unchanged], weights[~unchanged], bands)
+    zero = edges.index(0.0) + 1 if edges else 0
+    limits = [*zip([None, *edges], [*edges, None], strict=True)] if edges else []
+    limits.insert(zero, (0.0, 0.0))
+    cents = effect.round(2)
+    of_band = np.where(
+        effect < 0,
+        np.searchsorted(edges, cents, side="left"),
+        np.searchsorted(edges, cents, side="right") + 1,
+    )
+    of_band[unchanged] = zero
     keys, members = _groups(households, by) if by else (pa.table({}), [np.arange(len(effect))])
     total = weights.sum()
-    counts = np.array([np.bincount(of_band[rows], weights[rows], len(bands)) for rows in members])
-    lines = [(band, group) for band in range(len(bands)) for group in range(len(members))]
+    counts = np.array([np.bincount(of_band[rows], weights[rows], len(limits)) for rows in members])
+    lines = [(band, group) for band in range(len(limits)) for group in range(len(members))]
     figures = {
         "band": [band + 1 for band, _ in lines],
-        "from": [bands[band][0] for band, _ in lines],
-        "to": [bands[band][1] for band, _ in lines],
+        "from": [limits[band][0] for band, _ in lines],
+        "to": [limits[band][1] for band, _ in lines],
         "households": [round(counts[group, band]) for band, group in lines],
         "share": [100 * counts[group, band] / total for band, group in lines],
     }
-    # A first or last band that nobody is in says nothing
-    used = counts.sum(axis=0) > 0
-    first, last = int(np.argmax(used)), len(used) - 1 - int(np.argmax(used[::-1]))
-    kept = pa.array([first <= band <= last for band, _ in lines])
     groups = keys.take([group for _, group in lines]) if by else keys
-    about |= {"rows": households.num_rows, "step": edges[1] - edges[0] if len(edges) > 1 else None}
-    return View(_table(groups, figures).filter(kept), about)
+    used = (edges[0], edges[-1], edges[1] - edges[0]) if len(edges) > 1 else None
+    return View(_table(groups, figures), {"bands": used})
 
 
-def _edges(effect: np.ndarray, weights: np.ndarray, step: float | None) -> list[float]:
-    """Return round amounts, zero among them, that cut nearly all the households.
-
-    They are ``step`` apart. Default: what makes about 12 bands.
-    """
-    if not len(effect):
-        return []
-    low, high = _below(effect, weights, 0.01, 0.99)
-    low, high = min(low, 0.0), max(high, 0.0)
-    if step is None:
-        rough = max(high - low, 1.0) / _ABOUT_AS_MANY_BANDS
+def _edges(effect: np.ndarray, weights: np.ndarray, bands: Bands | None) -> list[float]:
+    """Return round amounts, zero among them. Default: they make about 12 bands of nearly all households."""
+    if bands is not None:
+        low, high, step = bands
+        if high - low > _MOST_BANDS * step:
+            raise ValueError(
+                Text(
+                    f"Bands of {step:g} euros would be too many: {_MOST_BANDS} at most",
+                    f"Des tranches de {step:g} euros seraient trop nombreuses : {_MOST_BANDS} au plus",
+                )
+            )
+    elif len(effect):
+        low, high = _below(effect, weights, 0.01, 0.99)
+        rough = max(max(high, 0.0) - min(low, 0.0), 1.0) / _ABOUT_AS_MANY_BANDS
         size = 10.0 ** math.floor(math.log10(rough))
         step = next(size * times for times in (1, 2, 5, 10) if size * times >= rough)
-    elif high - low > _MOST_BANDS * step:
-        raise ValueError(
-            Text(
-                f"Bands of {step:g} euros would be too many: {_MOST_BANDS} at most",
-                f"Des tranches de {step:g} euros seraient trop nombreuses : {_MOST_BANDS} au plus",
-            )
-        )
+    else:
+        return []
     first, last = math.ceil(low / step - 1e-9), math.floor(high / step + 1e-9)
     return [step * i for i in range(min(first, 0), max(last, 0) + 1)]
 
@@ -261,7 +294,6 @@ def _points(households: pa.Table, by: Sequence[str]) -> View:
 
     They are then met at regular steps along the households, sorted: each stands for as many of them.
     """
-    households, about = _with_few_colours(households, by, _MOST_COLOURS_OF_POINTS)
     place, effect, weights = (numbers(households, name) for name in ("sorted_by", "effect", "households"))
     # The 1 % highest and lowest would push all the others in a corner of the chart
     (richest,), (least, most) = _below(place, weights, 0.99), _below(effect, weights, 0.005, 0.995)
@@ -269,6 +301,7 @@ def _points(households: pa.Table, by: Sequence[str]) -> View:
     outside = 100 * float(weights[~inside].sum() / weights.sum())
     rows = np.flatnonzero(inside)
     stands_for = weights[rows]
+    about: dict[str, Any] = {"outside": outside}
     if len(rows) > MOST_POINTS:
         order = rows[np.lexsort((effect[rows], place[rows]))]
         along = np.cumsum(weights[order])
@@ -279,26 +312,11 @@ def _points(households: pa.Table, by: Sequence[str]) -> View:
         about["drawn"] = len(rows)
     drawn = households.take(rows)
     figures = {"sorted_by": place[rows], "effect": effect[rows], "households": stands_for}
-    about |= {"rows": households.num_rows, "outside": outside}
     return View(_table(drawn.select(["household_id", YEAR, *by]), figures), about)
 
 
 def _budget(groups: pa.Table, by: Sequence[str]) -> View:
-    """Return what households pay and get back each year, and what the State gains with the policy."""
-    figures: dict[str, dict[int, float]] = {"revenue": {}, "cost": {}}
-    for row in budget(groups).table.to_pylist():
-        if row["metric"] in figures:
-            figures[row["metric"]][row[YEAR]] = row["value"]
-    table = put_together(groups, YEAR)
-    of_years = table[YEAR].to_pylist()
-    # What households gain is what the State loses, and the other way round
-    change = numbers(table, _income_without(table)) - numbers(table, "disposable_income")
-    paid = {
-        "received": [figures["revenue"].get(year) for year in of_years],
-        "given_back": [figures["cost"].get(year) for year in of_years],
-        "change": change,
-    }
-    return View(_table(table.select([YEAR]), paid))
+    return View(state_budget(groups))
 
 
 # How each view is made, how many groups it takes, and what it is called if it needs every household
@@ -339,25 +357,28 @@ def _plain(column: pa.ChunkedArray) -> pa.ChunkedArray:
     return column.cast(column.type.value_type) if pa.types.is_dictionary(column.type) else column
 
 
-def _with_few_colours(
-    table: pa.Table, by: Sequence[str], most: int = _MOST_COLOURS
-) -> tuple[pa.Table, dict[str, Any]]:
-    """Put together the values of the column that gives the colours, when it has too many of them.
+def _with_few_colours(table: pa.Table, name: str, whole: pa.Table) -> tuple[pa.Table, dict[str, Any]]:
+    """Leave at most five values, or so many less one and the others put together, in the column of colours.
 
-    Years and tenths are not added up: the first, the middle and the last one stay.
+    They are those that most households of the run have, all years together: ``colours`` says which, the
+    same in every view. Years and tenths are not added up: the first, the middle and the last one stay.
     """
-    for name in by:
-        column = table[name]
-        counted = pa.table({name: column, "n": table["households"]}).group_by(name).aggregate([("n", "sum")])
-        values = counted.sort_by([("n_sum", "descending"), (name, "ascending")])[name].to_pylist()
-        if len(values) <= most:
-            continue
-        if name in (YEAR, DECILE):
-            ordered = sorted(values)
-            shown = [ordered[0], ordered[(len(ordered) - 1) // 2], ordered[-1]]
-            return table.filter(pc.is_in(column, value_set=pa.array(shown))), {"shown": shown}
-        kept = pc.is_in(column, value_set=pa.array(values[: most - 1], column.type))
-        colours = pc.if_else(kept, column.cast(pa.string()), OTHERS)
-        table = table.set_column(table.column_names.index(name), name, colours)
-        return table, {"put_together": len(values) - most + 1}
-    return table, {}
+    if name in (YEAR, DECILE):
+        values = sorted(pc.unique(table[name]).to_pylist())
+        if len(values) <= _MOST_COLOURS:
+            return table, {"colours": values}
+        shown = [values[0], values[(len(values) - 1) // 2], values[-1]]
+        table = table.filter(pc.is_in(table[name], value_set=pa.array(shown)))
+        return table, {"colours": shown, "shown": shown}
+    held = whole["households"] if "households" in whole.column_names else pa.array(household_weights(whole))
+    counted = pa.table({name: _plain(whole[name]), "n": held}).group_by(name).aggregate([("n", "sum")])
+    counted = counted.filter(pc.greater(counted["n_sum"], 0))
+    values = counted.sort_by([("n_sum", "descending"), (name, "ascending")])[name].to_pylist()
+    if len(values) <= _MOST_COLOURS:
+        return table, {"colours": values}
+    first = values[: _MOST_COLOURS - 1]
+    column = table[name]
+    kept = pc.is_in(column, value_set=pa.array(first, column.type))
+    colours = pc.if_else(kept, column.cast(pa.string()), OTHERS)
+    table = table.set_column(table.column_names.index(name), name, colours)
+    return table, {"colours": first, "put_together": len(values) - len(first)}
