@@ -54,6 +54,14 @@ it("draws a point per line, next to the line where both chances are equal", () =
   expect(chart.querySelectorAll(".recharts-reference-line-line")).toHaveLength(2);
 });
 
+it("joins the points of each colour when they follow each other", () => {
+  const lines = [0, 1, 2].flatMap((wage) => ["before", "after"].map((law) => ({ wage, law, income: wage * (law === "after" ? 2 : 1) })));
+  render(<Chart title="What is left?" lines={lines} file="left" drawing={{ form: "points", joined: true, x: column("wage", "Wage"), y: column("income", "Income"), parts: partsOf(column("law", "Law"), lines) }} />);
+  const chart = screen.getByRole("group", { name: "What is left?" });
+  expect(chart.querySelectorAll(".recharts-scatter-line path")).toHaveLength(2);
+  expect(chart.querySelectorAll(".recharts-scatter-symbol")).toHaveLength(6);
+});
+
 it("shows the same figures in a table, and gives the table of the server as a file", async () => {
   render(<Chart title="What do they choose?" lines={DECISIONS} file="choice" more={[column("weight", "Households")]} drawing={{ form: "bars", by: column("group", "Group"), values: [before, after], parts: option }} />);
   expect(screen.queryByRole("table")).not.toBeInTheDocument();

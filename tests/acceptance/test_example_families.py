@@ -4,11 +4,13 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.acceptance.test_screen_answers import FIXTURES, check_recorded_answers
 from tests.assistant import ask
 
 pytestmark = pytest.mark.usefixtures("api")
@@ -71,6 +73,12 @@ def test_a_disabled_pensioner_who_works_has_the_range_of_the_two_readings_of_the
     assert "not checked with a pension and a wage together" in along
     assert not [name for table in ("described", "curve") for name in found[table] if "lowest" in name]
     assert "disability_aid" in found["not_compared"][0]["lines"]
+
+
+def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> None:
+    """The request is what the screen sends: see ``workflows/example-families.test.tsx`` in its tests."""
+    sent = json.loads((FIXTURES / "families-request.json").read_text(encoding="utf-8"))
+    check_recorded_answers(api, "families-answers.json", sent=sent)
 
 
 def test_the_assistant_reads_the_figures_of_the_screen(api: TestClient) -> None:

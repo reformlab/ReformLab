@@ -94,6 +94,8 @@ interface Points {
   parts?: Parts;
   /** A line where both amounts are equal. */
   equal?: boolean;
+  /** Each point is the next step of the one before: a line joins those of the same colour. */
+  joined?: boolean;
 }
 
 export type Drawing = Bars | Spread | Points;

@@ -46,14 +46,14 @@ from reformlab.investment.decision import (
     check_limits,
     named,
     names_of,
-    read_exactly,
     wrong,
 )
-from reformlab.investment.situations import Situations, joined
+from reformlab.investment.situations import Situations, about, joined
 from reformlab.population.table import columns_by_name
-from reformlab.text import Text, in_both, listed, number
+from reformlab.text import Refusal, Text, in_both, listed, number
 
 _FEW = 20  # values of a column that a refusal can list
+_MOST_SITUATIONS = 3_000_000  # they take about 2.4 GB, and 10 s for each year and each path
 # EUR per unit of energy, for each energy column and each household
 Prices = Mapping[str, np.ndarray]
 # An amount of each household, for each payer and option (its position)
@@ -179,7 +179,6 @@ class Model:
         decisions: Sequence[Decision],
         households: Situations,
         energies: Collection[str] = (),
-        changed: Sequence[Decision] = (),
     ) -> None:
         """Split average households between what they own, then read the constants of each choice.
 
@@ -192,7 +191,6 @@ class Model:
                 households own: see ``households_read``.
             energies: Energy columns of the population. The others only count what changes: they can be
                 below 0.
-            changed: The same decisions as policies change them: their limits matter too.
 
         Raises:
             ValueError: If nobody decides, if shares do not add up, or if no constants give them.
@@ -201,12 +199,6 @@ class Model:
         self.owned = [decision.owned for decision in decisions if decision.owned]
         options = [option for decision in decisions for option in decision.options]
         self._energies = {column for option in options for column in option.energy}
-        # What tells the situations of a household apart: things, and energies that have a limit. The mean of
-        # two amounts could be on the other side of it.
-        limited = self._energies.union(*(owned.energies for owned in self.owned))
-        limited &= read_exactly([*decisions, *changed])
-        self._told_apart = sorted({column for option in options for column in option.sets} | limited)
-        self._if_burnt: dict[str, np.ndarray] = {}  # energy of a household that owns what burns it
         self._measured = set(energies)
         self.weight = households.weight
         # The class of each household before the policies: they can move its limits
@@ -216,6 +208,12 @@ class Model:
             if decision.owned:
                 with named(decision):
                     self.start = self._split(decision.owned, self.start)
+        # What options change tells the situations of a household apart. To give two of them the mean of their
+        # energies would change who is under a limit, and what each one counts for its bill.
+        apart = {column for option in options for column in (*option.sets, *option.energy)}
+        for owned in self.owned:
+            apart |= {owned.column, *(_if_burnt(column) for column in self._energies & {*owned.energies})}
+        self._told_apart = sorted(apart)
         self.constants: dict[tuple[str, str], dict[str, np.ndarray]] = {}
         self.sensitivity: dict[tuple[str, str], Number] = {}
         self._first: dict[str, Situations] = {}  # those who decide, the first time
@@ -282,7 +280,7 @@ class Model:
 
     def energy(self, situations: Situations) -> dict[str, np.ndarray]:
         """Return the energy that each household can expect to burn, for the columns that decisions change."""
-        changed = sorted(self._energies | self._if_burnt.keys())
+        changed = sorted(self._energies.union(*(owned.energies for owned in self.owned)))
         return {column: situations.by_household(situations.columns[column]) for column in changed}
 
     def choices(self, law: Year, policies: Year) -> Iterator[Choice]:
@@ -354,6 +352,7 @@ class Model:
         states = list(owned.states.values())
         shares = with_the_rest([state.share for state in states], situations)
         in_the_data = with_the_rest([state.in_the_data for state in states], situations)
+        if_burnt = {}
         for column in owned.energies:
             burners = in_the_data[:, [i for i, state in enumerate(states) if column in state.burns]]
             if not burners.sum(axis=1).all():
@@ -361,7 +360,8 @@ class Model:
                     f"In the data, nobody owns what burns '{column}'",
                     f"Dans les données, personne ne possède ce qui consomme « {column} »",
                 )
-            self._if_burnt[column] = situations.columns[column] / burners.sum(axis=1)
+            if_burnt[_if_burnt(column)] = situations.columns[column] / burners.sum(axis=1)
+        situations = situations.with_columns(if_burnt)
         parts = [
             self._own({owned.column: thing}, situations).with_chance(shares[:, i])
             for i, thing in enumerate(owned.states)
@@ -375,13 +375,21 @@ class Model:
             if owned.column in things:
                 burns = owned.states[things[owned.column]].burns
                 for column in owned.energies:
-                    amount = self._if_burnt[column][situations.household]
+                    amount = situations.columns[_if_burnt(column)]
                     changed[column] = amount if column in burns else np.zeros(len(situations))
         return situations.with_columns(changed)
 
     def _after(self, option: Option, rows: Situations) -> Situations:
         """Return the rows once they took an option: what they own, and the energy that they burn."""
-        burnt = {column: energy.read(rows) for column, energy in option.energy.items()}
+        # To twelve digits: two savings leave the same amount whatever their order
+        burnt = {column: about(energy.read(rows), 12) for column, energy in option.energy.items()}
+        for owned in self.owned:
+            # What a new roof saves is still saved after the next boiler. An energy that stops with the thing
+            # that burnt it is not a saving
+            thing = option.sets.get(owned.column)
+            for column in option.energy.keys() & (owned.states[thing].burns if thing else owned.energies):
+                needed = rows.with_columns({column: rows.columns[_if_burnt(column)]})
+                burnt[_if_burnt(column)] = about(option.energy[column].read(needed), 12)
         return self._own(option.sets, rows).with_columns(burnt)
 
     def _by_household(self, rows: Situations, amounts: np.ndarray) -> np.ndarray:
@@ -402,7 +410,10 @@ class Model:
                 self._check_energy(option, parts[-1])
             now.taken.append(self._taken(decision, way, rows, chances, now.policies))
         parts.append(rows.with_chance(as_before))
-        return joined(parts).merged(self._told_apart)
+        found = joined(parts).merged(self._told_apart)
+        if len(found) > _MOST_SITUATIONS:
+            raise _too_many_situations(len(found), len(self.weight), now.year)
+        return found
 
     def _taken(
         self, decision: Decision, way: Way, rows: Situations, chances: np.ndarray, policies: Policies | None
@@ -533,6 +544,11 @@ class Model:
         return constants
 
 
+def _if_burnt(column: str) -> str:
+    """Name the column of what a household would burn of an energy if it owned what burns it."""
+    return f"{column} if burnt"
+
+
 def _check_numbers(decision: Decision, rows: Situations) -> None:
     """Refuse a number that means nothing: a rate of 150 %, or a dearer option that is more chosen."""
     parts = [*decision.ways, *decision.options, *decision.barriers]
@@ -568,6 +584,28 @@ def _nobody_decides(decision: Decision, households: Situations) -> ValueError:
         + "; ".join(text.en for text in held),
         "Personne ne décide la première année : aucun ménage ne remplit « who », ou « rate » est nul. "
         + " ; ".join(text.fr for text in held),
+    )
+
+
+def _too_many_situations(count: int, households: int, year: int | None) -> Refusal:
+    """Say why a run stops: a choice that can be made again multiplies what a household may own and burn."""
+    found, most, each = number(count), number(_MOST_SITUATIONS), number(count / households, ".0f")
+    when = Text(f"In {year}", f"En {year}") if year else Text("At the start", "Au départ")
+    return Refusal(
+        Text("This run would be too large", "Cette simulation serait trop lourde"),
+        Text(
+            f"{when.en}, choices split households between {found.en} situations, by what they own and burn: "
+            f"{each.en} for each kind of household. A run can follow {most.en}, and each year adds some",
+            f"{when.fr}, les choix répartissent les ménages entre {found.fr} situations, selon ce qu'ils "
+            f"possèdent et consomment : {each.fr} par type de ménage. Une simulation peut en suivre "
+            f"{most.fr}, et chaque année en ajoute",
+        ),
+        Text(
+            "Simulate fewer years, or let each option that changes an energy be taken once, with 'sets' and "
+            "'who': taken again, it leaves another amount each time",
+            "Simulez moins d'années, ou faites que chaque option qui change une énergie ne se prenne qu'une "
+            "fois, avec « sets » et « who » : reprise, elle laisse à chaque fois une autre quantité",
+        ),
     )
 
 

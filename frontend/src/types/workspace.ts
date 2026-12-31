@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** The four steps of the screen, and the scenario that they fill in. */
+/** The four steps of the screen, the scenario that they fill in, and the page beside them. */
 
 import type { ComparisonPoint, Keep, Policy, WrittenDecision } from "@/api/types";
 import type { Written } from "@/language";
@@ -10,7 +10,10 @@ export type StageKey = "policies" | "population" | "run" | "results";
 
 export const STAGES: readonly StageKey[] = ["policies", "population", "run", "results"];
 
-export const isStage = (key: string): key is StageKey => STAGES.some((stage) => stage === key);
+/** Example families are beside the steps: they need no population and no run. */
+export type PageKey = StageKey | "families";
+
+export const isPage = (key: string): key is PageKey => key === "families" || STAGES.some((stage) => stage === key);
 
 /** What step 3 asks. */
 export interface RunSettings {

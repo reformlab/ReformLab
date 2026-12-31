@@ -360,6 +360,23 @@ def test_each_decision_starts_in_its_own_year(api: TestClient) -> None:
         assert share == pytest.approx(100 - 100 * (1 - 0.2 * 0.4) ** (years[name] + year - 2026)), name
 
 
+def test_choices_that_multiply_what_a_home_may_be_stop_the_run(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A saving made again each year: seven homes are in 14 situations after a year, then in 21."""
+    save = _solar_panels()
+    save |= {"who": {}, "options": [option | {"sets": {}} for option in save["options"]]}
+    asked = {"population_id": _HOMES, "start_year": 2026, "end_year": 2030, "decisions": [save]}
+    assert api.post("/api/runs", json=asked).status_code == 200
+    monkeypatch.setattr("reformlab.investment.model._MOST_SITUATIONS", 50)
+    refused = api.post("/api/runs", json=asked)
+    assert refused.status_code == 422, refused.text
+    told = refused.json()
+    assert told["what"]["en"] == "This run would be too large"
+    assert "choices split households between" in told["why"]["en"] and "situations" in told["why"]["fr"]
+    assert "Simulate fewer years" in told["fix"]["en"] and "« sets » et « who »" in told["fix"]["fr"]
+
+
 @pytest.mark.parametrize("keep", ["households", "groups"])
 def test_the_budget_counts_the_aid_of_the_years_left_out(api: TestClient, keep: str) -> None:
     given = {"policies": [_aid("solar_panels", small_aid=1000)], "decisions": [_solar_panels()]}
