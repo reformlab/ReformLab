@@ -101,7 +101,6 @@ class Check:
     ``policy`` is the type of the only policy that it says something about: its results show the check.
     ``ours`` when nobody published the figure to compare with: we calculated it, another way or from published
     ones. It is then never called published.
-    ``decides``: out of tolerance, ``policy`` is refused on this population.
     """
 
     name: Text
@@ -113,7 +112,6 @@ class Check:
     explanation: Text | None = None
     policy: str = ""
     ours: bool = False
-    decides: bool = False
 
     def __post_init__(self) -> None:
         if not self.passed and not self.explanation:
@@ -133,8 +131,9 @@ class Recipe:
 
     ``energy_voucher`` says what cannot be asked about this policy: a ceiling above ``highest_ceiling``, or
     who is entitled to it by one of the columns ``not_by``. ``precision`` says what a small move of a ceiling
-    is worth. ``averages``: each row is the average of many households, not one of them or households all
-    alike, so that few rows can stand for a group.
+    is worth. ``family_benefits`` says in ``gap`` how far this policy is from the published figures and how to
+    read a result: one sentence, shown beside it instead of each check. ``averages``: each row is the average
+    of many households, not one of them or households all alike, so that few rows can stand for a group.
     """
 
     id: str
@@ -148,6 +147,7 @@ class Recipe:
     warnings: Sequence[Text] = ()
     values: Mapping[str, Mapping[str, Text]] = field(default_factory=dict)
     energy_voucher: Mapping[str, Any] = field(default_factory=dict)
+    family_benefits: Mapping[str, Any] = field(default_factory=dict)
     averages: bool = False
 
 
@@ -280,11 +280,12 @@ def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
     content = asdict(recipe)
     for shown, check in zip(content["checks"], recipe.checks, strict=True):
         shown["passed"] = check.passed
-        for name in ("policy", "ours", "decides"):
+        for name in ("policy", "ours"):
             if not shown[name]:
                 del shown[name]
-    if not recipe.energy_voucher:
-        del content["energy_voucher"]
+    for policy in ("energy_voucher", "family_benefits"):
+        if not content[policy]:
+            del content[policy]
     content["output"] = output_of(path, table)
     text = json.dumps(content, indent=2, ensure_ascii=False)
     (folder / RECIPE_FILE).write_text(text + "\n", encoding="utf-8")

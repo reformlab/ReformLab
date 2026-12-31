@@ -42,6 +42,7 @@ from reformlab.data.weights import household_weights
 from reformlab.interfaces.api import create_adapter
 from reformlab.population.table import read_table
 from reformlab.templates.family_benefits import BENEFITS
+from reformlab.templates.schema import FamilyBenefitsParameters
 from reformlab.templates.sensitivity import SENSITIVITY_FILE, load_variants, made_again
 
 HERE = Path(__file__).resolve().parent
@@ -220,6 +221,33 @@ def in_december(table: pa.Table, months: Mapping[str, np.ndarray]) -> Iterator[t
     yield "fewer than 2 dependent children", float(paid[children < 2].sum()), sum(theirs.values())
 
 
+def two_reforms(table: pa.Table) -> Iterator[tuple[str, float, float]]:
+    """Give what two reforms add to their benefit, in %: ours, then with the published figures.
+
+    The CNAF gives the money by ceiling for the first benefit, and the families by amount for the second one:
+    enough to compute both by hand. It says if a change in % can be trusted when the totals cannot.
+    """
+    with PUBLISHED.open(encoding="utf-8") as file:
+        rows = [row for row in csv.DictReader(file) if row["date"] == "2019-12"]
+    money = {row["group"]: float(row["eur_million"]) for row in rows if row["file"] == "af_s_tx_dep"}
+    half, quarter = money["Tranche 2"], money["Tranche 3"] + money["Tranche 3 pour ressources inconnues"]
+    whole = 100 * (half + 3 * quarter) / sum(money.values())
+    higher = next(row for row in rows if row["group"] == "CF avec majoration du montant")
+    supplement = sum(float(row["eur_million"]) for row in rows
+                     if (row["benefit"], row["file"]) == ("cf", "s_sitfam_d_dep"))  # fmt: skip
+    raised = 10 * float(higher["families_thousand"]) / 1e3 * 0.6248 * 413.16 / supplement
+    adapter, weights = create_adapter(), household_weights(table)
+    law = adapter.family_benefits(table)
+    for name, benefit, changes, published in (
+        ("first benefit in full at every income", 0, {"allowance_over_1": 1, "allowance_over_2": 1}, whole),
+        ("10% more for the higher amount of the second", 1, {"supplement_high": 1.1 * 0.6248}, raised),
+    ):
+        column = BENEFITS[benefit].column
+        after = adapter.family_benefits(table, FamilyBenefitsParameters(changes=changes))
+        ours = np.asarray(after[column]) @ weights / (np.asarray(law[column]) @ weights) - 1
+        yield name, 100 * float(ours), published
+
+
 def known_errors(table: pa.Table, months: Mapping[str, np.ndarray]) -> dict[str, float]:
     """Measure what OpenFisca pays otherwise than the law: too much for a baby, not enough for twins."""
     weights = household_weights(table)
@@ -309,6 +337,9 @@ def main() -> None:
     print("\nAllocations familiales in December, thousand families: ours, then the CNAF")
     for group, ours, theirs in in_december(table, months):
         print(f"{group}: {ours:.1f}, {theirs:.1f}")
+    print("\nWhat two reforms add to their benefit, in %: ours, then with the published figures")
+    for reform, ours, theirs in two_reforms(table):
+        print(f"{reform}: {ours:.2f}, {theirs:.2f}")
     print(known_errors(table, months))
 
 

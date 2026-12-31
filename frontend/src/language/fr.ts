@@ -584,7 +584,7 @@ export const fr: Texts = {
     },
     family_benefits: {
       name: "Réforme des prestations familiales",
-      about: (year) => `Se simule seule, pour ${year} uniquement, avec votre propre tableau de familles avec enfants. ReformLab n'en a aucun qui redonne les totaux publiés.`,
+      about: (year) => `Se simule seule, pour ${year} uniquement, avec un tableau de familles avec enfants : le vôtre, ou celui que construit un script de ReformLab.`,
       alone: "Une réforme des prestations familiales se simule seule : retirez d'abord ce que contient ce scénario.",
       fromLaw: (year) => `Partez de la loi de ${year}, et changez vous-même ses valeurs.`,
       values: (year) => `Changez les valeurs que vous voulez. « En vigueur » désigne la loi de ${year}.`,
@@ -611,7 +611,7 @@ export const fr: Texts = {
     byLaw: "Avant la réforme",
     withReform: "Avec la réforme",
     change: "Variation",
-    notVerified: "Les montants de la loi sont vérifiés famille par famille, pas les totaux : sur des données publiques, ce calcul verse 10 à 29 % de moins que ce qui a été payé en 2019, selon la prestation. Avant de conclure, comparez les montants d'avant la réforme à ceux que publie la CNAF.",
+    notVerified: "Les montants de la loi sont vérifiés famille par famille, pas les totaux. Avant de conclure, comparez les montants d'avant la réforme à ceux que publie la CNAF.",
     knownErrors: "Erreurs connues sur les prestations familiales, expliquées à l'étape 2, sous « Sources et vérifications » :",
   },
 

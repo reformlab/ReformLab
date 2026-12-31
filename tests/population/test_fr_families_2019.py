@@ -389,29 +389,38 @@ def test_the_benefits_are_those_of_the_published_study(built: Path) -> None:
         assert float(published) == pytest.approx(check["published"], abs=0.06), line
         assert float(obtained) == pytest.approx(check["obtained"], abs=0.06), line
         assert ("**out of**" in line) != check["passed"], line
-    totals = [check for check in checks if check.get("decides")]
+    totals = [check for check in checks if check["name"]["en"].endswith((": families", ": spending"))]
     assert len(totals) == 8 and not any(check["passed"] for check in totals)
+    money = [check["obtained"] / check["published"] - 1 for check in totals[1::2]]
+    lowest, highest = (f"{-100 * gap:.0f}" for gap in (max(money), min(money)))
+    gap = _recipe(built)["family_benefits"]["gap"]
+    assert f"{lowest} to {highest}%" in gap["en"] and f"{lowest} à {highest} %" in gap["fr"]
 
 
-def test_a_reform_of_benefits_is_refused_with_each_gap(
+@pytest.mark.integration
+def test_a_reform_of_benefits_runs_with_its_gap_beside_it(
     api: TestClient,  # noqa: F811
     built: Path,
     tmp_path: Path,
 ) -> None:
+    """On the 100,000 families: a minute and 1.5 GB."""
     folder = tmp_path / "uploaded" / FOLDER.name
     folder.mkdir(parents=True)
     for name in ("data.parquet", "recipe.json"):
         shutil.copy(built / name, folder / name)
-    reform = {"name": "More", "policy_type": "family_benefits", "changes": {"supplement": 0.5}}
+    changes = {"allowance_over_1": 1, "allowance_over_2": 1}
+    reform = {"name": "In full to all", "policy_type": "family_benefits", "changes": changes}
     asked = {"policies": [reform], "start_year": 2019, "end_year": 2019, "population_id": FOLDER.name}
 
-    answer = api.post("/api/runs", json=asked)
+    answer = api.post("/api/runs", json=asked | {"keep": "groups"})
 
-    assert answer.status_code == 422, answer.text
-    why = answer.json()["why"]
-    assert "Allocations familiales: spending, -10%" in why["en"]
-    assert "Allocations familiales : dépense, -10 %" in why["fr"]
-    assert why["fr"].count(" %") == 8
+    assert answer.status_code == 200, answer.text
+    run = {"run_id": answer.json()["run_id"]}
+    about = api.post("/api/indicators/effects", json=run).json()["metadata"]["family_benefits"]
+    assert about["gap"] == _recipe(built)["family_benefits"]["gap"]
+    allowances = about["benefits"][0]
+    assert allowances["by_law"] / 1e6 == pytest.approx(10_923.2, abs=1)
+
 
 
 def test_the_real_deciles_and_medians_are_the_published_ones(built: Path) -> None:

@@ -66,11 +66,12 @@ class Built:
         checks: Sequence[Check] = (),
         sources: Sequence[Source] = (),
         energy_voucher: Mapping[str, Any] | None = None,
+        family_benefits: Mapping[str, Any] | None = None,
     ) -> None:
         """Write ``data.parquet`` and ``recipe.json``, or refuse a table that cannot be simulated.
 
         ``checks`` are comparisons with published figures that the description does not use, and ``sources``
-        say where these come from. For ``energy_voucher``, see ``Recipe``.
+        say where these come from. For the two policies, see ``Recipe``.
         """
         about = self.description
         check_table(self.table)
@@ -86,6 +87,7 @@ class Built:
             warnings=about.warnings,
             values=about.values,
             energy_voucher=energy_voucher or {},
+            family_benefits=family_benefits or {},
         )
         folder.mkdir(parents=True, exist_ok=True)
         write_numbered(folder / DATA_FILE, self.table)

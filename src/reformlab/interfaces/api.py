@@ -752,20 +752,16 @@ def load_population(path: Path | str) -> PopulationData:
 
 def _check_population(policies: Sequence[PolicyParameters], population: PopulationData) -> None:
     """Refuse what the recipe of the population says that it cannot answer about these policies."""
-    from reformlab.population.library import DATA_FILES, RECIPE_FILE, read_recipe, refuse_policy
+    from reformlab.population.library import DATA_FILES, RECIPE_FILE, read_recipe
     from reformlab.templates.energy_voucher import check_population
-    from reformlab.templates.household_policies import POLICIES
     from reformlab.templates.schema import EnergyVoucherParameters
 
     data = Path(str(population.metadata.get("source", "")))
-    if data.name not in DATA_FILES or not (data.parent / RECIPE_FILE).is_file():
-        return
-    recipe = read_recipe(data.parent)
-    for policy in policies:
-        if policy.policy_type in POLICIES:
-            refuse_policy(recipe, policy.policy_type, POLICIES[policy.policy_type].name)
-        if isinstance(policy, EnergyVoucherParameters):
-            check_population(policy.changes, recipe)
+    vouchers = [policy for policy in policies if isinstance(policy, EnergyVoucherParameters)]
+    if vouchers and data.name in DATA_FILES and (data.parent / RECIPE_FILE).is_file():
+        recipe = read_recipe(data.parent)
+        for voucher in vouchers:
+            check_population(voucher.changes, recipe)
 
 
 def _load_population_data(path: Path | None) -> PopulationData:

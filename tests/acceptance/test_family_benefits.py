@@ -19,8 +19,7 @@ from fastapi.testclient import TestClient
 
 import reformlab.server.dependencies as deps
 from reformlab.computation.openfisca_api_adapter import OpenFiscaApiAdapter
-from reformlab.interfaces.api import create_adapter, run_scenario
-from reformlab.population.table import PopulationError
+from reformlab.interfaces.api import create_adapter
 from tests.acceptance.test_screen_answers import FIXTURES, check_recorded_answers
 from tests.assistant import ask
 
@@ -130,36 +129,32 @@ def test_a_reform_that_cannot_be_computed_is_explained(
     assert fix in answer.json()["fix"]["en"]
 
 
-def test_a_total_too_far_from_the_published_one_refuses_the_reform_and_a_share_is_shown_beside_it(
+def test_a_gap_with_published_figures_stops_nothing_and_is_said_once(
     server: TestClient, tmp_path: Path
 ) -> None:
-    """The rule of ``design/lot-13.md``, on a made-up check. ``fr-families-2019`` is refused by it."""
     path = tmp_path / "uploaded/made-up-families/recipe.json"
     recipe = json.loads(path.read_text(encoding="utf-8"))
     words = {name: {"en": name, "fr": name} for name in ("unit", "source", "explanation")}
     name = {"en": "Allowances: spending", "fr": "Allocations : dépense"}
     check = {"name": name, "obtained": 90, "published": 120, "tolerance": 0.05, "passed": False, **words}
-
-    def judged(**more: Any) -> None:
-        content = recipe | {"checks": [check | {"policy": "family_benefits"} | more]}
-        path.write_text(json.dumps(content), encoding="utf-8")
-
-    judged()
-    effects = server.post("/api/indicators/effects", json=_run(server)).json()
-    assert [one["name"] for one in effects["metadata"]["family_benefits"]["failed_checks"]] == [name]
-
-    judged(decides=True)
-    refused = server.post("/api/runs", json=SENT)
-    assert refused.status_code == 422, refused.text
-    assert "Allowances: spending, -25%" in refused.json()["why"]["en"]
-    assert "Allocations : dépense, -25 %" in refused.json()["why"]["fr"]
-    assert "your own table" in refused.json()["fix"]["en"]
+    known = recipe | {"checks": [check | {"policy": "family_benefits"}]}
+    gap = {"en": "A quarter is missing here.", "fr": "Il manque un quart ici."}
     reform = {"policy": "family_benefits", "parameters": {"changes": {"baby": 0.2}}}
-    told = ask("simulate", population="made-up-families", policies=[reform], start_year=2019)
-    assert "Allowances: spending, -25%" in told
-    with pytest.raises(PopulationError, match="too far from the published figures"):
-        example = {"template_name": "family-allowances-same-for-all", "policy": {}}
-        run_scenario(example | {"start_year": 2019, "end_year": 2019}, population=path.parent / "data.csv")
+
+    def said(content: dict[str, Any]) -> tuple[Any, list[Any], str]:
+        path.write_text(json.dumps(content), encoding="utf-8")
+        effects = server.post("/api/indicators/effects", json=_run(server)).json()
+        about = effects["metadata"]["family_benefits"]
+        told = ask("simulate", population="made-up-families", policies=[reform], start_year=2019)
+        return about["gap"], [one["name"] for one in about["failed_checks"]], json.dumps(told)
+
+    shown, checks, told = said(known)
+    assert (shown, checks) == (None, [name])
+    assert told.count("Allowances: spending: 90 here, 120 published") == 1
+
+    shown, checks, told = said(known | {"family_benefits": {"gap": gap}})
+    assert (shown, checks) == (gap, [])
+    assert told.count(gap["en"]) == 1 and name["en"] not in told
 
 
 def test_a_user_sends_their_own_table_of_families(server: TestClient, tmp_path: Path) -> None:

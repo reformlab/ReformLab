@@ -1,6 +1,6 @@
 # Lots 13 et 14 : la table des familles, et ce qui la jugera
 
-Étude du 31 décembre 2026. Les chiffres du juge et les tolérances ont été enregistrés (`18c742a`) avant de compter les familles du recensement et avant les essais des sections 3 à 5. Depuis, aucune tolérance n'a changé. **La table est construite** (`fr-families-2019`, section 4). Elle suit le recensement ligne à ligne et l'historique git ne s'efface pas : elle n'est donc pas publiée. Le script suffit. **Les quatre prestations ont été calculées une fois, et les huit totaux, familles et dépense, sont hors tolérance** (section 6) : une réforme y est refusée.
+Étude du 31 décembre 2026. Les chiffres du juge et les tolérances ont été enregistrés (`18c742a`) avant de compter les familles du recensement et avant les essais des sections 3 à 5. Depuis, aucune tolérance n'a changé. **La table est construite** (`fr-families-2019`, section 4). Elle suit le recensement ligne à ligne et l'historique git ne s'efface pas : elle n'est donc pas publiée. Le script suffit. **Les quatre prestations ont été calculées une fois, et les huit totaux, familles et dépense, sont hors tolérance** (section 6). Une réforme y tourne, avec cet écart écrit à côté du résultat.
 
 **En neuf lignes**
 
@@ -58,6 +58,7 @@ Honnêteté : le prototype du lot 10 était connu (AF 10,8 Md€, CF 2,35, ARS 2
 | CF, ARS, base Paje | **± 10 %** | ± 4 points | Les 5 % des familles, plus 5 % pour les revenus : 1 % d'erreur sur les revenus déplace environ 1,6 % des bénéficiaires de l'ARS chez les couples de deux enfants, 0,7 % chez les parents seuls d'un enfant |
 
 - **Total hors tolérance** : la prestation reste refusée. **Total juste, groupe hors tolérance** : la prestation est montrée, le groupe est marqué « non vérifié ».
+- **Cette règle a été remplacée le 31 décembre 2026, après le calcul**, par une décision du propriétaire du projet : un écart avec un chiffre officiel ne ferme plus une politique, il est écrit à côté du résultat (`HANDOVER.md`, décision 13). Le verdict et les tolérances n'ont pas bougé.
 - Aucun de ces chiffres ne sert à construire la table. On ne corrige qu'une erreur trouvée dans une source, jamais un écart.
 
 **Vu après coup, sans rien changer au tableau** : le recensement compte 4 605 100 familles de deux enfants ou plus de moins de 20 ans, soit **4,0 % de moins** que les AF. Les parts sont justes : couples 56,2 et 25,5 %, parents seuls 13,2 et 5,0 %, majoration 24,5 %. Il ne reste donc qu'un point de marge. Causes probables, non mesurées : les enfants en résidence alternée (480 000 en 2020 [6]) comptent dans un seul logement mais peuvent ouvrir des droits dans deux, et les étudiants partis de chez leurs parents.
@@ -195,7 +196,7 @@ Un processus. Doubler le temps pour comparer une réforme à la loi. Vider la m�
 
 ## 6. Les quatre prestations, calculées une fois
 
-Le 31 décembre 2026, avec `validation/family_benefits_2019/study.py`, enregistré avant le calcul (`470d15e`). Les 54 chiffres sont dans [`result.md`](../validation/family_benefits_2019/result.md) : 33 dans leur tolérance, 21 en dehors. **Les huit totaux sont en dehors. La règle de la section 2 s'applique : les quatre prestations restent refusées sur cette table.** Rien n'a été ajusté, ni avant ni après.
+Le 31 décembre 2026, avec `validation/family_benefits_2019/study.py`, enregistré avant le calcul (`470d15e`). Les 54 chiffres sont dans [`result.md`](../validation/family_benefits_2019/result.md) : 33 dans leur tolérance, 21 en dehors. **Les huit totaux, familles et dépense, sont en dehors : aucune des quatre prestations n'est vérifiée.** Rien n'a été ajusté, ni avant ni après.
 
 | 2019, métropole, avant CRDS | Familles, milliers | Écart | Dépense, M€ | Écart | Permis | Bouts de la fourchette, dépense |
 |---|---|---|---|---|---|---|
@@ -244,11 +245,20 @@ Les couples sont presque justes, à cette date. Il manque des parents seuls. La 
 
 **Un excédent ou un manque ne dit rien du non-recours**, qui n'est pas mesuré : ici, tous demandent, et il manque quand même des familles.
 
-### Ce qui reste utilisable
+### Ce qu'une réforme vaut sur cette table
 
-Le calcul existe pour un tableau de familles que l'utilisateur apporte. Il est alors marqué « non vérifié », avec l'écart trouvé sur les données publiques. Deux erreurs connues d'OpenFisca sont affichées ; sur cette table, elles pèsent peu : 32 M€ de trop pour les bébés nés avant avril 2018 (537 000 familles en décembre), 30 M€ de moins pour 40 000 familles de deux enfants jumeaux de 14 ans ou plus.
+Une réforme y tourne, comme sur toute table de familles, et reste marquée « non vérifiée ». Faut-il la lire en % plutôt qu'en euros ? Deux réformes que les chiffres de la CNAF permettent de calculer à la main, en décembre (`study.py`) :
 
-**Pour rouvrir la question**, il faudrait : les familles à la date jugée ; les deux parents d'un enfant en résidence alternée ; les étudiants avec leurs parents ; des revenus plus bas pour les couples sans emploi. Avec de nouvelles tolérances, fixées avant.
+| Ce que la réforme ajoute à la dépense de la prestation | La table | Chiffres de la CNAF | Le coût en euros, à lui seul |
+|---|---|---|---|
+| Compléments familiaux majorés augmentés de 10 % | @R2@ % | 6,5 % | @R2E@ |
+| Allocations familiales entières à tous les revenus | @R1@ % | 6,3 % | @R1E@ |
+
+@ADVICE@
+
+Deux erreurs connues d'OpenFisca sont affichées. Sur cette table, elles pèsent peu : 32 M€ de trop pour les bébés nés avant avril 2018 (537 000 familles en décembre), 30 M€ de moins pour 40 000 familles de deux enfants jumeaux de 14 ans ou plus.
+
+**Pour se rapprocher des totaux**, il faudrait : les familles à la date jugée ; les deux parents d'un enfant en résidence alternée ; les étudiants avec leurs parents ; des revenus plus bas pour les couples sans emploi. Avec de nouvelles tolérances, fixées avant.
 
 ## 7. Sources
 

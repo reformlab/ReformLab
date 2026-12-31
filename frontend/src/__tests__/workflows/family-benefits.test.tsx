@@ -54,10 +54,24 @@ it("a user changes two benefits and reads what it costs, who gains, and what eac
   const paid = within(screen.getByRole("table", { name: "What each benefit costs in a year" }));
   expect(paid.getByRole("row", { name: /^Allocations familiales/ })).toHaveTextContent("€13 M€14 M+€2 M");
   expect(paid.getByRole("row", { name: /^Complément familial/ })).toHaveTextContent("€2 M€2 M€0");
-  expect(said).toHaveTextContent("on public data, this calculation pays 10 to 29% less than what was paid in 2019");
+  expect(said).toHaveTextContent("compare the amounts before the reform with those that the CNAF publishes");
   expect(said).toHaveTextContent("For two children of the same age, 14 or over");
   expect(within(screen.getByLabelText("By")).getAllByRole("option").map((option) => option.textContent))
     .toEqual(["Tenth of families", "Number of children under 21", "Kind of family"]);
+});
+
+it("a population far from the published figures says it in one sentence, beside the result", async () => {
+  await run();
+  const effects = structuredClone(benefitsAnswers["POST /api/indicators/effects"]);
+  const about = effects.metadata.family_benefits;
+  const gap = { en: "The money paid here is too low.", fr: "La dépense est trop basse ici." };
+  answer({ "POST /api/indicators/effects": { ...effects, metadata: { ...effects.metadata, family_benefits: { ...about, gap } } } });
+  await click(/^Step 3/);
+  await click("Run the simulation");
+  await waitFor(() => { expect(read()).toContain(gap.en); });
+  expect(read()).not.toContain("compare the amounts before the reform");
+  act(() => { setLanguage("fr"); });
+  expect(read()?.split(gap.fr)).toHaveLength(2);
 });
 
 it("in both languages, the results are those of families, never of households", async () => {

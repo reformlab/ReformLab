@@ -147,6 +147,8 @@ export interface EffectsResponse {
     family_benefits: {
       benefits: { name: Text; by_law: number; with_policy: number }[];
       known_errors: Text;
+      /** What this population gives instead of the published figures, in one sentence. It replaces `failed_checks`. */
+      gap: Text | null;
       failed_checks: RecipeCheck[];
     } | null;
     /**

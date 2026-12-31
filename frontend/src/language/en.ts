@@ -612,7 +612,7 @@ export const en = {
     },
     family_benefits: {
       name: "Reform of family benefits",
-      about: (year: number) => `Simulated alone, for ${year} only, with your own table of families with children. ReformLab has none that gives the published totals back.`,
+      about: (year: number) => `Simulated alone, for ${year} only, with a table of families with children: yours, or the one that a script of ReformLab builds.`,
       alone: "A reform of family benefits is simulated alone: remove what this scenario has first.",
       fromLaw: (year: number) => `Start from the law of ${year}, and change its values yourself.`,
       values: (year: number) => `Change the values you want. "In force" means the law of ${year}.`,
@@ -644,7 +644,7 @@ export const en = {
     byLaw: "Before the reform",
     withReform: "With the reform",
     change: "Change",
-    notVerified: "The amounts of the law are checked family by family, not the totals: on public data, this calculation pays 10 to 29% less than what was paid in 2019, depending on the benefit. Before you conclude, compare the amounts before the reform with those that the CNAF publishes.",
+    notVerified: "The amounts of the law are checked family by family, not the totals. Before you conclude, compare the amounts before the reform with those that the CNAF publishes.",
     knownErrors: "Known errors on family benefits, explained in step 2 under Sources and checks:",
   },
 

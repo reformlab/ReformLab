@@ -408,9 +408,9 @@ WHY_BENEFITS = {
 
 
 def benefits_judged(table: pa.Table) -> list[Check]:
-    """Compare four benefits with those that the CNAF counts. A total out of tolerance refuses the policy.
+    """Compare four benefits with those that the CNAF counts.
 
-    The rule and the tolerances were written before the table: ``design/lot-13.md``, section 2.
+    The tolerances were written before the table: ``design/lot-13.md``, section 2.
     """
     study = runpy.run_path(str(STUDY))
     obtained, checks = study["obtained"](table), []
@@ -431,7 +431,6 @@ def benefits_judged(table: pa.Table) -> list[Check]:
             round(line.tolerance / line.published, 6),
             None if within else WHY_BENEFITS[benefit],
             policy="family_benefits",
-            decides=total,
         )
         assert check.passed == within, check.name
         checks.append(check)

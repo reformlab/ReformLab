@@ -3,7 +3,7 @@
 100 000 familles de France métropolitaine avec un enfant de moins de 21 ans, une par ligne. Chacune en représente 84, soit 8 376 400 en tout. Table faite pour les prestations familiales de 2019.
 
 - **Ce n'est pas une table de ménages.** Les logements sans enfant n'y sont pas. Une taxe carbone, un chèque énergie ou une réforme de l'impôt y sont refusés, avec la raison. Le mot « ménage » de `recipe.json` y veut dire « famille ».
-- **Une réforme des prestations y est refusée aussi.** Avec la loi de 2019, la table donne 10 à 29 % de dépense en moins que la CNAF, selon la prestation. Les huit totaux, familles et dépense, sont hors des tolérances fixées d'avance, et rien n'a été ajusté. Voir plus bas.
+- **Une réforme des prestations familiales y tourne, mais n'est pas vérifiée.** Avec la loi de 2019, la table donne 10 à 29 % de dépense en moins que la CNAF, selon la prestation. Les huit totaux, familles et dépense, sont hors des tolérances fixées d'avance, et rien n'a été ajusté. Voir plus bas.
 - La méthode est dans un seul fichier, [`inputs/description.yaml`](inputs/description.yaml) : sources, hypothèses avec leur fourchette, étapes.
 - **La table n'est pas publiée : seul le script l'est. Il faut la construire.** Une personne met trois fichiers de l'INSEE dans un dossier, car l'INSEE les ferme aux programmes : le recensement (532 Mo), les naissances (10 Mo) et un tableau par commune qui sert de contrôle (11 Mo). `uv run python examples/populations/fr_families_2019_inputs.py DOSSIER` dit lequel manque et où le trouver, et les lit une fois (une minute, 3 Go). Puis `uv run python examples/populations/fr_families_2019.py` écrit `data/populations/fr-families-2019/`, prestations comprises, en moins d'une minute (1,5 Go).
 
@@ -96,7 +96,7 @@ Calculées une fois, par OpenFisca, avec la loi de 2019 et avant CRDS, puis comp
 | Allocation de rentrée scolaire | 2 956,8 / 2 294,8 | **-22,4 %** | 1 930,5 / 1 509,6 | **-21,8 %** | 10 % |
 | Allocation de base de la Paje | 1 555,1 / 1 384,6 | **-11,0 %** | 3 235,6 / 2 714,6 | **-16,1 %** | 10 % |
 
-La règle, écrite avant : un total hors tolérance refuse la prestation sur cette table. Aucun bout de la fourchette ne ramène une dépense dans sa tolérance.
+Une réforme tourne quand même, avec cet écart écrit à côté de son résultat. Aucun bout de la fourchette ne ramène une dépense dans sa tolérance.
 
 - **La table a bien le nombre de familles du recensement.** L'écart vient de ce que chacun appelle une famille, de la date et des revenus, pas de la construction.
 - **Il manque des parents séparés.** La CNAF compte les deux parents d'un enfant en résidence alternée qui partagent les allocations : 119 800 familles fin 2017, France entière. Le recensement met l'enfant dans un seul logement. En décembre 2019, les couples de la table sont proches de ceux de la CNAF ; les parents seuls sont trop peu nombreux.

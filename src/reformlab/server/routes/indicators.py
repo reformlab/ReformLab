@@ -211,6 +211,7 @@ def _about_benefits(recipe: dict[str, Any], groups: pa.Table) -> dict[str, Any]:
 
     total = put_together(groups, "year")
     checks = [check for check in recipe.get("checks", []) if check.get("policy") == "family_benefits"]
+    gap = recipe.get("family_benefits", {}).get("gap")
     return {
         "benefits": [
             {
@@ -221,7 +222,8 @@ def _about_benefits(recipe: dict[str, Any], groups: pa.Table) -> dict[str, Any]:
             for one in BENEFITS
         ],
         "known_errors": KNOWN_ERRORS,
-        "failed_checks": [check for check in checks if not check["passed"]],
+        "gap": gap,
+        "failed_checks": [] if gap else [check for check in checks if not check["passed"]],
     }
 
 

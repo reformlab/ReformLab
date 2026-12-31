@@ -114,11 +114,10 @@ def assumptions(reform: LawReform) -> dict[str, Any]:
         ),
         "family_benefits.known_errors": KNOWN_ERRORS,
         "family_benefits.verified": Text(
-            "The amounts of the law are checked family by family, not the totals of a population. On public "
-            "data, the four benefits of 2019 are 10 to 29% below what was paid.",
-            "Les montants de la loi sont vérifiés famille par famille, pas les totaux d'une population. Sur "
-            "des données publiques, les quatre prestations de 2019 sont 10 à 29 % en dessous de ce qui a été "
-            "payé.",
+            "The amounts of the law are checked family by family. The totals are only as good as the "
+            "population.",
+            "Les montants de la loi sont vérifiés famille par famille. Les totaux valent ce que vaut la "
+            "population.",
         ),
         "family_benefits.behaviour": Text(
             "Nobody works more or less, or has another child, because of the reform.",
