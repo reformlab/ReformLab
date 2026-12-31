@@ -174,7 +174,7 @@ class EnergyVoucherParameters(PolicyParameters, policy_type="energy_voucher"):
 
 @dataclass(frozen=True)
 class PurchaseAidParameters(PolicyParameters, policy_type="purchase_aid"):
-    """An aid for what households buy or for works at home, or another change of what an option costs them.
+    """An aid or a tax on what households buy or on works at home, or another change of what it costs them.
 
     ``decision``: the id of the decision that it changes, such as "solar_panels". The households of the run
     then take this decision.
@@ -182,7 +182,9 @@ class PurchaseAidParameters(PolicyParameters, policy_type="purchase_aid"):
     stay as today, with the aid that already exists. A value is one number for all, or ten numbers, one for
     each tenth of households from the lowest incomes, or {"value": {"owner": 1000, "tenant": 0},
     "by": "tenure"}, one for each value of a column or of a class. {"value": 30, "percent_of": "small_price"}
-    is 30 % of another value.
+    is 30 % of another value. A name made of an option and ``.aid`` or ``.tax`` adds an aid of the State to
+    this option, or a tax that the State receives, on top of what exists: {"electric.aid": {"amount": 3000,
+    "who": {"income_decile": {"at_most": 5}}}, "petrol.tax": 1000}. A list gives several rules, which add up.
     """
 
     decision: str = ""
@@ -192,17 +194,19 @@ class PurchaseAidParameters(PolicyParameters, policy_type="purchase_aid"):
         _refuse_unread(
             self,
             ("rate_schedule", "exemptions", "thresholds", "covered_categories"),
-            Text("An aid for a purchase", "Une aide à l'achat"),
+            Text("An aid or a tax on a purchase", "Une aide ou une taxe à l'achat"),
             Text("Give decision and changes only", "Donnez seulement decision et changes"),
         )
         for name in ("decision", "changes"):
             if not getattr(self, name):
                 raise PolicyError(
-                    Text("This aid would change nothing", "Cette aide ne changerait rien"),
+                    Text("This aid or tax would change nothing", "Cette aide ou taxe ne changerait rien"),
                     Text(f"It has no '{name}'", f"Elle n'a pas de « {name} »"),
                     Text(
-                        "Choose a decision, such as solar_panels, and give another value to a cost",
-                        "Choisissez une décision, comme solar_panels, et donnez une autre valeur à un coût",
+                        "Choose a decision, such as solar_panels, and give another value to a cost, or an "
+                        "aid or a tax to an option",
+                        "Choisissez une décision, comme solar_panels, et donnez une autre valeur à un coût, "
+                        "ou une aide ou une taxe à une option",
                     ),
                     invalid_fields=(f"policy.{name}",),
                 )

@@ -20,9 +20,11 @@ The formula is in `templates/carbon_tax/compute.py`, and the emission factors wi
 
 `income-tax-cut-2020` is the cut of the finance law for 2020, on the incomes of 2019. It needs a population of tax households, such as `fr-foyers-2019`, and is simulated alone. `templates/tax_benefit.py` lists the parameters that a user can change, with their unit and bounds. The bounds are ours, without a source. `official_cost` gives what the State expected the reform to cost: results are compared with it, as long as the values are those of the file.
 
-## Aid for a purchase: simulated
+## Aid or tax on a purchase: simulated
 
 `aid-solar-panels` gives 1,000 EUR to each household that installs solar panels: an illustration, not the amount of an official text. An aid names a decision of households, here the example `investment/examples/solar_panels.json`, and the new values of its costs. The effect is the difference with the decision as it is today.
+
+`bonus-malus-next-car` adds an aid to one option and a tax to another: 4,000 EUR for the electric cars of the five lowest tenths, 2,000 EUR to pay on the heavy ones. Its decision, `investment/examples/next_car.json`, is invented too. Any option of any decision takes such an aid or tax, without a change of the decision.
 
 ## Energy voucher: simulated
 

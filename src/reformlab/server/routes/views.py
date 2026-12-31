@@ -119,7 +119,7 @@ def about_run(
     from reformlab.orchestrator.panel import PanelOutput, meaning
     from reformlab.templates.current_law import comparison_point, current_law_rate
     from reformlab.templates.household_policies import POLICIES, types_asked
-    from reformlab.templates.purchase_aid import AID_RECEIVED, PAYERS
+    from reformlab.templates.purchase_aid import AID_RECEIVED, WHO_PAYS
 
     assert result.kept is not None
     recipe = recipe_of(metadata, library)
@@ -155,6 +155,8 @@ def about_run(
         "compared_with": comparison_point(assumptions),
         "current_law_rate": current_law_rate(assumptions),
         "investment_decisions": recorded_investment(assumptions) is not None,
-        # Those whose aid households receive: the view "aid" says who
-        "aid_paid_by": {payer: PAYERS[payer] for payer, names in AID_RECEIVED.items() if names[0] in columns},
+        # Those whose aid households receive, and the tax on what they buy: the view "aid" says who
+        "aid_paid_by": {
+            payer: WHO_PAYS[payer] for payer, names in AID_RECEIVED.items() if names[0] in columns
+        },
     }

@@ -28,14 +28,14 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : sept vues, acceptées par le juge |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
 | 11 | Aide à l'achat d'une voiture | Fait, acceptée par le juge : 143 M€ par an pour l'État, pour 3 000 € sous le plafond (non vérifié : pas de chiffrage officiel) |
-| 11 bis | Malus automobile | À modéliser sans attendre les données (décision 13), par le lot 18. Pour des chiffres français : le service de l'Agence européenne pour l'environnement était en panne les 30 et 31 décembre 2026. À réessayer |
+| 11 bis | Malus automobile | Le lot 18 sait taxer n'importe quel achat, avec un exemple inventé. Pour des chiffres français : le service de l'Agence européenne pour l'environnement était en panne les 30 et 31 décembre 2026. À réessayer |
 | 12 | Aide au chauffage. L'État ne paie plus les pompes à chaleur par MaPrimeRénov' depuis le 10 décembre 2026 : les certificats des fournisseurs d'énergie les remplacent | Conçu (`design/lot-12.md`), pas codé. Dans l'essai, trois contrôles sur cinq échouent, dont le nombre de pompes, 57 % trop bas. À refaire sur la France détaillée avant de l'ouvrir. Brouillon : branche `claude/wip-lot-12` |
 | 13 | Une population avec personnes, familles et foyers fiscaux | Script seulement : `fr-families-2019` n'est pas publiée (décision de Lucas). S'intègre avec le 14, en un seul commit, car les premiers commits de l'agent contiennent la table |
 | 14 | Prestations familiales | Calcul fait. Quatre dépenses sont de 10 à 29 % sous celles de la Cnaf en 2019 : ouvertes quand même, écart écrit une fois à côté du résultat (décision 13). En cours de finition |
 | 15 | Aides au logement | Étudié (`design/lot-15.md`). Avec le RSA et la prime d'activité, dans un seul type « ressources minimales », après le 14 et le 17 |
 | 16 | RSA, puis prime d'activité | Étudié (`design/lot-15.md`). Avec le 15 ; l'écart aux chiffres officiels sera affiché. Une famille à la fois : lot 17 |
 | 17 | Familles types : l'utilisateur décrit une famille et lit ses droits avant et après une réforme, pour toutes les prestations d'OpenFisca. Aucune population à fabriquer | Conçu (`design/lot-17.md`), en cours : le calcul, puis l'écran |
-| 18 | **Aide ciblée générale** : qui, combien, quand, sur n'importe quelle colonne ; à recevoir ou à payer, chaque année ou à l'achat. Remplace subvention, remise, bonus-malus, malus et aide à la précarité, encore refusés | **Prioritaire**, en cours. Aides et prélèvements de chaque année : codés, à juger (`design/lot-18.md`). Restent la taxe à l'achat, puis l'écran |
+| 18 | **Aide ciblée générale** : qui, combien, quand, sur n'importe quelle colonne ; à recevoir ou à payer, chaque année ou à l'achat. Remplace subvention, remise, bonus-malus, malus et aide à la précarité, encore refusés | **Prioritaire**, en cours. Aides et prélèvements de chaque année, taxe à l'achat : codés, à juger (`design/lot-18.md`). Reste l'écran |
 
 Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 

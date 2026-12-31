@@ -31,11 +31,11 @@ from reformlab.investment.reader import (
 from reformlab.investment.situations import TENTH, Situations, alike
 from reformlab.orchestrator.panel import kinds_of_household, own_columns
 from reformlab.orchestrator.panel import values_of as values_of_column
-from reformlab.rules.numbers import ONE, class_of, names_of
+from reformlab.rules.numbers import ONE, YEAR, class_of, names_of
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR
 from reformlab.templates.current_law import CURRENT_LAW_RATE, CURRENT_LAW_SOURCE, current_law
 from reformlab.templates.household_policies import POLICIES
-from reformlab.templates.purchase_aid import AID_RECEIVED, STATE
+from reformlab.templates.purchase_aid import AID_RECEIVED, BUYERS, STATE
 from reformlab.templates.schema import CarbonTaxParameters, PolicyParameters
 from reformlab.templates.sensitivity import (
     CENTRAL,
@@ -81,14 +81,14 @@ LEFT_OUT = (
     ),
     Text(
         "Choosing changes incomes by the carbon tax only: neither the price of what is chosen, nor the aid "
-        "received, nor the energy that is not taxed.",
+        "received, nor the tax paid on it, nor the energy that is not taxed.",
         "Choisir ne change les revenus que par la taxe carbone : ni par le prix de ce qui est choisi, ni par "
-        "l'aide reçue, ni par l'énergie non taxée.",
+        "l'aide reçue, ni par la taxe payée à l'achat, ni par l'énergie non taxée.",
     ),
     Text(
-        "The public budget counts the tax and the aid that the State pays. Everyone who takes an option "
+        "The public budget counts the taxes and the aid that the State pays. Everyone who takes an option "
         "receives its aid, unless the decision gives the share of those who do.",
-        "Le budget public compte la taxe et les aides que verse l'État. Tous ceux qui prennent une option "
+        "Le budget public compte les taxes et les aides que verse l'État. Tous ceux qui prennent une option "
         "reçoivent ses aides, sauf si la décision donne la part de ceux qui les reçoivent.",
     ),
 )
@@ -249,8 +249,8 @@ class InvestmentRun:
 
     ``policies`` are those computed on the table of households, such as a carbon tax. ``changes`` are what the
     others do, those of ``purchase_aid``: for each decision, the new value of some of its costs or barriers,
-    in all the years. ``reference`` holds the laws that the effects are compared with, none when the law has
-    nothing like these policies, or None to compare with their absence.
+    in all the years, and what they add to an option. ``reference`` holds the laws that the effects are
+    compared with, none when the law has nothing like these policies, or None to compare with their absence.
     """
 
     decisions: tuple[Decision, ...]
@@ -263,7 +263,8 @@ class InvestmentRun:
 
     def __post_init__(self) -> None:
         check_together(self.decisions, self.changes, [*self.population.column_names, TENTH])
-        check_together(self._changed(self.decisions), (), [*self.population.column_names, TENTH])
+        changed = self._changed(self.decisions)
+        check_together(changed, (), [*self.population.column_names, TENTH], by_year=True)
         for decision in self.decisions:
             first, start = decision.first_year or self.years[0], self.years[0]
             if start < first:
@@ -430,7 +431,12 @@ class InvestmentRun:
         about = {name: _about(of) if name in energies else of for name, of in columns.columns.items()}
         asked = [one for decision in (*decisions, *changed) for one in decision.conditions]
         limits = [part for one in asked for part in one.parts if part.columns & {*energies}]
-        met = [limit.met(columns.with_columns_of(after)) for limit in limits]
+        read = columns.with_columns_of(after)
+        met = [
+            limit.met(read.with_columns({YEAR: np.full(len(read), float(year))}))
+            for limit in limits
+            for year in (self.years if YEAR in limit.columns else self.years[:1])
+        ]
         first, kind = alike([*(of[name] for of in (about, classes.columns) for name in sorted(of)), *met])
         weight = np.bincount(kind, columns.weight)
         burnt = {}
@@ -481,10 +487,15 @@ class InvestmentRun:
                 equipment=(self._scale(outcome, "policies", year), self._scale(outcome, "law", year)),
             )[year]
             aids = [aid for (when, _), one in outcome.items() if when == year for aid in one.added.values()]
-            cost = sum(aid.cost.get(STATE, 0.0) for aid in aids)
-            paid = sum(aid.paid.get(STATE, 0.0) for aid in aids)
+            cost, more_tax = (sum(aid.cost.get(payer, 0.0) for aid in aids) for payer in (STATE, BUYERS))
+            paid, tax = (sum(aid.paid.get(payer, 0.0) for aid in aids) for payer in (STATE, BUYERS))
             results[year] = [
-                replace(effect, budget=effect.budget - cost, paid={**effect.paid, "purchase_aid": paid})
+                replace(
+                    effect,
+                    collected={**effect.collected, "purchase_aid": tax},
+                    budget=effect.budget - cost + more_tax,
+                    paid={**effect.paid, "purchase_aid": paid},
+                )
                 for effect in effects
             ]
         return results
@@ -545,6 +556,8 @@ class InvestmentRun:
                 self._every_year(path, "given", (what, payer)) for what in ("aid", "aided") for path in _PATHS
             ]
             if any(column.any() for column in columns):
+                if payer == BUYERS:  # what the law gives is below 0 for a tax
+                    columns[1] = 0.0 - columns[1]
                 received |= dict(zip(names, columns, strict=True))
         return received
 

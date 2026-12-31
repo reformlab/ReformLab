@@ -30,13 +30,14 @@ from reformlab.investment.run import (
     recorded_run,
     values_of,
 )
-from reformlab.templates.purchase_aid import PAYERS, STATE
+from reformlab.templates.purchase_aid import BUYERS, STATE, WHO_PAYS
 
 __all__ = [
+    "BUYERS",
     "INVESTMENT_DECISIONS",
-    "PAYERS",
     "ROLES",
     "STATE",
+    "WHO_PAYS",
     "Decision",
     "InvestmentRun",
     "assumptions_of",

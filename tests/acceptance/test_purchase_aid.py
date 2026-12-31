@@ -91,7 +91,7 @@ def test_an_aid_that_the_law_already_gives_is_replaced(api: TestClient) -> None:
     assert answer["metadata"]["payments"][0]["column"] == "paid_purchase_aid"
     (replaced,) = (law for law in answer["metadata"]["law"] if law["column"].startswith("replaced_"))
     assert replaced["column"] == "replaced_purchase_aid"
-    assert replaced["name"]["en"] == "Replaced: the aid for purchases in force"
+    assert replaced["name"]["en"] == "Replaced: the aid and the tax on purchases in force"
     assert state["received"] == 0 < state["replaced_purchase_aid"] < -state["paid_purchase_aid"] / 3
     assert state["change"] == pytest.approx(-run["aid_cost"], abs=0.01) == run["budget"]
 

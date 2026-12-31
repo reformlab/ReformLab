@@ -39,12 +39,14 @@ from reformlab.investment.decision import (
     Decision,
     Option,
     Owned,
+    Paid,
     Way,
     named,
 )
 from reformlab.investment.situations import Situations, joined
 from reformlab.population.table import columns_by_name
-from reformlab.rules.numbers import ZERO, Condition, Number, names_of, wrong
+from reformlab.rules.numbers import YEAR, ZERO, Condition, Number, names_of, wrong
+from reformlab.templates.purchase_aid import BUYERS
 from reformlab.text import Text, in_both, listed, number
 
 _FEW = 20  # values of a column that a refusal can list
@@ -56,12 +58,14 @@ ByOption = Mapping[tuple[str, int], np.ndarray]
 
 @dataclass(frozen=True)
 class Taken:
-    """What households take in one market during a year, on one path, and the aid that they receive for it.
+    """What households take in one market during a year, on one path, and what is paid with it.
+
+    The aid comes from its payers. The tax is there too: its payers are the buyers, see ``Option.paid``.
 
     Attributes:
         number: How many each household (columns) can expect to take of each option (rows).
-        aid: What each payer gives to each household, in EUR.
-        aided: How many of the options taken by each household receive the aid of this payer.
+        aid: What each payer pays for each household, in EUR.
+        aided: How many of the options taken by each household are concerned.
         added, removed: What the policies add to the aid of those who take an option on this path, where they
             raise it, and what they take away where they lower it. By household, in EUR, only for the payers
             and the options (by their position) whose aid they change. Under the law, nobody receives it: it
@@ -92,9 +96,15 @@ class Policies:
     decisions: Sequence[Decision]
     classes: Situations
 
-    def applied(self, situations: Situations) -> Situations:
-        """Put each household in its class."""
-        return situations.with_columns_of(self.classes)
+    @property
+    def by_year(self) -> bool:
+        """Whether what they set is not the same every year."""
+        return any(YEAR in decision.columns for decision in self.decisions)
+
+    def applied(self, situations: Situations, year: int) -> Situations:
+        """Put each household in its class, and say the year if they need it."""
+        applied = situations.with_columns_of(self.classes)
+        return applied.with_columns({YEAR: np.full(len(applied), float(year))}) if self.by_year else applied
 
 
 @dataclass(frozen=True)
@@ -138,12 +148,13 @@ class Choice:
 
 @dataclass(frozen=True)
 class Cost:
-    """What an option costs in EUR, on average: its price, the aid of each payer, and the bills of a year.
+    """What an option costs in EUR, on average: its price and tax, the aid of each payer, a year of bills.
 
     None: the decision does not give it. It is then part of what the share says.
     """
 
     price: float | None
+    tax: float
     aid: Mapping[str, float]
     bill: float | None
 
@@ -228,8 +239,9 @@ class Model:
         First under the law, then with the policies, which are there from the first year simulated on.
         """
         for decision in policies.decisions:
-            rows = policies.applied(self._first[decision.id])
-            _check_numbers(decision, rows.where(decision.who.met(rows)))
+            for year in years if YEAR in decision.columns else years[:1]:
+                rows = policies.applied(self._first[decision.id], year)
+                _check_numbers(decision, rows.where(decision.who.met(rows)))
         first = min(decision.first_year or years[0] for decision in self.decisions)
         owners: dict[tuple[str, str, str], float] = {}
         law = changed = self.start
@@ -239,7 +251,7 @@ class Model:
             after = [self._after_a_year(self.decisions, law, now[0], years[0])]
             if year in years:
                 now.append(replace(now[0], january=changed, prices=policies.prices[year], taken=[]))
-                situations = policies.applied(changed)
+                situations = policies.applied(changed, year)
                 after.append(self._after_a_year(policies.decisions, situations, now[1], years[0]))
             for owned in self.owned:
                 factors = _other_changes(owned, after[0], year + 1)
@@ -279,7 +291,7 @@ class Model:
         They are the same households: those who have to choose under the law. ``law`` and ``policies`` are a
         year of ``follow``.
         """
-        assert policies.policies
+        assert policies.policies and policies.year
         applied, situations = policies.policies, law.january
         without = replace(law, policies=None, taken=[])
         with_them = replace(without, prices=policies.prices)
@@ -288,7 +300,7 @@ class Model:
             for way, changed_way in zip(decision.ways, changed.ways, strict=True):
                 part = rows.chance * way.rate.read(rows) * decision.count.read(rows)
                 before = self.chances(decision, way, rows, without)
-                after = self.chances(changed, changed_way, applied.applied(rows), with_them)
+                after = self.chances(changed, changed_way, applied.applied(rows, policies.year), with_them)
                 deciders, *taken = (
                     self._by_household(rows, part * chance)
                     for chance in (np.ones(len(rows)), *before.T, *after.T)
@@ -299,19 +311,19 @@ class Model:
 
     def offers(self, law: Year, policies: Year) -> Iterator[Offer]:
         """Say what each option costs those who choose in a year, without the policies then with them."""
-        assert policies.policies
+        assert policies.policies and policies.year
         applied, situations = policies.policies, law.january
         without = replace(law, policies=None, taken=[])
         for decision, changed in zip(self.decisions, applied.decisions, strict=True):
             rows = situations.where(decision.who.met(situations))
             for way, changed_way in zip(decision.ways, changed.ways, strict=True):
-                count = _deciders(decision, way, rows)
+                count, applied_to = _deciders(decision, way, rows), applied.applied(rows, policies.year)
                 shares = count @ self.chances(decision, way, rows, without) / count.sum()
                 billed = bool(decision.prices) or any(option.bill is not ZERO for option in way.options)
                 for i, (option, new) in enumerate(zip(way.options, changed_way.options, strict=True)):
                     able = np.where(option.only_if.met(rows), count, 0)
                     today = self._cost(decision, option, rows, {}, able, billed)
-                    after = self._cost(changed, new, applied.applied(rows), policies.prices, able, billed)
+                    after = self._cost(changed, new, applied_to, policies.prices, able, billed)
                     yield Offer(decision, way, option, float(count.sum()), float(shares[i]), today, after)
             situations = self._decide(decision, situations, without)
 
@@ -333,6 +345,7 @@ class Model:
         given = option.price is not ZERO or not option.sets  # to take nothing costs nothing
         return Cost(
             mean(option.price.read(rows)) if given else None,
+            mean(option.tax.read(rows)),
             {payer: mean(aid.read(rows)) for payer, aid in option.aid.items()},
             mean(self._bill(decision, option, rows, added)) if billed else None,
         )
@@ -388,47 +401,46 @@ class Model:
             for option, chance in zip(way.options, chances.T, strict=True):
                 parts.append(self._after(option, rows).with_chance(rate * chance))
                 self._check_energy(option, parts[-1])
-            now.taken.append(self._taken(decision, way, rows, chances, now.policies))
+            now.taken.append(self._taken(decision, way, rows, chances, now))
         parts.append(rows.with_chance(as_before))
         return joined(parts).merged(self._things)
 
     def _taken(
-        self, decision: Decision, way: Way, rows: Situations, chances: np.ndarray, policies: Policies | None
+        self, decision: Decision, way: Way, rows: Situations, chances: np.ndarray, now: Year
     ) -> Taken:
         """Count what those who choose take, and the aid that goes with it."""
         number = (rows.chance * way.rate.read(rows) * decision.count.read(rows))[:, None] * chances
-        payers = sorted({payer for option in way.options for payer in option.aid})
+        payers = sorted({payer for option in way.options for payer in option.paid})
         aid, aided = ({payer: np.zeros(len(self.weight)) for payer in payers} for _ in range(2))
         for i, option in enumerate(way.options):
-            for payer, given in option.aid.items():
-                amount = given.read(rows)
-                aid[payer] += self._by_household(rows, number[:, i] * amount)
-                aided[payer] += self._by_household(rows, number[:, i] * given.share.read(rows) * (amount > 0))
+            for payer, given in option.paid.items():
+                aid[payer] += self._by_household(rows, number[:, i] * given.read(rows))
+                aided[payer] += self._by_household(rows, number[:, i] * given.concerned(rows))
         added: dict[tuple[str, int], np.ndarray] = {}
         removed: dict[tuple[str, int], np.ndarray] = {}
-        for (payer, i), more in self._changes_in_aid(decision.id, way.id, rows, policies).items():
+        for (payer, i), more in self._changes_in_aid(decision.id, way.id, rows, now).items():
             for change, part in ((added, np.maximum(more, 0)), (removed, np.maximum(-more, 0))):
                 if part.any():
                     change[payer, i] = self._by_household(rows, number[:, i] * part)
         by_household = np.stack([self._by_household(rows, taken) for taken in number.T])
         return Taken(decision, way, by_household, aid, aided, added, removed)
 
-    def _changes_in_aid(
-        self, decision: str, way: str, rows: Situations, policies: Policies | None
-    ) -> ByOption:
+    def _changes_in_aid(self, decision: str, way: str, rows: Situations, now: Year) -> ByOption:
         """Return what the policies change in the aid of each row, for each payer and option of a market."""
-        if policies is None:
+        policies = now.policies
+        if policies is None or now.year is None:
             return {}
         before, after = (
             next(one for of in decisions if of.id == decision for one in of.ways if one.id == way)
             for decisions in (self.decisions, policies.decisions)
         )
-        with_them = policies.applied(rows)
+        with_them = policies.applied(rows, now.year)
         without = rows.with_columns_of(self._classes)
         return {
-            (payer, i): new.aid[payer].read(with_them) - old.aid[payer].read(without)
+            (payer, i): new.paid.get(payer, Paid()).read(with_them)
+            - old.paid.get(payer, Paid()).read(without)
             for i, (old, new) in enumerate(zip(before.options, after.options, strict=True))
-            for payer in new.aid
+            for payer in {*old.paid, *new.paid}
         }
 
     def _check_energy(self, option: Option, taken: Situations) -> None:
@@ -480,7 +492,7 @@ class Model:
                 "Des ménages ne peuvent prendre aucune option : laissez-en une sans « only_if »",
             )
         for i, option in enumerate(way.options):
-            costs[:, i] = option.price.read(rows) + option.hurdle.read(rows)
+            costs[:, i] = option.price.read(rows) + option.tax.read(rows) + option.hurdle.read(rows)
             if "aid" not in ignored:
                 costs[:, i] -= way.aid_weight.read(rows) * option.all_aid(rows)
             if "bills" not in ignored:
@@ -529,8 +541,11 @@ def _check_numbers(decision: Decision, rows: Situations) -> None:
         for part, name in ((part, name) for part in parts for name in LIMITS):
             if isinstance(given := getattr(part, name, None), Number):
                 numbers.append((name, given.read(rows)))
-        for given in (aid for option in decision.options for aid in option.aid.values()):
-            numbers += [("aid", given.amount.read(rows)), ("share", given.share.read(rows))]
+        for option in decision.options:
+            for payer, given in option.paid.items():
+                name = "tax" if payer == BUYERS else "aid"
+                numbers += [(name, given.amount.read(rows)), ("share", given.share.read(rows))]
+                numbers += [(name, one.read(rows)) for one in given.added]
         for name, found in numbers:
             low, high, must_be = LIMITS[name]
             for out in found[~((found >= low) & (found <= high))][:1]:

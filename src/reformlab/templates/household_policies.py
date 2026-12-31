@@ -23,7 +23,7 @@ from reformlab.templates.current_law import (
     voucher_in_force,
 )
 from reformlab.templates.energy_voucher import LAW_SOURCE, LAW_YEARS, simulate_energy_voucher
-from reformlab.templates.purchase_aid import AID_RECEIVED, STATE
+from reformlab.templates.purchase_aid import AID_RECEIVED, BUYERS, STATE
 from reformlab.templates.schema import PolicyParameters
 from reformlab.templates.transfer import AID, CONCERNED, LAW, LEVY, RECEIVERS, simulate_transfer
 from reformlab.text import Text, in_both
@@ -63,7 +63,8 @@ class HouseholdPolicy:
     ``formula`` goes with ``law``, or with ``adds``: the policy adds to the law, unless it says by itself what
     it replaces. Without a formula, the policy is computed elsewhere, with the law it is compared with: by
     OpenFisca for the income tax, or from what households choose. ``replaces`` names what is replaced when
-    ``law`` does not, and ``by_law`` is the column of what it gives, when it is not the usual one.
+    ``law`` does not, and ``by_law`` is the pattern of the columns of what it gives, when they are not the
+    usual ones.
     ``collects`` is the column of the results that the State receives, ``gives`` what it pays. ``apart``: each
     policy of the type has its own line in what is paid, instead of one for the type. ``counts``: the columns
     that count households, such as those who have a right to an aid.
@@ -118,12 +119,15 @@ POLICIES: dict[str, HouseholdPolicy] = {
         depends_on=("incomes",),
     ),
     "purchase_aid": HouseholdPolicy(
-        Text("aid for a purchase", "aide à l'achat"),
+        Text("aid or tax on a purchase", "aide ou taxe à l'achat"),
+        collects=AID_RECEIVED[BUYERS][0],
         gives=Column(
             AID_RECEIVED[STATE][0], Text("Cost of the aid for purchases", "Coût des aides à l'achat")
         ),
-        replaces=Text("the aid for purchases in force", "les aides à l'achat en vigueur"),
-        by_law=AID_RECEIVED[STATE][1],
+        replaces=Text(
+            "the aid and the tax on purchases in force", "les aides et les taxes à l'achat en vigueur"
+        ),
+        by_law=f"{AID_RECEIVED[STATE][1]}|{AID_RECEIVED[BUYERS][1]}",
     ),
     "tax_benefit": HouseholdPolicy(
         Text("income tax", "impôt sur le revenu"),
@@ -252,11 +256,17 @@ def columns_by_law(names: Iterable[str]) -> dict[str, list[str]]:
     return found
 
 
-def name_laws(columns: Iterable[str]) -> list[dict[str, Any]]:
+def name_laws(columns: Mapping[str, Sequence[float]]) -> list[dict[str, Any]]:
     """Name what comes from today's law in ``state_budget``, and say whether it is a tax.
 
     ``replaced_<type>`` is what the policies replace, ``moved_<type>`` what new choices change in the rest.
+    ``columns`` has the amounts of each year. For a type that can give or take, their sign says what it does.
     """
+
+    def is_a_tax(type_: str, amounts: Sequence[float]) -> bool:
+        about = POLICIES[type_]
+        return bool(about.collects) and (bool(about.law) or not about.gives or sum(amounts) < 0)
+
     laws = {type_: about.law.name if about.law else about.replaces for type_, about in POLICIES.items()}
     words = {
         "replaced_": Text("Replaced", "Remplacé"),
@@ -266,9 +276,9 @@ def name_laws(columns: Iterable[str]) -> list[dict[str, Any]]:
         {
             "column": column,
             "name": Text(f"{word.en}: {law.en}", f"{word.fr} : {law.fr}"),
-            "tax": bool(POLICIES[column.removeprefix(start)].collects),
+            "tax": is_a_tax(column.removeprefix(start), amounts),
         }
-        for column in columns
+        for column, amounts in columns.items()
         for start, word in words.items()
         if column.startswith(start) and (law := laws[column.removeprefix(start)])
     ]

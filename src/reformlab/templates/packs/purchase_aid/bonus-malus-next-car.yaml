@@ -1,0 +1,30 @@
+name:
+  en: "Bonus and malus on a purchase"
+  fr: "Bonus et malus sur un achat"
+description:
+  en: >
+    An aid for some purchases, and a tax on others that the State receives. This example gives 4,000 EUR to the
+    five tenths with the lowest incomes when they buy an electric car, and takes 2,000 EUR from those who buy a
+    heavy petrol car. The households and their incomes are those of the population. The cars, their prices and
+    what buyers choose are invented: the example shows how it works, not what France would get.
+  fr: >
+    Une aide pour certains achats, et une taxe sur d'autres, que l'État reçoit. Cet exemple donne 4 000 € aux
+    cinq dixièmes aux plus bas revenus quand ils achètent une voiture électrique, et prend 2 000 € à ceux qui
+    achètent une voiture lourde à essence. Les ménages et leurs revenus sont ceux de la population. Les
+    voitures, leurs prix et ce que choisissent les acheteurs sont inventés : l'exemple montre comment cela
+    marche, pas ce que la France obtiendrait.
+policy_type: purchase_aid
+
+year_schedule:
+  start_year: 2026
+  end_year: 2036
+
+policy:
+  decision: next_car
+  # An illustration: no official text gives these amounts
+  changes:
+    electric.aid:
+      amount: 4000
+      who:
+        income_decile: {at_most: 5}
+    heavy.tax: 2000
