@@ -210,7 +210,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
           <thead className="align-bottom text-slate-500">
             <tr>
               <th className="text-left font-medium">{year}</th>
-              {brief.map(({ column, label }) => <th key={column} className="pl-4 font-medium">{label}</th>)}
+              {brief.map(({ column, label }) => <th key={column} className="pl-3 font-medium">{label}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -243,7 +243,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
         <table className="w-full text-right text-xs tabular-nums">
           <thead className="align-bottom text-slate-500">
             <tr>
-              <th className="text-left font-medium">{year}</th>
+              <th className="min-w-36 text-left font-medium">{year}</th>
               {loaded.map((run) => (
                 <th key={run.id} className="pl-3 font-medium">
                   {run.label}

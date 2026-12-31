@@ -179,6 +179,8 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
       drawing: {
         form: "bars",
         by: columnOf(YEAR, metadata),
+        // The reader adds the bars up: their figures are all written, unless there are too many years
+        lying: new Set(lines.map((line) => line[YEAR])).size <= 5,
         // Each keeps its colour when another is not there
         values: ([["received", words.received, COLORS[0]], ["given_back", words.givenBack, COLORS[1]], ["already_paid", words.alreadyPaid(under), OTHERS], ["change", words.change, COLORS[2]]] as const)
           .filter(([key]) => key === "change" || lines.some((line) => line[key] !== 0))

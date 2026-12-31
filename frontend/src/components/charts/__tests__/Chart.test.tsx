@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { Chart } from "@/components/charts/Chart";
+import { widthOf } from "@/components/charts/layout";
 import { type Column, type Line, partsOf, scaleOf } from "@/components/charts/table";
 import { saveCsv } from "@/utils/save-file";
 
@@ -35,6 +36,15 @@ it("draws two bars per group, each made of the options, and says what colours an
   expect(drawn(chart)).toEqual(expect.arrayContaining(["owners", "tenants", "20%", "80%", "50%", "25%", "75%"]));
   const colours = within(screen.getByRole("list", { name: "What the colours stand for" })).getAllByRole("listitem");
   expect(colours.map((item) => item.textContent)).toEqual(["heat pump", "gas boiler", "Before", "After"]);
+});
+
+it("keeps room for the total at the end of the longest bar", () => {
+  const share = (value: unknown) => `${Number(value)} %`;
+  const lines = [{ band: "loss", part: "a", share: 40 }, { band: "loss", part: "b", share: 21.5 }, { band: "gain", part: "a", share: 38.5 }];
+  render(<Chart title="How many?" lines={lines} file="many" drawing={{ form: "bars", lying: true, stacked: "parts", by: column("band", "Band"), values: [column("share", "Share", share)], parts: partsOf(column("part", "Part"), lines) }} />);
+  const svg = document.querySelector("svg.recharts-surface")!;
+  const total = [...svg.querySelectorAll("text")].find((text) => text.textContent === "61.5 %")!;
+  expect(Number(total.getAttribute("x")) + widthOf("61.5 %")).toBeLessThanOrEqual(Number(svg.getAttribute("width")));
 });
 
 it("draws a point per line, next to the line where both chances are equal", () => {

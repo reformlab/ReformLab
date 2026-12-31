@@ -68,7 +68,8 @@ export function Bars({ lines, panels, drawing, width }: ChartOf<"bars">) {
   const totals = rows.flatMap((row) => stacks.map((stack) => values[0].text(row[`${stack} total`] as number)));
   const written = new Set(totals).size > 1;
   const pieces = series.length > stacks.length;
-  const texts = rows.flatMap((row) => (stacked ? [] : series.map((one) => one.text(row[one.key] as number | null))));
+  // What stands at the end of the bars
+  const texts = stacked ? (written ? totals : []) : rows.flatMap((row) => series.map((one) => one.text(row[one.key] as number | null)));
 
   return (
     <Groups
@@ -152,12 +153,14 @@ function AtTheEnd({ x = 0, y = 0, width = 0, height = 0, index = 0, layout, at }
   const { lying } = layout;
   const beyond = place(amount) + (lying === (amount < 0) ? -5 : 5);
   const lane = range ? LANE[lying ? "lying" : "upright"] : 0;
+  // Without a figure beside it, the range is in the middle
+  const middle = layout.labels ? lane / 2 : width / 2;
   const words = lying
     ? { x: beyond, y: y + (height - lane) / 2, dy: "0.35em", textAnchor: amount < 0 ? "end" as const : "start" as const }
     : { x: range ? x + lane : x + width / 2, y: beyond, dy: amount < 0 ? "0.7em" : 0, textAnchor: range ? "start" as const : "middle" as const };
   return (
     <>
-      {range ? <Range ends={[place(range[0]), place(range[1])]} at={lying ? y + height - lane / 2 : x + lane / 2} lying={lying} /> : null}
+      {range ? <Range ends={[place(range[0]), place(range[1])]} at={lying ? y + height - lane / 2 : x + middle} lying={lying} /> : null}
       {layout.labels ? <text {...words} fill={brand.slate800} {...LABEL}>{text}</text> : null}
     </>
   );

@@ -47,7 +47,7 @@ export function Groups<Row extends { name: string }>({
   // Several bars side by side are as wide as their figures, if there is room for them
   const each = Math.floor((slot * 0.86) / beside) - 2;
   const needed = label + (ranged ? LANE.upright : 0);
-  const thickness = lying ? (beside > 1 && !ranged ? 13 : 18) : Math.min(beside > 1 && each >= needed ? Math.max(thickest, needed) : thickest, each);
+  const thickness = lying ? (ranged ? 20 : beside > 1 ? 13 : 18) : Math.min(beside > 1 && each >= needed ? Math.max(thickest, needed) : thickest, each);
   const names = Math.min(longest + BESIDE_NAME, width * 0.4);
   const room = label === 0 ? 8 : lying ? label + 6 : 16;
   // Amounts written from left to right need room for each
