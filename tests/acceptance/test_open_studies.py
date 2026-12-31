@@ -188,6 +188,23 @@ def test_the_range_holds_the_case_where_low_incomes_buy_as_published() -> None:
     assert study["under_the_median"](given) == pytest.approx(published, abs=0.05)
 
 
+def test_the_aid_for_heating_works_of_2024_has_the_gaps_that_are_written() -> None:
+    """Two checks pass. Three fail and are known: a gap that moves must be seen, and written again."""
+    folder = _STUDIES / "heating_aid_2024"
+    study = runpy.run_path(str(folder / "study.py"))
+    ours = study["obtained"]()
+    figure = runpy.run_path(str(_STUDIES / "report.py"))["Figure"]
+    lines = [figure(*line).row() for line in study["figures"](ours)]
+    assert lines == (folder / "result.md").read_text(encoding="utf-8").splitlines()[-len(lines) :]
+
+    assert {name: round(gap, 1) for name, gap in study["missed"](ours).items()} == {
+        "heat_pumps_a_year": 2.3,
+        "files_by_tenth": 1.7,
+        "aid_by_tenth, tenth 6": 1.0,
+        "aid_by_tenth, tenth 10": 4.8,
+    }
+
+
 @pytest.mark.network()
 def test_the_tables_of_spain_come_from_the_survey(tmp_path: Path) -> None:
     """What the tests of the pipeline read is what the script takes from the file of INE today."""

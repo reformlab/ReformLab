@@ -1,0 +1,25 @@
+name:
+  en: "Heat pumps: back to the aid before 11 December 2026"
+  fr: "Pompes à chaleur : retour aux aides d'avant le 11 décembre 2026"
+description:
+  en: >
+    What if the State paid again, as before 11 December 2026? It gives 5,000, 4,000 or 3,000 EUR by income to
+    owners who replace a gas or oil boiler. Energy suppliers no longer give the certificates added on that day
+    in place of the aid of the State. Both together pay at most 90, 75 or 60% of 12,000 EUR, as then.
+  fr: >
+    Et si l'État payait de nouveau, comme avant le 11 décembre 2026 ? Il donne 5 000, 4 000 ou 3 000 € selon le
+    revenu aux propriétaires qui remplacent une chaudière au gaz ou au fioul. Les fournisseurs d'énergie ne
+    donnent plus les certificats ajoutés ce jour-là à la place de l'aide de l'État. Les deux ensemble paient au
+    plus 90, 75 ou 60 % de 12 000 €, comme à l'époque.
+policy_type: purchase_aid
+
+year_schedule:
+  start_year: 2027
+  end_year: 2036
+
+# The same scale as in aid-heat-pumps.yaml, with the certificates of the order of 5 November 2026
+policy:
+  decision: heating
+  changes:
+    state_aid: {very modest: 5000, modest: 4000, intermediate: 3000, higher: 0}
+    fixed_certificates: {very modest: 0, modest: 0, intermediate: 0, higher: 0}

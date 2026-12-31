@@ -6,7 +6,7 @@ import type { Decision, GroupColumnsResponse, Policy, PopulationLibraryItem, Run
 import { example } from "@/data/example";
 import { both, say, t, type Written } from "@/language";
 import type { RunSettings, Scenario } from "@/types/workspace";
-import { type AidChanges, aidOf, amountIn, decidedIn, decisionOf, findDecision, hasOtherGroups, isAid, whyNotAided, whyNotDecided } from "@/utils/decisions";
+import { type AidChanges, aidOf, decidedIn, decisionOf, findDecision, hasOtherGroups, isAid, whyNotAided, whyNotDecided } from "@/utils/decisions";
 import {
   changesOf, fuelsOf, hasYearlyValues, isTaxReform, listText, missingRates, policiesRequest, policiesText, whyNotOn, wrongValues,
 } from "@/utils/policies";
@@ -263,7 +263,7 @@ export function whyNoRun(scenario: Scenario, known: Known): string[] {
   const missing = keep === "groups" && known.groupColumns ? missingColumns(groupBy, known.groupColumns) : [];
   const elsewhere = policies.filter((policy) => {
     const decision = isAid(policy) ? findDecision(decisionOf(policy), known.decisions, populationId) : undefined;
-    return decision && known.groupColumns && decision.parameters.some((parameter) => hasOtherGroups(amountIn(parameter, changesOf(policy) as AidChanges), decision, known.groupColumns!));
+    return decision && known.groupColumns && decision.parameters.some((parameter) => hasOtherGroups(parameter, changesOf(policy) as AidChanges, decision, known.groupColumns!));
   });
   return [
     ...(policies.length === 0 ? [t.whyNoRun.noPolicy] : []),

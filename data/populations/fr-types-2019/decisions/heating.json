@@ -346,8 +346,8 @@
         "120 m2 or more": 1
       },
       "source": {
-        "en": "Same sheet: 0.5 under 70 m2, 0.7 from 70 to 90 m2, 1 above",
-        "fr": "Même fiche : 0,5 sous 70 m2, 0,7 de 70 à 90 m2, 1 au-dessus"
+        "en": "Ministry, sheet BAR-TH-171, version A78.4: 0.5 under 70 m2, 0.7 from 70 to 90 m2, 1 above",
+        "fr": "Ministère, fiche BAR-TH-171, version A78.4 : 0,5 sous 70 m2, 0,7 de 70 à 90 m2, 1 au-dessus"
       },
       "assumption": {
         "en": "The bands of the population are not those of the sheet: the mean of the two factors that a band crosses.",
@@ -364,8 +364,8 @@
       "unit": {"en": "ratio", "fr": "rapport"},
       "value": 1.11,
       "source": {
-        "en": "Same sheet: 1.2 in zone H1, 1 in H2, 0.7 in H3. Our calculation on the houses heated with gas or oil of the census of 2023, INSEE, https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemt.parquet, with the zone of each department, https://www.ecologie.gouv.fr/sites/default/files/documents/La%20r%C3%A9partition%20des%20d%C3%A9partements%20par%20zone%20climatique.pdf",
-        "fr": "Même fiche : 1,2 en zone H1, 1 en H2, 0,7 en H3. Notre calcul sur les maisons au gaz ou au fioul du recensement de 2023, INSEE, https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemt.parquet, avec la zone de chaque département, https://www.ecologie.gouv.fr/sites/default/files/documents/La%20r%C3%A9partition%20des%20d%C3%A9partements%20par%20zone%20climatique.pdf"
+        "en": "Ministry, sheet BAR-TH-171, version A78.4: 1.2 in zone H1, 1 in H2, 0.7 in H3. Our calculation on the houses heated with gas or oil of the census of 2023, INSEE, https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemt.parquet, with the zone of each department, https://www.ecologie.gouv.fr/sites/default/files/documents/La%20r%C3%A9partition%20des%20d%C3%A9partements%20par%20zone%20climatique.pdf",
+        "fr": "Ministère, fiche BAR-TH-171, version A78.4 : 1,2 en zone H1, 1 en H2, 0,7 en H3. Notre calcul sur les maisons au gaz ou au fioul du recensement de 2023, INSEE, https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemt.parquet, avec la zone de chaque département, https://www.ecologie.gouv.fr/sites/default/files/documents/La%20r%C3%A9partition%20des%20d%C3%A9partements%20par%20zone%20climatique.pdf"
       },
       "assumption": {
         "en": "The mean, for every home: the population does not say where homes are.",
@@ -447,8 +447,8 @@
       "name": "state_aid",
       "role": "cost",
       "label": {
-        "en": "Aid of the State for a heat pump. It ended on 10 December 2026: the amount that a policy gives",
-        "fr": "Aide de l'État pour une pompe à chaleur. Elle a pris fin le 10 décembre 2026 : le montant donné par une politique"
+        "en": "Aid of the State for a heat pump",
+        "fr": "Aide de l'État pour une pompe à chaleur"
       },
       "unit": {"en": "EUR, by income class of the aid", "fr": "euros, par catégorie de revenu de l'aide"},
       "by": "aid_class",
@@ -502,8 +502,8 @@
       "by": "aid_class",
       "value": {"very modest": 90, "modest": 75, "intermediate": 60, "higher": 40},
       "source": {
-        "en": "Same guide, page 16. For higher incomes, who no longer had this aid: Anah, guide of February 2024, https://www.cantal.gouv.fr/sites/default/files/contenu/telechargement/17405/140366/file/202402_Guide_des_aides.pdf",
-        "fr": "Même guide, page 16. Pour les revenus supérieurs, qui n'avaient plus cette aide : Anah, guide de février 2024, https://www.cantal.gouv.fr/sites/default/files/contenu/telechargement/17405/140366/file/202402_Guide_des_aides.pdf"
+        "en": "Anah, guide of September 2026, page 16, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226. For higher incomes, who no longer had this aid: Anah, guide of February 2024, https://www.cantal.gouv.fr/sites/default/files/contenu/telechargement/17405/140366/file/202402_Guide_des_aides.pdf",
+        "fr": "Anah, guide de septembre 2026, page 16, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226. Pour les revenus supérieurs, qui n'avaient plus cette aide : Anah, guide de février 2024, https://www.cantal.gouv.fr/sites/default/files/contenu/telechargement/17405/140366/file/202402_Guide_des_aides.pdf"
       }
     },
     {
@@ -517,8 +517,8 @@
       "by": "persons",
       "value": {"1": 17363, "2": 25393, "3": 30540, "4": 35676, "5": 40835, "6": 45986, "7": 51137, "8": 56288},
       "source": {
-        "en": "Same order, article 3, outside the Paris region. Same ceilings for MaPrimeRénov' in 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226",
-        "fr": "Même arrêté, article 3, hors Île-de-France. Mêmes plafonds pour MaPrimeRénov' en 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226"
+        "en": "Anah, guide of September 2026, outside the Paris region, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226",
+        "fr": "Anah, guide de septembre 2026, hors Île-de-France, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226"
       },
       "assumption": {
         "en": "For every home: the population does not say which ones are in the Paris region, 15% of the houses on gas and 5% of those on oil in the census of 2023. The range takes the ceilings of the Paris region for all.",
@@ -536,8 +536,8 @@
       "by": "persons",
       "value": {"1": 22259, "2": 32553, "3": 39148, "4": 45735, "5": 52348, "6": 58946, "7": 65544, "8": 72142},
       "source": {
-        "en": "Same order, article 3, outside the Paris region. Same ceilings for MaPrimeRénov' in 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226",
-        "fr": "Même arrêté, article 3, hors Île-de-France. Mêmes plafonds pour MaPrimeRénov' en 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226"
+        "en": "Anah, guide of September 2026, outside the Paris region, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226",
+        "fr": "Anah, guide de septembre 2026, hors Île-de-France, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226"
       },
       "assumption": {
         "en": "For every home: the population does not say which ones are in the Paris region, 15% of the houses on gas and 5% of those on oil in the census of 2023. The range takes the ceilings of the Paris region for all.",
@@ -555,8 +555,8 @@
       "by": "persons",
       "value": {"1": 31185, "2": 45842, "3": 55196, "4": 64550, "5": 73907, "6": 83264, "7": 92621, "8": 101978},
       "source": {
-        "en": "Same order, article 3, outside the Paris region. Same ceilings for MaPrimeRénov' in 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226",
-        "fr": "Même arrêté, article 3, hors Île-de-France. Mêmes plafonds pour MaPrimeRénov' en 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226"
+        "en": "Order of 8 December 2026, NOR ECOR2633054A, article 3, outside the Paris region. Same ceilings for MaPrimeRénov' in 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226",
+        "fr": "Arrêté du 8 décembre 2026, NOR ECOR2633054A, article 3, hors Île-de-France. Mêmes plafonds pour MaPrimeRénov' en 2026, https://www.anah.gouv.fr/document/guide-des-aides-financieres-0226"
       },
       "assumption": {
         "en": "For every home: the population does not say which ones are in the Paris region, 15% of the houses on gas and 5% of those on oil in the census of 2023. The range takes the ceilings of the Paris region for all.",
@@ -949,16 +949,16 @@
   ],
   "assumptions": [
     {
-      "en": "The aid is that in force on 11 December 2026, in every simulated year (page of the ministry opened on 31 December 2026, https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage). The State paid an aid for heat pumps until 10 December 2026; energy suppliers pay since, and pass its cost on to energy prices, which is not counted. Check what applies when you read this.",
-      "fr": "L'aide est celle en vigueur le 11 décembre 2026, pour chaque année simulée (page du ministère consultée le 31 décembre 2026, https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage). L'État payait une aide aux pompes à chaleur jusqu'au 10 décembre 2026 ; depuis, les fournisseurs d'énergie la paient et en reportent le coût sur le prix de l'énergie, ce qui n'est pas compté. Vérifiez ce qui s'applique quand vous lisez ces lignes."
+      "en": "Rules in force on 11 December 2026, page of the ministry read on 31 December 2026 (https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage), in every simulated year. The State paid this aid until 10 December; energy suppliers have paid it since, and pass its cost on to energy prices, which is not counted. Check what applies when you read this.",
+      "fr": "Règles en vigueur le 11 décembre 2026, page du ministère consultée le 31 décembre 2026 (https://www.ecologie.gouv.fr/politiques-publiques/coup-pouce-chauffage), pour chaque année simulée. L'État payait cette aide jusqu'au 10 décembre ; les fournisseurs d'énergie la paient depuis, et en reportent le coût sur le prix de l'énergie, ce qui n'est pas compté. Vérifiez ce qui s'applique quand vous lisez ces lignes."
     },
     {
       "en": "The income ceilings are those of 2026 and look at incomes of 2024, in every simulated year. From 1 January 2027 they are 3.1% higher and look at incomes of 2025 (order of 17 December 2026, NOR ECOR2632298A, https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261227-004758.tar.gz): the same homes are under them if incomes rose as much.",
       "fr": "Les plafonds de revenu sont ceux de 2026 et regardent les revenus de 2024, pour chaque année simulée. Au 1er janvier 2027, ils augmentent de 3,1 % et regardent les revenus de 2025 (arrêté du 17 décembre 2026, NOR ECOR2632298A, https://echanges.dila.gouv.fr/OPENDATA/JORF/JORF_20261227-004758.tar.gz) : les mêmes logements passent dessous si les revenus ont augmenté d'autant."
     },
     {
-      "en": "Without a policy, owners go on choosing as in 2022 and 2023, with the prices of these years. This level is not a forecast: with the same amounts for an air to water heat pump, the State paid for 148,800 heat pumps in 2023 and 66,600 in 2024.",
-      "fr": "Sans politique, les propriétaires continuent de choisir comme en 2022 et 2023, aux prix de ces années. Ce niveau n'est pas une prévision : avec les mêmes montants pour une pompe à chaleur air-eau, l'État a aidé 148 800 pompes à chaleur en 2023 et 66 600 en 2024."
+      "en": "Without a policy, owners go on choosing as in 2022 and 2023, with the prices of these years. This level is not a forecast: with the same amounts for an air to water heat pump, the State paid for 148,800 heat pumps in 2023 and 66,600 in 2024. Costs alone explain little of the rise of heat pumps since 2019: see validation/heating_france.",
+      "fr": "Sans politique, les propriétaires continuent de choisir comme en 2022 et 2023, aux prix de ces années. Ce niveau n'est pas une prévision : avec les mêmes montants pour une pompe à chaleur air-eau, l'État a aidé 148 800 pompes à chaleur en 2023 et 66 600 en 2024. Les coûts seuls expliquent peu la hausse des pompes à chaleur depuis 2019 : voir validation/heating_france."
     },
     {
       "en": "Only houses heated with gas or oil choose a new system. Flats, and homes heated with wood or electricity, keep theirs.",
@@ -974,14 +974,24 @@
     }
   ],
   "check": {
-    "en": "This check fails: with the aid of 2022 and 2023, the model gives 58,400 heat pumps a year with an aid of the State, and 137,100 were paid. It only counts those that replace a gas or oil boiler. Numbers and total costs can be too low by more than half, see validation/heating_aid_2024. Another check fails, over time: see validation/heating_france.",
-    "fr": "Ce contrôle échoue : avec les aides de 2022 et 2023, le modèle donne 58 400 pompes à chaleur aidées par l'État par an, et 137 100 ont été payées. Il ne compte que celles qui remplacent une chaudière au gaz ou au fioul. Les nombres et les coûts totaux peuvent être trop bas de plus de moitié, voir validation/heating_aid_2024. Un autre contrôle échoue, dans le temps : voir validation/heating_france."
+    "en": "With the aid of 2022 and 2023, this model gives 58,400 heat pumps a year with an aid of the State, against 137,100 published by SDES: 57% fewer. It only counts those that replace a gas or oil boiler. Numbers and total costs can therefore be too low by more than half. The mean aid for one heat pump is right within 3%.",
+    "fr": "Avec les aides de 2022 et 2023, ce modèle donne 58 400 pompes à chaleur aidées par l'État par an, contre 137 100 publiées par le SDES : 57 % de moins. Il ne compte que celles qui remplacent une chaudière au gaz ou au fioul. Les nombres et les coûts totaux peuvent donc être trop bas de plus de moitié. L'aide moyenne par pompe, elle, est juste à 3 % près."
   },
   "by_group": {
-    "en": "Do not compare tenths here. With the scale of 2024, this model gives too many heat pumps with an aid of the State to tenths 5 to 7 and none to tenths 9 and 10, which made 8% of the files: this check fails, see validation/heating_aid_2024. Only the total can be used.",
-    "fr": "Ne comparez pas les dixièmes ici. Avec le barème de 2024, ce modèle donne trop de pompes à chaleur aidées par l'État aux dixièmes 5 à 7 et aucune aux dixièmes 9 et 10, qui faisaient 8 % des dossiers : ce contrôle échoue, voir validation/heating_aid_2024. Seul le total est utilisable."
+    "en": "Do not compare tenths. Against the SDES figures of 2024, this model gives too many aided heat pumps to tenths 5 to 7 and none to tenths 9 and 10, which made 8% of the files. The mean aid is 10% too low in tenth 6 and 48% too high in tenth 10.",
+    "fr": "Ne comparez pas les dixièmes. Par rapport aux chiffres du SDES pour 2024, ce modèle donne trop de pompes à chaleur aidées aux dixièmes 5 à 7 et aucune aux dixièmes 9 et 10, qui faisaient 8 % des dossiers. L'aide moyenne est trop basse de 10 % dans le dixième 6 et trop haute de 48 % dans le dixième 10."
   },
   "words": {
+    "persons": {"en": "number of persons", "fr": "nombre de personnes"},
+    "1": {"en": "1 person", "fr": "1 personne"},
+    "2": {"en": "2 persons", "fr": "2 personnes"},
+    "3": {"en": "3 persons", "fr": "3 personnes"},
+    "4": {"en": "4 persons", "fr": "4 personnes"},
+    "5": {"en": "5 persons", "fr": "5 personnes"},
+    "6": {"en": "6 persons", "fr": "6 personnes"},
+    "7": {"en": "7 persons", "fr": "7 personnes"},
+    "8": {"en": "8 persons or more", "fr": "8 personnes ou plus"},
+    "aid_class": {"en": "income class of the aid", "fr": "catégorie de revenu de l'aide"},
     "very modest": {"en": "very modest incomes", "fr": "revenus très modestes"},
     "modest": {"en": "modest incomes", "fr": "revenus modestes"},
     "intermediate": {"en": "intermediate incomes", "fr": "revenus intermédiaires"},

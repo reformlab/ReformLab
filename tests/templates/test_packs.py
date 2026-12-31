@@ -17,6 +17,8 @@ from reformlab.templates.schema import (
     TaxBenefitParameters,
 )
 
+_STATE_AID = {"very modest": 5000, "modest": 4000, "intermediate": 3000, "higher": 0}
+
 _SHIPPED: dict[str, tuple[str, type[PolicyParameters], dict[str, Any]]] = {
     "carbon-tax-flat-no-redistribution": ("carbon_tax", CarbonTaxParameters, {"redistribution_type": ""}),
     "carbon-tax-flat-lump-sum-dividend": (
@@ -38,6 +40,19 @@ _SHIPPED: dict[str, tuple[str, type[PolicyParameters], dict[str, Any]]] = {
         "carbon_tax",
         CarbonTaxParameters,
         {"redistribution_type": "progressive_dividend"},
+    ),
+    "aid-heat-pumps": (
+        "purchase_aid",
+        PurchaseAidParameters,
+        {"decision": "heating", "changes": {"state_aid": _STATE_AID}},
+    ),
+    "aid-heat-pumps-former-certificates": (
+        "purchase_aid",
+        PurchaseAidParameters,
+        {
+            "decision": "heating",
+            "changes": {"state_aid": _STATE_AID, "fixed_certificates": dict.fromkeys(_STATE_AID, 0)},
+        },
     ),
     "aid-solar-panels": (
         "purchase_aid",

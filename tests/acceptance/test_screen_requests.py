@@ -142,9 +142,10 @@ def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
 
 def test_every_template_can_be_saved_then_run(api: TestClient) -> None:
     """On households. The other one needs tax households: ``tests/computation/test_income_tax_reform.py``."""
-    templates = [t["id"] for t in api.get("/api/templates").json()["templates"]]
+    shipped = api.get("/api/templates").json()["templates"]
+    # What an aid costs is not in the results of households: see the next test
+    templates = [t["id"] for t in shipped if t["type"] != "purchase_aid"]
     templates.remove("income-tax-cut-2020")
-    templates.remove("aid-solar-panels")  # it is not in the results of households: see the next test
     assert len(templates) >= 6
     for template in templates:
         voucher = template == "energy-voucher-france"

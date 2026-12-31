@@ -92,21 +92,26 @@ const aboutText = (decision: Decision): string => [
 
 /**
  * The aid of the server, once for each decision that has a price or an aid to change: this is what the list of policies
- * shows. The values of its example are kept for the decision that they are about.
+ * shows. The values of its example are kept for the decision that they are about. A decision with several examples shows
+ * each one as well, under its own name.
  */
 export function withAids(templates: Template[], decisions: Decision[], populationId: string): Template[] {
-  const start = (id: string) => templates.find(({ type, default_policy }) => type === PURCHASE_AID && default_policy.decision === id);
   return templates.flatMap((template) => {
     if (template.type !== PURCHASE_AID) return [template];
     if (template !== templates.find(({ type }) => type === PURCHASE_AID)) return [];
-    return eachDecision(decisions, populationId).map((decision): Template => ({
-      ...template,
-      id: `aid-${decision.id}`,
-      name: aidName(decision.name),
-      description: both(() => aboutText(decision)),
-      default_policy: { rate_schedule: {}, decision: decision.id, changes: start(decision.id)?.default_policy.changes ?? {} },
-      decision,
-    }));
+    return eachDecision(decisions, populationId).flatMap((decision): Template[] => {
+      const examples = templates.filter(({ type, default_policy }) => type === PURCHASE_AID && default_policy.decision === decision.id);
+      const changes = examples.length === 1 ? examples[0].default_policy.changes : {};
+      const aid: Template = {
+        ...template,
+        id: `aid-${decision.id}`,
+        name: aidName(decision.name),
+        description: both(() => aboutText(decision)),
+        default_policy: { rate_schedule: {}, decision: decision.id, changes },
+        decision,
+      };
+      return [aid, ...(examples.length > 1 ? examples.map((example) => ({ ...example, decision })) : [])];
+    });
   });
 }
 
@@ -185,9 +190,13 @@ export function amountText(parameter: InvestmentParameter, { value, by, percent_
 export const wordsBy = (by: string | undefined, decision: Decision | undefined): Decision["words"] =>
   decision?.columns[by ?? ""] ?? decision?.words ?? {};
 
-/** Whether an amount is given by groups that this population does not have. Those that the decision makes are its own. */
-export function hasOtherGroups({ value, by }: Amount, { classes }: Decision, { columns }: GroupColumnsResponse): boolean {
-  if (!by || by in classes || value === null || typeof value !== "object") return false;
+/**
+ * Whether these changes give an amount by groups that this population does not have. Those that the decision makes are
+ * its own, and those of today's value are for the households that choose: the server has checked them.
+ */
+export function hasOtherGroups(parameter: InvestmentParameter, changes: AidChanges, { classes }: Decision, { columns }: GroupColumnsResponse): boolean {
+  const { value, by } = amountIn(parameter, changes);
+  if (!by || by === parameter.by || by in classes || value === null || typeof value !== "object") return false;
   const found = columns.find(({ name }) => name === by);
   return !found || found.values.some((one) => !(String(one) in value));
 }

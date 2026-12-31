@@ -13,6 +13,7 @@ The tolerances were written in ``published.json`` before any calculation. Two ki
   who take a heat pump in place of a gas or oil boiler.
 
 The files of all works are compared with our heat pumps: those with a heat pump are not published by tenth.
+With the ceilings of the Paris region for every home, printed at the end, all five checks fail.
 
     uv run python validation/heating_aid_2024/study.py
 """
@@ -128,15 +129,32 @@ def missed(ours: dict[str, np.ndarray]) -> dict[str, float]:
     return {name: float(gap) for name, gap in gaps.items() if gap > 1}
 
 
-def figures(ours: dict[str, np.ndarray]) -> list[tuple[str, float, float, int]]:
-    """Return one line for each figure: its label, the published value, ours, and the decimals."""
+def _verdict(passed: bool, tolerance: str) -> str:
+    return f"{'within' if passed else '**out of**'} the tolerance of {tolerance}"
+
+
+def figures(ours: dict[str, np.ndarray]) -> list[tuple[str, float, float, int, str]]:
+    """Return one line for each figure: label, published value, ours, decimals, and if the check passes."""
     decimals = {"heat_pump_aid": 0, "heat_pumps_a_year": 0, "heating_works": 1, "aid_by_tenth": 2}
     lines = []
     for name, values in ours.items():
-        label, published = PUBLISHED[name]["label"], np.atleast_1d(PUBLISHED[name]["value"])
+        published, tolerance = np.atleast_1d(PUBLISHED[name]["value"]), PUBLISHED[name]["tolerance"]
         for i, (theirs, value) in enumerate(zip(published, np.atleast_1d(values), strict=True), 1):
-            of_a_tenth = f", tenth {i}" if len(published) > 1 else ""
-            lines.append((label + of_a_tenth, float(theirs), float(value), decimals.get(name, 1)))
+            gap, allowed = value / theirs - 1, tolerance if name == "aid_by_tenth" else tolerance / theirs
+            said = f"{gap:+.1%}, {_verdict(abs(gap) <= allowed, f'{allowed:.0%}')}"
+            lines.append(
+                (
+                    PUBLISHED[name]["label"] + (f", tenth {i}" if len(published) > 1 else ""),
+                    float(theirs),
+                    float(value),
+                    decimals.get(name, 1),
+                    "SDES; judged on the last line" if name == "files_by_tenth" else f"SDES; {said}",
+                )
+            )
+    files = PUBLISHED["files_by_tenth"]
+    gap = float(np.abs(ours["files_by_tenth"] - np.array(files["value"])).mean())
+    said = _verdict(gap <= files["tolerance"], f"{files['tolerance']} points")
+    lines.append(("2024, files by tenth, mean gap of the ten tenths, points", 0.0, gap, 1, said))
     return lines
 
 
@@ -150,7 +168,7 @@ if __name__ == "__main__":
         "Aid of the State for heating works in France in 2024: ours against published figures",
         HERE / "published.json",
         "`reformlab.investment.model`, on `fr-types-2019`",
-        [Figure(*line, how="see `published.json`") for line in figures(central)],
+        [Figure(*line) for line in figures(central)],
     )
     everywhere = obtained(SCALE["highest_income_paris_region"])
     for name, ours in (("Ceilings outside Paris", central), ("Ceilings of Paris for all", everywhere)):
