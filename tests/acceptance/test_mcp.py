@@ -109,6 +109,15 @@ def test_the_effect_on_what_households_own_has_its_own_range() -> None:
     assert high["with_policies"] == [9.11, 8.79, 18.9] and high["with_current_law"] == 8.79
     assert high["effect"] == [0.322, 0.131, 0.415]
     assert sum("20.8% of electric cars" in limit for limit in answer["limits"]) == 1
+    read = ask("read_run", run_id=answer["runs"][1]["run_id"])["equipment_by_group"]["electric_cars"]
+    assert [*read] == [str(tenth) for tenth in range(1, 11)]
+    assert read["10"]["with_policies"] > 2 * read["1"]["with_policies"] and read["1"]["effect"] > 0
+    # One year in five gives the same figures: households have chosen every year
+    (lighter,) = ask("simulate", **study, step_years=5, vary={"tax.rate_schedule": [150]})["runs"]
+    assert {**lighter, "run_id": ""} == {**answer["runs"][1], "run_id": ""}
+    read = ask("read_run", run_id=lighter["run_id"])
+    assert read["years"] == [2026, 2031, 2036] and [*read["all_households"]] == ["2026", "2031", "2036"]
+    assert "This run has no year 2030" in ask("read_run", run_id=lighter["run_id"], year=2030)
 
 
 def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None:
@@ -147,6 +156,11 @@ def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None
     assert read["groups"]["results"]["house"]["winners_pct"] == 0
     (policy,) = read["policies"]
     assert policy["parameters"]["changes"] == {"small_aid": 1000, "large_aid": 1000}
+    # What gives each end of the range of the installations, not only of the budget
+    causes = ask("explain_run", run_id=both["run_id"])["range"]["more"]["solar_panels"]
+    half, twice = (f"Buyers of solar panels react {how} as much" for how in ("half", "twice"))
+    assert causes["small"] == causes["large"] == {"lowest_with": half, "highest_with": twice}
+    assert causes["nothing"] == {"lowest_with": twice, "highest_with": half}
 
 
 def test_an_assistant_writes_another_decision_from_the_example() -> None:
@@ -254,7 +268,7 @@ def test_a_gap_with_another_calculation_of_ours_is_not_called_published(
     monkeypatch.setattr(reading, "recipe_of", lambda _: recipe)
     double = {"policy": "energy_voucher", "parameters": {"rate_schedule": 2}}
     limits = " ".join(ask("simulate", **_STUDY | {"policies": [double]})["limits"])
-    assert "21.8 here, 24.6 in another calculation of ours" in limits
+    assert "5,107 here, 5,228 in another calculation of ours" in limits
     assert "74.5 here, 59.9 published" in limits
 
 

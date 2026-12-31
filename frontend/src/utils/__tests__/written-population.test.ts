@@ -10,7 +10,7 @@ import { setLanguage } from "@/language";
 import { newReading, propose } from "../table-reading";
 import {
   columnsOf, emptyPopulation, emptySource, type Inputs, inputsOf, isComplete, lacking, linkOf, notShown, numberNamed, type Role, sent, type TableRead,
-  withAmount, withLink, withNumber, withoutAmount, withoutTable, withTable,
+  withAmount, withLink, withNumber, withOrder, withoutAmount, withoutTable, withTable,
 } from "../written-population";
 
 const COLUMNS = recorded["GET /api/populations/columns?unit=household"] as TableColumn[];
@@ -186,6 +186,16 @@ describe("an energy", () => {
 });
 
 describe("a link", () => {
+  it("is one among several, and the order of the words is said once", () => {
+    const [half, little] = [{ value: 0.5, range: [0.3, 0.7] as [number, number] }, { value: 0.2, range: [0, 0.4] as [number, number] }];
+    const both = withLink(withLink(EXAMPLE, { column: "tenure", to: "income" }, half, COLUMNS), { column: "tenure", to: "persons" }, little, COLUMNS);
+    const [one, other] = [{ to: "income", strength: "link_income_tenure" }, { to: "persons", strength: "link_persons_tenure" }];
+    const order = ["owner", "tenant"];
+    expect(step(both, "tenure")?.link).toEqual([{ ...one, order }, other]);
+    expect(step(withOrder(both, "tenure", ["tenant", "owner"]), "tenure")?.link).toEqual([{ ...one, order: ["tenant", "owner"] }, other]);
+    expect(step(withLink(both, { column: "tenure", to: "income" }, null, COLUMNS), "tenure")?.link).toEqual({ ...other, order });
+  });
+
   const pair = (columns: [string, string]) => linkOf(EXAMPLE, { columns, known: "apart", strength: null });
   it("is written on the one that comes second, with its strength, its range and why it is supposed", () => {
     const link = pair(["persons", "cars"])!;

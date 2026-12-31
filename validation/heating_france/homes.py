@@ -6,7 +6,7 @@ Its houses heated with gas are put together by tenth, tenure, number of persons 
 tenth, dwelling, heating and number of persons. A type holds their means. Neither ``fr-households-2019`` nor
 these types are in the repository: they are written in ``~/.reformlab/validation``.
 
-    uv run python examples/populations/fr_households_2019.py FOLDER
+    uv run python examples/populations/fr_households_2019.py FOLDER FILES
     uv run python validation/heating_france/homes.py FOLDER
 """
 
@@ -27,7 +27,7 @@ from reformlab.population.synthesis import output_of
 
 HOMES = Path.home() / ".reformlab" / "validation" / "heating-france-homes"
 PARIS_REGION = ["75", "77", "78", "91", "92", "93", "94", "95"]
-AT_LEAST = 10  # households of the survey in a type
+AT_LEAST = 10  # homes of the census in a type
 MEANS = ("income", "consumption_units", "energy_transport_fuel", "energy_transport_diesel")
 MEANS += ("energy_natural_gas", "energy_heating_fuel")
 
@@ -47,19 +47,20 @@ def types_of(homes: pa.Table) -> pa.Table:
         "persons": pc.min_element_wise(homes["persons"], 5),
     }
     sums = {name: pc.multiply(homes[name], weight) for name in MEANS}
-    table = pa.table({**keys, **sums, "household_weight": weight, "seen": homes["survey_household"]})
-    wanted = [*((name, "sum") for name in (*MEANS, "household_weight")), ("seen", "count_distinct")]
+    table = pa.table({**keys, **sums, "household_weight": weight})
+    wanted = [*((name, "sum") for name in (*MEANS, "household_weight")), ("household_weight", "count")]
     types = (
         table.group_by([*keys], use_threads=False).aggregate(wanted).sort_by([(k, "ascending") for k in keys])
     )
 
     all_homes = types["household_weight_sum"].to_numpy()
-    kept = types["seen_count_distinct"].to_numpy() >= AT_LEAST
+    kept = types["household_weight_count"].to_numpy() >= AT_LEAST
     group = np.unique(
         [f"{t} {d} {h}" for t, d, h in zip(*(types[k].to_pylist() for k in [*keys][:3]), strict=True)],
         return_inverse=True,
     )[1]
-    raised = np.bincount(group, all_homes) / np.bincount(group, all_homes * kept)
+    with np.errstate(divide="ignore"):  # very few homes are in a group without any type kept
+        raised = np.bincount(group, all_homes) / np.bincount(group, all_homes * kept)
     means = {name: pc.divide(types[f"{name}_sum"], types["household_weight_sum"]) for name in MEANS}
     weights = pa.array(np.round(all_homes * raised[group], 1))
     result = pa.table({**{k: types[k] for k in keys}, "household_weight": weights, **means}).filter(kept)
@@ -83,13 +84,13 @@ def main(folder: Path) -> None:
             "en": "fr-households-2019 as a few hundred types. Homes are told apart by tenth, dwelling, "
             "heating and number of persons (5 or more together), houses on gas also by tenure and region: "
             f"the others have 'any' there. A type seen in fewer than {AT_LEAST} "
-            "households of the survey is left out, and the others of its tenth stand for it. Department 77 "
+            "homes of the census is left out, and the others of its tenth stand for it. Department 77 "
             "stands for the Paris region, 59 for the rest. Those housed for free are counted with owners.",
             "fr": "fr-households-2019 en quelques centaines de types. Les logements sont distingués "
             "par dixième, type de logement, chauffage et nombre de personnes (5 ou plus ensemble), les "
             "maisons au gaz aussi par statut d'occupation et région : les autres y ont « any ». Un type "
-            f"vu dans moins de {AT_LEAST} ménages de l'enquête est écarté, et les autres de son dixième le "
-            "représentent. Le département 77 représente l'Île-de-France, le 59 le reste de la France. Les "
+            f"vu dans moins de {AT_LEAST} logements du recensement est écarté, et les autres de son dixième "
+            "le représentent. Le département 77 représente l'Île-de-France, le 59 le reste de la France. Les "
             "ménages logés gratuitement sont comptés avec les propriétaires.",
         },
         "years": [2019],

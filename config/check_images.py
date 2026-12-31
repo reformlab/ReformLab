@@ -135,13 +135,20 @@ def check_made_population(address: str, token: str) -> None:
 
 
 def check_screen(arch: str | None) -> None:
-    """The page and its script are served."""
+    """The page and its script are served, and a table goes through to the server."""
     image = _build("screen", ".", "frontend/Dockerfile", arch)
     # The image sends /api/ to the live server, and does not start without its address: give it another
     with _running(image, 8080, "--add-host", "api.reform-lab.eu:127.0.0.1") as (name, address):
         page = _get(f"{address}/").decode()
         script = page.split('src="', 1)[1].split('"', 1)[0]
         assert len(_get(address + script)) > 100_000, script
+        # A table of 3 MB goes on to the server. None answers here: 502, and not 413 for "too large"
+        try:
+            urllib.request.urlopen(f"{address}/api/populations/upload", data=bytes(3_000_000), timeout=60)
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 502, f"a table of 3 MB is refused: {exc.code}"
+        else:
+            raise AssertionError("something answers in place of the server")
         _wait_until_healthy(name)
 
 

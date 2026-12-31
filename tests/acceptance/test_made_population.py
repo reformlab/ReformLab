@@ -217,7 +217,7 @@ def _number(place: int, **changes: Any) -> Any:
         (_step(0, colour="blue"), ("'colour' is not known", "add persons")),
         (_step(8, total="all_the_oil"), ("no source and no range", "assumptions")),
         (_number(1, value=0.5), ("outside its range: 0 to 0.4",)),
-        (_number(1, value=2, range=[0, 3]), ("strength of its link is 2", "from -1 to 1")),
+        (_number(1, value=2, range=[0, 3]), ("strengths of its links add up to 2", "from -1 to 1")),
         (_number(1, range=""), ("range",)),
     ],
     ids=[

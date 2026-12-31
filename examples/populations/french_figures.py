@@ -12,7 +12,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 import pyarrow as pa
@@ -36,52 +36,11 @@ _NO_DATE = Text("not given", "date non donnée")
 # Copied for an earlier version, from a page that did not answer when the sources were read again
 _NOT_READ = Text("not read again", "page non rouverte")
 
-_SURVEY_PAGE = f"{_SDES}/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019"
 _READ_ON = "2026-12-30"
 
-# A to F are files, downloaded and read as a whole. The figures of S1 to S15 were copied by hand
+# E and F are files, downloaded and read as a whole. The figures of S1 to S15 were copied by hand
 # from their pages, so there is no file to recognise.
 _SOURCES = [
-    Source(
-        "A",
-        "SDES, Enquête mobilité des personnes 2018-2019, données individuelles anonymisées",
-        _SURVEY_PAGE,
-        "2024-12-16",
-        _READ_ON,
-        _SDES_LICENCE,
-        f"{_SDES}/media/5052/download?inline",
-        "bf8bf76fcdf4b7700701ff91832e484ec79a0651be53dda9d753069d1be450e3",
-    ),
-    Source(
-        "B",
-        "SDES, Équipement des ménages en véhicules - EMP 2019, tableaux 1, 2, 4.2 et 4.3",
-        _SURVEY_PAGE,
-        "2021-12-22",
-        _READ_ON,
-        _SDES_LICENCE,
-        f"{_SDES}/media/5038/download?inline",
-        "1ab2d7876ae719dd1bbb789adcf6a60e84d0449ec611389c84bccd8c70624c28",
-    ),
-    Source(
-        "C",
-        "INSEE, Logements ordinaires en 2023, recensement de la population, fichier détail",
-        "https://www.insee.fr/fr/statistiques/9070285",
-        "2026-10-15",
-        _READ_ON,
-        INSEE_LICENCE,
-        "https://www.insee.fr/fr/statistiques/fichier/9070285/RP2023_logemt.parquet",
-        "5c3c036df350bb21b4a5109f647f1609683c540ecc5c7d193a801f512bf2e137",
-    ),
-    Source(
-        "D",
-        "SDES (source Ceren), Consommation d'énergie par usage et parc de logements par énergie de chauffage",
-        f"{_SDES}/consommation-denergie-par-usage-et-parc-de-logements-par-energie-de-chauffage",
-        "2026-07-17",
-        _READ_ON,
-        _SDES_LICENCE,
-        f"{_SDES}/media/6410/download?inline",
-        "ac766d1f06f1d51c3a2a666fe298d5e78f7d0927acd8e7d1597bda2a8923e7cc",
-    ),
     Source(
         "E",
         "SDES, Bilan de la circulation en 2022, tableau G3.b",
@@ -290,14 +249,45 @@ def in_french(tenth: int) -> str:
     return f"{tenth}{'er' if tenth == 1 else 'e'} dixième"
 
 
+class Compared(NamedTuple):
+    """A result of a population and the published figure, before saying why they differ. See ``Check``."""
+
+    name: Text
+    obtained: float
+    published: float
+    unit: Text
+    source: Text
+    tolerance: float
+    policy: str = ""
+    ours: bool = False
+
+
+def explained(
+    figures: Sequence[Compared], explanations: Mapping[str, Text], otherwise: Text | None = None
+) -> list[Check]:
+    """Return the checks, with the reason of each gap out of tolerance, by English name of the check.
+
+    A gap without a reason gets ``otherwise``. Without it, the population is refused.
+    """
+    if unknown := set(explanations) - {figure.name.en for figure in figures}:
+        raise ValueError(f"no check is named {sorted(unknown)}")
+    checks = []
+    for name, obtained, published, unit, source, tolerance, policy, ours in figures:
+        gap = abs(obtained / published - 1)
+        why = explanations.get(name.en, otherwise if gap > tolerance else None)
+        checks.append(Check(name, obtained, published, unit, source, tolerance, why, policy, ours))
+    return checks
+
+
 def carbon_tax_checks(
     households: pa.Table, tenths: np.ndarray, explanations: Mapping[str, Text]
 ) -> list[Check]:
-    """Compare what households pay at 44.6 EUR/tCO2, VAT excluded, with published amounts.
+    """Return the checks on the carbon tax, see ``carbon_tax_figures`` and ``explained``."""
+    return explained(carbon_tax_figures(households, tenths), explanations)
 
-    ``explanations`` gives, by English name of a check, the reason of its gap. A gap out of
-    tolerance without one is refused.
-    """
+
+def carbon_tax_figures(households: pa.Table, tenths: np.ndarray) -> list[Compared]:
+    """Compare what households pay at 44.6 EUR/tCO2, VAT excluded, with published amounts."""
     weights = household_weights(households)
     everyone = np.ones(len(weights), dtype=np.int64)
 
@@ -337,10 +327,7 @@ def carbon_tax_checks(
             for tenth, (mean, amount) in enumerate(zip(by_tenth, published, strict=True), start=1)
         ),
     ]
-    unknown = set(explanations) - {name.en for name, *_ in figures}
-    if unknown:
-        raise ValueError(f"no check is named {sorted(unknown)}")
     return [
-        Check(name, round(float(value), 4), float(amount), unit, source, tolerance, explanations.get(name.en))
-        for name, value, amount, unit, source, tolerance in figures
+        Compared(name, round(float(value), 4), float(amount), *others)
+        for name, value, amount, *others in figures
     ]

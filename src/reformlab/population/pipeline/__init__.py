@@ -17,7 +17,7 @@ A *description* is a YAML file, with the tables next to it. It is the same forma
 =========  =============================================================================  ================
 start      the first households: identical ones, or homes of a survey or a census          ``steps.py``
 add        one more characteristic, with the shares that all the tables given agree on     ``add.py``
-link       in ``add``: makes it rise or fall with another one, that no table shows with it  ``add.py``
+link       in ``add``: makes it rise or fall with others, that no table shows with it      ``add.py``
 match      copies columns from a household of a survey that is alike                       ``steps.py``
 amount     an amount in proportion to others, brought to a total or to means               ``steps.py``
 rank       sorts the households and cuts them into equal groups, such as tenths            ``steps.py``

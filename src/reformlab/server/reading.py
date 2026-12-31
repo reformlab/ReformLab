@@ -147,7 +147,7 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
         "run_id": run_id,
         "title": metadata.portfolio_name or metadata.template_name,
         "population": metadata.population_id,
-        "years": [metadata.start_year, metadata.end_year],
+        "years": [*metadata.years],
         "policies": metadata.policies,
         "unit": unit,
         "tenths_by": told["tenths_by"],
@@ -191,7 +191,11 @@ def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]
     for check in recipe.get("checks", []):
         if not check["passed"] and check.get("policy") in (None, *types):
             whose = "in another calculation of ours" if check.get("ours") else "published"
-            figures = f"{check['obtained']:.3g} here, {check['published']:.3g} {whose}"
+            here, there = (
+                f"{value:,.0f}" if abs(value) >= 1000 else f"{value:.3g}"
+                for value in (check["obtained"], check["published"])
+            )
+            figures = f"{here} here, {there} {whose}"
             limits.append(f"{english(check['name'])}: {figures}, in {english(check['unit'])}.")
     return [*dict.fromkeys(english(limit) for limit in limits)]  # the population can say one of them too
 
@@ -224,7 +228,7 @@ def _rounded(value: float) -> float:
 
 def causes_of_range(run: Reading) -> Answer:
     """Name the inputs that changed, and those behind each end of the range in the last year."""
-    rows = [row for row in run.variants if row["year"] == run.about["years"][1]]
+    rows = [row for row in run.variants if row["year"] == run.about["years"][-1]]
     if not rows:
         return {}
     changed = [[row["label"], row["source"]] for row in rows if row["variant"] != CENTRAL.name]
@@ -232,6 +236,11 @@ def causes_of_range(run: Reading) -> Answer:
     for name, column in {"budget": "budget", "mean_effect": "mean_effect_d0"}.items():
         ordered = sorted(rows, key=lambda row: row[column])
         causes[name] = {"lowest_with": ordered[0]["label"], "highest_with": ordered[-1]["label"]}
+    labels = {row["variant"]: row["label"] for row in rows}
+    for row in _choices(run.id) if run.about["investment_decisions"] else ():
+        if row["year"] == rows[0]["year"] and row["group"] == 0 and row["more_lowest"] < row["more_highest"]:
+            ends = {f"{end}_with": labels[row[f"more_{end}_with"]] for end in ("lowest", "highest")}
+            causes.setdefault("more", {}).setdefault(_market(row), {})[row["option"]] = ends
     return causes
 
 
@@ -249,27 +258,47 @@ def equipment(run_id: str, year: int) -> Answer:
     }
 
 
+def equipment_by_group(run_id: str, year: int, group_by: str = DECILE) -> Answer:
+    """Return what the households of each group own on 1 January, in %, and the change in points."""
+    asked = ViewRequest(run_id=run_id, view="owned", by=[group_by], year=year)
+    groups: Answer = {}
+    for row in _rows(show_view(asked, get_result_cache(), get_result_store(), get_population_library())):
+        if row["out_of"]:
+            groups.setdefault(row["thing"], {})[str(row[group_by])] = {
+                "with_policies": _rounded(row["share"]),
+                "with_current_law": _rounded(row["share_by_law"]),
+                "effect": _rounded(row["share_change"]),
+            }
+    return groups
+
+
 def choices(run_id: str, year: int, group_by: str = DECILE) -> Answer:
     """Return, for each group, how many choose in the year, and the chances of each option, in %.
 
     They are ``before`` the policies and ``after``, among those who choose under the law. ``more`` is how many
     more take the option in the year, with its range.
     """
-    asked = IndicatorRequest(run_id=run_id, group_by=group_by)
-    response = read_choices(asked, get_result_cache(), get_result_store(), get_population_library())
     groups: Answer = {}
-    for row in _rows(response):
+    for row in _choices(run_id, group_by):
         if row["year"] == year:
             everyone = group_by == DECILE and row["group"] == 0
             group = groups.setdefault(EVERYONE if everyone else str(row["group"]), {})
-            alone = row["way"] == row["decision"]
-            market = row["decision"] if alone else f"{row['decision']}, {row['way']}"
-            chosen = group.setdefault(market, {"choosing": round(row["weight"]), "options": {}})
+            chosen = group.setdefault(_market(row), {"choosing": round(row["weight"]), "options": {}})
             chosen["options"][row["option"]] = {
                 **{name: _rounded(100 * row[name]) for name in ("before", "after")},
                 "more": _figure(row, "more"),
             }
     return groups
+
+
+def _choices(run_id: str, group_by: str = DECILE) -> list[Answer]:
+    asked = IndicatorRequest(run_id=run_id, group_by=group_by)
+    return _rows(read_choices(asked, get_result_cache(), get_result_store()))
+
+
+def _market(row: Answer) -> str:
+    alone = row["way"] == row["decision"]
+    return row["decision"] if alone else f"{row['decision']}, {row['way']}"
 
 
 def aid(run_id: str, year: int) -> Answer:
@@ -279,7 +308,7 @@ def aid(run_id: str, year: int) -> Answer:
     ``withdrawn``. In EUR, ``cost_per_more`` is the cost since the first year for each one ``more_so_far``.
     """
     asked = IndicatorRequest(run_id=run_id)
-    response = read_choices(asked, get_result_cache(), get_result_store(), get_population_library())
+    response = read_choices(asked, get_result_cache(), get_result_store())
     found: Answer = {}
     for row in response.metadata["aid"]:
         if row["year"] == year:

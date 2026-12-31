@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from math import inf, isfinite
@@ -143,28 +143,31 @@ class Number:
 
     def _alone(self, situations: Situations) -> np.ndarray:
         if self.value is None:
-            found = situations.columns[self.column]
-            if found.dtype.kind == "U":
-                raise wrong(f"'{self.column}' holds words", f"« {self.column} » contient des mots")
-            return found
+            return _numbers(self.column, situations)
         if not isinstance(self.value, Mapping):
             return np.full(len(situations), self.value)
-        found, group = np.unique(situations.columns[self.by], return_inverse=True)
-        names = names_of(found)
+        found, group = situations.values(self.by)
+        names = names_of(found.tolist())
         if missing := [name for name in names if name not in self.value]:
             raise wrong(
                 f"No number is given for {self.by} = {listed(missing).en}",
                 f"Aucun nombre n'est donné pour {self.by} = {listed(missing).fr}",
             )
-        return np.array([self.value[name] for name in names])[group]
+        return np.asarray(np.array([self.value[name] for name in names])[group])
 
 
 ZERO, ONE = Number(0.0), Number(1.0)
 
 
-def names_of(values: np.ndarray) -> list[str]:
+def _numbers(column: str, situations: Situations) -> np.ndarray:
+    if column in situations.words:
+        raise wrong(f"'{column}' holds words", f"« {column} » contient des mots")
+    return situations.columns[column]
+
+
+def names_of(values: Iterable[str | float]) -> list[str]:
     """Write the values of a column as the files do: 2 and not 2.0."""
-    return [value if isinstance(value, str) else f"{value:g}" for value in values.tolist()]
+    return [value if isinstance(value, str) else f"{value:g}" for value in values]
 
 
 @dataclass(frozen=True)
@@ -173,17 +176,23 @@ class Condition:
 
     accepted: Mapping[str, tuple[str | float, ...] | Number]
 
+    @property
+    def columns(self) -> set[str]:
+        """The columns that decide whether a household meets it."""
+        limits = (of.columns for of in self.accepted.values() if isinstance(of, Number))
+        return {*self.accepted}.union(*limits)
+
     def met(self, situations: Situations) -> np.ndarray:
         """Say of each row whether it meets the condition."""
         met = np.ones(len(situations), dtype=bool)
         for column, accepted in self.accepted.items():
-            found = situations.columns[column]
             if isinstance(accepted, Number):
-                met &= found <= accepted.read(situations)
-            elif found.dtype.kind == "U":
-                met &= np.isin(found, [str(value) for value in accepted])
-            else:
-                met &= np.isin(found, [float(value) for value in accepted if _is_a_number(value)])
+                met &= _numbers(column, situations) <= accepted.read(situations)
+                continue
+            known = [float(value) for value in accepted if _is_a_number(value)]
+            if column in situations.words:
+                known = np.flatnonzero(np.isin(situations.words[column], names_of(accepted))).tolist()
+            met &= np.isin(situations.columns[column], known)
         return met
 
 
@@ -419,9 +428,30 @@ class Decision:
         return set(self.owned.energies if self.owned else ()).union(*named)
 
     @property
+    def changes(self) -> set[str]:
+        """The columns that it fills, or that its options change."""
+        taken = {column for option in self.options for column in (*option.sets, *option.energy)}
+        return {*self.fills, *taken, *(self.owned.energies if self.owned else ())}
+
+    @property
+    def conditions(self) -> list[Condition]:
+        """All that it asks of households while they choose: its classes are made before."""
+        asked = [self.who, *(option.only_if for option in self.options)]
+        return [*asked, *(one.who for one in self.barriers), *(one.who for one in self.shown.values())]
+
+    @property
     def count(self) -> Number:
         """How many of the things decided on each household has: cars, for example."""
         return self.owned.count if self.owned else ONE
+
+
+def read_exactly(decisions: Sequence[Decision]) -> set[str]:
+    """Return the columns that a condition reads, and the energy from which a choice makes one of these."""
+    columns = {column for one in decisions for asked in one.conditions for column in asked.columns}
+    made = [item for one in decisions for option in one.options for item in option.energy.items()]
+    while more := {before for name, of in made if name in columns for before in of.columns} - columns:
+        columns |= more
+    return columns
 
 
 @contextmanager

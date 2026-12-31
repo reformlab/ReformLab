@@ -145,6 +145,7 @@ def _metadata_to_detail(
         run_kind=meta.run_kind,
         start_year=meta.start_year,
         end_year=meta.end_year,
+        step_years=meta.step_years,
         population_id=meta.population_id,
         seed=meta.seed,
         row_count=meta.row_count,

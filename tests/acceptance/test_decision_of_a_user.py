@@ -6,16 +6,24 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from datetime import date
+from decimal import Decimal
+from io import BytesIO
 from math import exp, log
 from pathlib import Path
 from typing import Any
 
+import pyarrow as pa
+import pyarrow.compute as pc
+import pyarrow.csv as pa_csv
+import pyarrow.parquet as pq
 import pytest
 from fastapi.testclient import TestClient
 
 import reformlab.server.dependencies as deps
 from reformlab.governance.replication import import_replication_package, reproduce_from_package
 from reformlab.investment import load_example
+from reformlab.server.result_store import ResultStore
 
 _REPO = Path(__file__).resolve().parents[2]
 _HOMES, _TENTHS = "made-up-homes", "fr-deciles-2017"
@@ -98,6 +106,57 @@ def _aid(decision: str, **changes: Any) -> dict[str, Any]:
     """The policy that changes some values of a decision, such as an aid."""
     extra = {"decision": decision, "changes": changes}
     return {"name": f"Aid for {decision}", "policy_type": "purchase_aid", "extra_params": extra}
+
+
+def test_a_survey_table_can_hold_categories_dates_decimals_and_bytes(api: TestClient) -> None:
+    """The columns of a Parquet table made with pandas or R: each groups the choices like the same words."""
+    homes = pa_csv.read_csv(_REPO / "tests/fixtures/populations" / _HOMES / "data.csv")
+    owner = pc.equal(homes["tenure"], "owner")
+    interview = pc.if_else(owner, pa.scalar(date(2026, 3, 1)), pa.scalar(date(2026, 4, 1)))
+    word = homes["tenure"]
+    others = {
+        "category": word.dictionary_encode(),
+        "bytes": word.cast(pa.binary()),
+        "interview": interview,
+        "decimal": pc.if_else(owner, pa.scalar(Decimal("1.5")), pa.scalar(Decimal("2.5"))),
+        "no_words": pa.array([b"\xff"] * len(word)),  # bytes that nobody can read make no groups
+    }
+    for name, values in others.items():
+        homes = homes.append_column(name, values)
+    for name in ("dwelling", "tenure"):  # those that the decision reads
+        homes = homes.set_column(homes.column_names.index(name), name, homes[name].dictionary_encode())
+    file = BytesIO()
+    pq.write_table(homes, file)
+    sent = api.post("/api/populations/upload", files={"file": ("survey.parquet", file.getvalue())})
+    assert sent.status_code == 200, sent.text
+    asked = {"decisions": [_solar_panels()], "policies": [_aid("solar_panels", small_aid=1000)]}
+    run_id = _run(api, sent.json()["id"], **asked)
+
+    def installed(run_id: str, by: str) -> dict[Any, float]:
+        chosen = _choices(api, run_id, "solar_panels", group_by=by)
+        return {group: row["more"] for (_, option, group), row in chosen.items() if option == "small"}
+
+    as_words = installed(_run(api, _HOMES, **asked), "tenure")
+    assert as_words["owner"] > 0
+    assert installed(run_id, "category") == installed(run_id, "bytes") == pytest.approx(as_words)
+    assert installed(run_id, "interview")["2026-03-01"] == pytest.approx(as_words["owner"])
+    assert installed(run_id, "decimal")["1.5"] == pytest.approx(as_words["owner"])
+    assert installed(run_id, "decile")[0] == pytest.approx(sum(as_words.values()))
+    refused = api.post("/api/indicators/choices", json={"run_id": run_id, "group_by": "no_words"})
+    assert refused.status_code != 500 and "no_words" in refused.json()["why"]["en"]
+
+
+def test_choices_that_cannot_be_saved_are_never_lost_in_silence(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: Any) -> None:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(ResultStore, "save_choices", full)
+    answer = _post(api, _HOMES, decisions=[_solar_panels()], policies=[_aid("solar_panels", small_aid=1000)])
+    assert answer.status_code == 500
+    assert answer.json()["what"]["en"] == "What households choose could not be saved with the run"
+    assert "No space left on device" in answer.json()["why"]["fr"]
 
 
 def test_an_aid_for_solar_panels_moves_the_choice_of_two_houses(api: TestClient) -> None:
@@ -301,9 +360,32 @@ def test_each_decision_starts_in_its_own_year(api: TestClient) -> None:
         assert share == pytest.approx(100 - 100 * (1 - 0.2 * 0.4) ** (years[name] + year - 2026)), name
 
 
-def test_a_run_with_such_a_decision_is_done_again_from_its_package(api: TestClient, tmp_path: Path) -> None:
-    policies = [_tax(100, (2026, 2027)), _aid("solar_panels", small_aid=1000)]
-    run_id = _run(api, _HOMES, policies=policies, decisions=[_solar_panels()])
+@pytest.mark.parametrize("keep", ["households", "groups"])
+def test_the_budget_counts_the_aid_of_the_years_left_out(api: TestClient, keep: str) -> None:
+    given = {"policies": [_aid("solar_panels", small_aid=1000)], "decisions": [_solar_panels()]}
+    runs = [_run(api, _HOMES, (2026, 2032), **given, step_years=step, keep=keep) for step in (1, 5)]
+    every, some = (
+        {(row["year"], row["metric"]): row["value"] for row in _rows(api, "fiscal", run_id)}
+        for run_id in runs
+    )
+    assert {year for year, _ in some} == {2026, 2031, 2032}
+    assert some == pytest.approx({key: every[key] for key in some})
+    assert some[2032, "cumulative_cost"] > 6 * some[2032, "cost"] > 0
+    deps.get_result_cache().delete(runs[1])  # as when the server starts again
+    assert {(row["year"], row["metric"]): row["value"] for row in _rows(api, "fiscal", runs[1])} == some
+    compared = api.post("/api/comparison", json={"run_ids": runs})
+    assert compared.status_code == 200, compared.text
+
+
+@pytest.mark.parametrize("step", [1, 5])
+def test_a_run_with_such_a_decision_is_done_again_from_its_package(
+    api: TestClient, tmp_path: Path, step: int
+) -> None:
+    last = 2026 + step
+    policies = [_tax(100, (2026, last)), _aid("solar_panels", small_aid=1000)]
+    run_id = _run(
+        api, _HOMES, (2026, last), policies=policies, decisions=[_solar_panels()], step_years=step
+    )
     package = tmp_path / "package.zip"
     package.write_bytes(api.get(f"/api/results/{run_id}/export/replication").content)
     households = tmp_path / "uploaded" / _HOMES / "data.csv"
@@ -311,6 +393,7 @@ def test_a_run_with_such_a_decision_is_done_again_from_its_package(api: TestClie
         import_replication_package(package), deps.get_adapter(), population_path=households
     )
     assert again.differences == ()
+    assert again.result is not None and [*again.result.yearly_states] == [2026, last]
 
 
 def _in(part: str, **changed: Any) -> Callable[[dict[str, Any]], None]:

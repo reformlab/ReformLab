@@ -9,7 +9,7 @@ import { NumberField } from "@/components/maker/NumberField";
 import { Select } from "@/components/ui/select";
 import { say, t } from "@/language";
 import { formatTyped } from "@/utils/formatters";
-import { columnsOf, type Inputs, isNumber, linkIn, linkOf, nameOf, numberNamed, withLink, withNumber, withOrder } from "@/utils/written-population";
+import { columnsOf, type Inputs, isNumber, linkIn, linkOf, nameOf, numberNamed, orderIn, withLink, withNumber, withOrder } from "@/utils/written-population";
 
 /** Where a link can start from, before the user corrects it. Our choice: no source gives them. */
 const STRENGTHS: { key: "little" | "much" | "littleLess" | "muchLess"; value: number; range: [number, number] }[] = [
@@ -54,7 +54,7 @@ export function Links({ inputs, pairs, columns, onChange }: LinksProps) {
 
 function Link({ inputs, link, title, columns, onChange }: { inputs: Inputs; link: { column: string; to: string }; title: string; columns: TableColumn[]; onChange: (inputs: Inputs) => void }) {
   const { description } = inputs;
-  const now = linkIn(description, link.column);
+  const [now, order] = [linkIn(description, link), orderIn(description, link.column)];
   const number = numberNamed(description, now?.strength);
   const preset = STRENGTHS.find(({ value }) => value === number?.value)?.key ?? "written";
   const words = description.values?.[link.column] ?? {};
@@ -75,11 +75,11 @@ function Link({ inputs, link, title, columns, onChange }: { inputs: Inputs; link
       {now && number ? (
         <div className="space-y-2 pl-3">
           <NumberField number={number} signed onChange={(change) => { onChange(withNumber(inputs, number.name, change)); }} />
-          {now.order ? (
+          {order ? (
             <div className="grid gap-x-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
               <p className="font-medium text-slate-900">{t.maker.links.order(to)}</p>
               <ol className="list-decimal pl-4">
-                {now.order.map((word, i, order) => {
+                {order.map((word, i) => {
                   const said = say(words[word] ?? word);
                   return (
                     <li key={word}>

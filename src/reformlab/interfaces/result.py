@@ -34,7 +34,8 @@ class SimulationResult:
 
     ``panel_output`` has one row per household and year: None if the run failed, or if it only kept
     its results by group. ``groups`` has them, see ``indicators/groups.py``: None when nobody asked
-    for them yet, and ``by_group`` then computes them from the households.
+    for them yet, and ``by_group`` then computes them from the households. ``left_out`` has one row for each
+    year simulated that the results do not keep, with the sum of each amount: see ``step_years``.
     """
 
     success: bool
@@ -43,6 +44,7 @@ class SimulationResult:
     panel_output: PanelOutput | None
     manifest: RunManifest
     groups: pa.Table | None = None
+    left_out: pa.Table | None = None
 
     def __repr__(self) -> str:
         years = sorted(self.yearly_states)
@@ -125,7 +127,7 @@ class SimulationResult:
             return statistics_by_group(self.households(need).table, **options)
         if indicator_type == "fiscal":
             groups = self.groups if self.groups is not None else self.households().table
-            return budget(groups, **options)
+            return budget(groups, left_out=self.left_out, **options)
         if indicator_type == "welfare":
             other = options.pop("reform_result", None)
             if other is None:

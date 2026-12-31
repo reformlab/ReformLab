@@ -285,8 +285,9 @@ def _value(name: str, value: Any, path: Path) -> Any:
     """Read one value of the file as the classes hold it."""
     if name in ("when", "must") and isinstance(value, dict):
         return Condition(value)
-    if name == "link" and isinstance(value, dict):
-        return _made(Link, value, path, "link")
+    if name == "link":
+        links = value if isinstance(value, list) else [value]
+        return tuple(_made(Link, one, path, "link") for one in links)
     if name == "range" and _is_range(value):
         low, high = (number(one, ",.10g") for one in value)
         return Text(f"{low.en} to {high.en}", f"{low.fr} à {high.fr}")

@@ -14,7 +14,6 @@ Run: ``uv run python examples/populations/fr_types_2019.py``
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -30,14 +29,15 @@ from french_figures import (
     OTHER_DISTRIBUTION,
     POPULATIONS,
     SOURCES,
+    Compared,
     carbon_tax_checks,
+    explained,
     households_adjust,
     national_figures,
     write_variants,
 )
 
 from reformlab.data.weights import household_weights
-from reformlab.population.library import RECIPE_FILE
 from reformlab.population.pipeline import Built, build, read_description
 from reformlab.population.synthesis import Check, write_numbered
 from reformlab.templates.current_law import CURRENT_LAW_RATE
@@ -62,7 +62,7 @@ HEATING_RANGE = {
     ),
 }
 # No table gives them with the tax income, so they say little about who is entitled to the voucher
-SAYS_LITTLE = ("cars", "dwelling", "heating", "surface_band")
+SAYS_LITTLE = {"energy_voucher": ("cars", "dwelling", "heating", "surface_band")}
 
 
 # --- From the published figures to the tables of the description ------------------------------------------
@@ -141,10 +141,13 @@ def write_tables(folder: Path = INPUTS) -> None:
 # --- What the result is worth -----------------------------------------------------------------------------
 
 
+ENERGY_AT_HOME = "Tax paid on energy at home"
+
+
 def known_gaps() -> dict[str, Text]:
     """Give the published amounts that the households do not find again, and what is known of the reason."""
     return {
-        "Tax paid on energy at home": Text(
+        ENERGY_AT_HOME: Text(
             "Not explained. Homes burn here what D measured in 2019. S9 was written in March 2019, so its "
             "amount is a forecast, and its table on homes could not be read.",
             "Écart non expliqué. Les logements consomment ici ce que D a mesuré en 2019. S9 date de mars "
@@ -176,12 +179,21 @@ def living_standards(table: pa.Table) -> tuple[float, float, float]:
 
 def checks_of(table: pa.Table) -> list[Check]:
     """Compare the households with published figures that they were not made from."""
+    return [
+        *explained(income_figures(table), {}),
+        *carbon_tax_checks(table, table["income_decile"].to_numpy(), known_gaps()),
+        *checks_with_published_figures(table),
+    ]
+
+
+def income_figures(table: pa.Table) -> list[Compared]:
+    """Compare the incomes with published figures. The deciles are given, and not these means."""
     weights = household_weights(table)
     income = float(np.average(table["income"].to_numpy(), weights=weights))
     euros, survey = Text("EUR a year", "€ par an"), Text("R, figure 1, 2019", "R, figure 1, 2019")
     mean, top_fifth, top_tenth = living_standards(table)
     return [
-        Check(
+        Compared(
             Text("Mean disposable income", "Revenu disponible moyen"),
             round(income),
             NATIONAL["mean_disposable_income"],
@@ -189,22 +201,20 @@ def checks_of(table: pa.Table) -> list[Check]:
             Text("S6, figure 2, 2018", "S6, figure 2, 2018"),
             0.10,
         ),
-        Check(
+        Compared(
             Text("Mean living standard of all persons", "Niveau de vie moyen de toutes les personnes"),
             *(round(mean), NATIONAL["mean_living_standard"], euros, survey, 0.10),
         ),
-        Check(
+        Compared(
             Text("Part of the total that the top fifth has", "Part du total qu'a le cinquième le plus aisé"),
             *(round(top_fifth, 1), NATIONAL["top_fifth_of_living_standards"], Text("%", "%"), survey, 0.10),
         ),
-        Check(
+        Compared(
             Text("Mean living standard of the top tenth", "Niveau de vie moyen du dixième le plus aisé"),
             *(round(top_tenth), NATIONAL["living_standard_of_top_tenth_2018"], euros),
             Text("S7, figure 1, 2018: not published for 2019", "S7, figure 1, 2018 : non publié pour 2019"),
             0.10,
         ),
-        *carbon_tax_checks(table, table["income_decile"].to_numpy(), known_gaps()),
-        *checks_with_published_figures(table),
     ]
 
 
@@ -297,20 +307,22 @@ def carbon_ranges(table: pa.Table, checks: Sequence[Check]) -> list[dict[str, An
     ]
 
 
-def made_again_up_to(column: str, change: Mapping[str, float], rows: int | None = None) -> pa.Table:
+def made_again_up_to(
+    column: str, change: Mapping[str, float], rows: int | None = None, inputs: Path = INPUTS
+) -> pa.Table:
     """Make the households again with other assumptions, without the steps that come after this amount."""
-    description = read_description(INPUTS / "description.yaml")
+    description = read_description(inputs / "description.yaml")
     last = [title for title, _ in description.steps].index(f"amount {column}")
     start = replace(description.start, rows=rows or description.start.rows)
     short = replace(description, start=start, steps=description.steps[: last + 1], rules=(), columns=())
     return build(short, change).table
 
 
-def heating_ranges(table: pa.Table) -> list[dict[str, Any]]:
+def heating_ranges(table: pa.Table, inputs: Path = INPUTS) -> list[dict[str, Any]]:
     """Say what each tenth burns at home at both ends of the range of the link between income and heating."""
     ranges = []
     for name, (strength, label) in HEATING_RANGE.items():
-        other = made_again_up_to(HEATING["oil"], {"income_and_heating": strength})
+        other = made_again_up_to(HEATING["oil"], {"income_and_heating": strength}, inputs=inputs)
         scale = {}
         for fuel in HEATING.values():
             burnt, now = (by_tenth(homes, homes[fuel].to_numpy()) for homes in (other, table))
@@ -319,28 +331,49 @@ def heating_ranges(table: pa.Table) -> list[dict[str, Any]]:
     return ranges
 
 
-def main(folder: Path = FOLDER) -> None:
-    built = build(read_description(INPUTS / "description.yaml"))
-    folder.mkdir(parents=True, exist_ok=True)
+def voucher_ranges(folder: Path, inputs: Path = INPUTS) -> list[dict[str, Any]]:
+    """Write the tax incomes that each household could have, and say why."""
     ranges = []
     for name, (change, label) in RANGE.items():
         # The file only holds the tax income: the other columns stay those of the main table
-        write_numbered(
-            folder / f"{name}.parquet", made_again_up_to("tax_income", change).select(["tax_income"])
-        )
+        other = made_again_up_to("tax_income", change, inputs=inputs).select(["tax_income"])
+        write_numbered(folder / f"{name}.parquet", other)
         ranges.append({"name": name, "label": label, "source": NO_FILE, "data": f"{name}.parquet"})
-    checks = checks_of(built.table)
-    write_variants(folder, [*carbon_ranges(built.table, checks), *heating_ranges(built.table), *ranges])
+    return ranges
+
+
+def write_all(
+    folder: Path,
+    inputs: Path,
+    built: Built,
+    checks: Sequence[Check],
+    says_little: Mapping[str, Sequence[str]],
+    others: str,
+) -> None:
+    """Write the households with their recipe, their checks and their range, then print the checks.
+
+    The last warning of the description says what a move of a ceiling of the voucher is worth: the results
+    show it when a run moves one. ``says_little`` gives, by policy, the columns that say little about its
+    results: the screen warns who groups them this way. ``others`` are the sources of the checks that the
+    description does not name.
+    """
+    ranges = [*carbon_ranges(built.table, checks), *heating_ranges(built.table, inputs)]
+    write_variants(folder, [*ranges, *voucher_ranges(folder, inputs)])
     complete: Built = replace(built, steps=(*built.steps, made_again(folder)))
-    shared = [SOURCES[name] for name in ("E", "F", "S5", "S6", "S7", "S9", "S10", "S12")]
-    asked = [source for source in VOUCHER_SOURCES if source.id in ("K", "L", "M", "N", "P")]
-    # The last warning says what a move of a ceiling is worth: the results show it when a run moves one
-    voucher = {"not_by": SAYS_LITTLE, "precision": complete.description.warnings[-1]}
-    complete.write(folder, checks, [*shared, *asked], voucher)
+    not_by = {policy: {"not_by": columns} for policy, columns in says_little.items()}
+    voucher = {**not_by["energy_voucher"], "precision": complete.description.warnings[-1]}
+    all_sources = [*(SOURCES[name] for name in others.split()), *VOUCHER_SOURCES]
+    complete.write(folder, checks, all_sources, voucher, not_by.get("carbon_tax"))
     print(f"{built.table.num_rows} households written to {folder}")
-    for check in json.loads((folder / RECIPE_FILE).read_text(encoding="utf-8"))["checks"]:
-        name, gap = check["name"]["en"], check["obtained"] / check["published"] - 1
-        print(f"{name:<80} {check['obtained']:9.2f} {check['published']:9.2f} {gap:+.0%} {check['passed']}")
+    for check in checks:
+        gap = check.obtained / check.published - 1
+        print(f"{check.name.en:<96} {check.obtained:10.2f} {check.published:10.2f} {gap:+.0%} {check.passed}")
+
+
+def main(folder: Path = FOLDER) -> None:
+    built = build(read_description(INPUTS / "description.yaml"))
+    folder.mkdir(parents=True, exist_ok=True)
+    write_all(folder, INPUTS, built, checks_of(built.table), SAYS_LITTLE, "E F S5 S6 S7 S9 S10 S12")
 
 
 if __name__ == "__main__":
