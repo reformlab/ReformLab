@@ -189,9 +189,9 @@ export function amountText(parameter: InvestmentParameter, { value, by, percent_
   return whole ? t.decisions.shareOf(written, say(whole.label)) : written;
 }
 
-/** The words for the groups of an amount: those of a column of the populations, or of the decision. */
+/** The words for the groups of an amount: those of the column in the populations, then those of the decision, which can fill it with others. */
 export const wordsBy = (by: string | undefined, decision: Decision | undefined): Decision["words"] =>
-  decision?.columns[by ?? ""] ?? decision?.words ?? {};
+  ({ ...decision?.words, ...decision?.columns[by ?? ""] });
 
 /**
  * Whether these changes give an amount by groups that this population does not have. Those that the decision makes are
