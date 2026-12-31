@@ -315,6 +315,16 @@ it("the keyboard stays in the form, and never loses its place", async () => {
   expect(document.body).not.toHaveFocus();
 });
 
+it("says who chooses in words, even when the population chosen cannot take it", async () => {
+  answer({ "GET /api/runs/group-columns?population_id=fr-types-2019": {
+    rows: 1680, columns: [{ name: "dwelling", meaning: text("House or flat"), values: ["house", "flat"], labels: {} }],
+  } });
+  storeScenario({ ...newScenario(), populationId: "fr-foyers-2019", ownDecisions: [{ ...solar.written, id: "own_roof", name: "Roof" }] });
+  await openApp("#run");
+  await click("Change Roof");
+  expect(await within(screen.getByRole("region", { name: "Who chooses" })).findByRole("group", { name: /^House or flat/ })).toBeVisible();
+});
+
 it("the next step has the focus once the button that opened it is gone", async () => {
   await openApp("#population");
   await userEvent.click(within(screen.getByRole("article", { name: /from published tables/ })).getByRole("button", { name: "Choose" }));
