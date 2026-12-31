@@ -14,8 +14,10 @@ one read on 31 December 2026. It downloads nothing without ``--download``.
   the robots.txt of data.caf.fr closes the export to programs. A person saves them (CSV, semicolon)
   as FOLDER/ben_tr_nat.csv and FOLDER/dep_tr_nat.csv.
 - DREES: typed by hand from the documents named on each line.
-- Low incomes before any benefit, by tenure, type of household and age: Filosofi 2019 of INSEE, files
-  FILO2019_DEC_METROPOLE.csv and FILO2019_DEC_Pauvres_METROPOLE.csv of the archive
+- Low incomes before any benefit, and part of the disposable income that comes from housing aid and from
+  minimum incomes, by tenure, type of household and age: Filosofi 2019 of INSEE, files
+  FILO2019_DEC_METROPOLE.csv, FILO2019_DEC_Pauvres_METROPOLE.csv, FILO2019_DISP_METROPOLE.csv and, for
+  tenths of the living standard, FILO2019_TRDECILES_DISP_METROPOLE.csv, of the archive
   indic-struct-distrib-revenu-2019-SUPRA_csv.zip, page https://www.insee.fr/fr/statistiques/6036907.
   A person saves them: the robots.txt of INSEE closes .zip and .csv to programs.
 """
@@ -34,6 +36,8 @@ COPY = "https://tabular-api.data.gouv.fr/api/resources/{}/data/?{}"
 SHA256 = {  # files read on 31 December 2026
     "FILO2019_DEC_METROPOLE": "1390b5b278a21b8e1f83b08e75997d57c023838127085417da20305e2f34dc82",
     "FILO2019_DEC_Pauvres_METROPOLE": "2a212878b827ca78e3cb8e57912527c95bab7ee327ba49dc4b19d2a693817512",
+    "FILO2019_DISP_METROPOLE": "9728ef815f2a4db68895e04b4f4eb729f4acf5342a238f586fbe53a5e4976901",
+    "FILO2019_TRDECILES_DISP_METROPOLE": "2e965a548f0c8b9178098d0b62011a6118d0ebc90000f96f559b345c1d8f96f4",
     "ben_tr_nat": "7a4f30f20340b210e3661bc95c9b8f019fcfbb6177e45d8cf6e106ee820eaad8",
     "dep_tr_nat": "9326084ca37dc7a2706e2c7d726dcaacac138a99d33b1d64659cd82a2e492c55",
     "al_s_statuetu_type_log_dep": "ca39f78bb33b6cab568d4802cd21a11726080f0b2955b1e22ca57ece493b0709",
@@ -207,13 +211,29 @@ INCOME_GROUPS = {
 
 
 def low_incomes(folder: Path) -> list[list[str]]:
-    """Declared income of the year by consumption unit, before tax and benefits, in EUR."""
+    """Declared income of the year by consumption unit, before tax and benefits, in EUR; then the part of
+    the disposable income that comes from housing aid, and from the RSA, prime d'activité, AAH and Aspa."""
     values: dict[str, str] = {}
-    for name in ("FILO2019_DEC_METROPOLE", "FILO2019_DEC_Pauvres_METROPOLE"):
-        with checked(folder / f"{name}.csv", name).open(encoding="utf-8-sig", newline="") as file:
-            values |= next(csv.DictReader(file, delimiter=";"))
-    columns = ("TP4019", "TP6019", "TP60Q219", "D119", "D219", "Q219")
-    return [[label, *(values[code + column] for column in columns)] for code, label in INCOME_GROUPS.items()]
+    for name in SHA256:
+        if name.startswith("FILO2019"):
+            with checked(folder / f"{name}.csv", name).open(encoding="utf-8-sig", newline="") as file:
+                values |= {
+                    name.split("_")[1] + key: value
+                    for key, value in next(csv.DictReader(file, delimiter=";")).items()
+                }
+    declared = ("TP4019", "TP6019", "TP60Q219", "D119", "D219", "Q219")
+    parts = ("PPLOGT19", "PPMINI19")
+    return [
+        [
+            label,
+            *(values[f"DEC{code}{column}"] for column in declared),
+            *(values[f"DISP{code}{part}"] for part in parts),
+        ]
+        for code, label in INCOME_GROUPS.items()
+    ] + [
+        [f"tenth {tenth}", *("" for _ in declared), *(values[f"TRDECILESTR{tenth}{part}"] for part in parts)]
+        for tenth in range(1, 11)
+    ]
 
 
 def download(folder: Path, name: str) -> None:
@@ -286,6 +306,8 @@ def main(folder: Path) -> None:
                 "decile_1_eur",
                 "decile_2_eur",
                 "median_eur",
+                "housing_aid_percent_of_disposable_income",
+                "minimum_incomes_percent_of_disposable_income",
             ]
         )
         writer.writerows(low_incomes(folder))

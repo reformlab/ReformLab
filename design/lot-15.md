@@ -1,6 +1,17 @@
 # Lots 15 et 16 : aides au logement, RSA, prime d'activité
 
-Étude du 31 décembre 2026. Aucune prestation n'est calculée ici.
+Étude du 31 décembre 2026. Aucune prestation n'est calculée ici. Les sections 1 et 2 ont été enregistrées avant le reste (`9e01b9c`).
+
+**En huit lignes**
+
+1. **Aides au logement (lot 15) : oui, à tenter.** Le recensement donne le statut du logement, deux fichiers ouverts donnent les loyers. Il manque les ménages sans enfant et le revenu selon le statut du logement.
+2. **RSA : pas encore.** Il dépend de trois mois de revenus et des ménages les plus pauvres, ce que nos tables ont de moins sûr.
+3. **Prime d'activité : non**, pas pour un chiffrage. Même la DREES, avec les vrais revenus de chaque mois, trouve sans droit 13 % des foyers payés.
+4. **Un seul blocage pour tout : les ménages pauvres.** La section 2 donne les chiffres que la population doit retrouver avant tout calcul.
+5. **`fr-families-2019` ne suffit pas** : 6 foyers sur 10 qui touchent ces aides n'ont pas d'enfant à charge.
+6. **Trouvé** : un fichier ouvert de l'INSEE donne, pour 2,4 millions de salariés, les jours payés, le salaire et le chômage de 2019. C'est la piste pour les mois sans salaire.
+7. **Recours** : montrer d'abord « si tous demandent », puis une fourchette publiée, la même avant et après la réforme. Jamais un taux réglé pour retrouver le total.
+8. **À corriger dans `lot-10.md`** : la cible de 1,76 M de foyers pour le RSA est trop basse ; c'est 2,34 M.
 
 ## 1. Le juge : les chiffres publiés de 2019
 
@@ -33,10 +44,10 @@ Même année que les autres populations, France métropolitaine. Trois sortes de
 
 - Première colonne : la borne basse des personnes seules retire les foyers-logements, en supposant que tous y vivent seuls. C'est mon hypothèse ; décembre 2019 en compte 436 400, 7,1 % des foyers et 6,3 % des montants.
 - Dernière colonne : la DREES publie ces parts pour ceux qui touchent la prime et pour ceux qui ne la demandent pas ; je les ai additionnées, sur son estimation basse.
-- **Aucun fichier ouvert de la CNAF, à ma connaissance, ne donne ces aides selon le revenu du foyer**, sauf le revenu trimestriel des foyers au RSA. C'est le trou du juge.
+- **Aucun fichier ouvert de la CNAF, à ma connaissance, ne donne ces aides selon le revenu du foyer**, sauf le revenu trimestriel des foyers au RSA. L'INSEE comble une partie du trou : voir le contrôle par dixième, en fin de section 2.
 - [`lot-15/published.csv`](lot-15/published.csv) donne les 201 chiffres avec leur fichier, leurs lignes et leurs colonnes ; [`lot-15/judge.py`](lot-15/judge.py) le refait.
 
-**Correction de `lot-10.md`.** Il proposait de viser 1,76 million de foyers ayant droit au RSA. Ce nombre est celui de l'enquête, qui compte 1,16 million de foyers payés quand les caisses en paient 1,7 : la cible serait trop basse de 25 %. Celle ci-dessous part des paiements réels.
+**Pourquoi 1,76 M est trop bas.** `lot-10.md` proposait de viser 1,76 million de foyers ayant droit au RSA. Ce nombre est celui de l'enquête, qui compte 1,16 million de foyers payés quand les caisses en paient 1,7 : la cible serait trop basse de 25 %. Celle ci-dessous part des paiements réels.
 
 ## 2. Les tolérances, fixées avant le calcul
 
@@ -79,3 +90,97 @@ Ces prestations vivent du bas de la distribution, **avant** prestations et impô
 | **Parent seul** | **44,4 %** | 6 520 € | 960 € | 5 690 € |
 
 **Condition d'entrée** : pour chaque ligne, la part à **± 3 points** et le revenu médian des pauvres à **± 10 %**. Hors de là, ne pas lancer le calcul : corriger la table. Raison : 3 points sur 54,6 % font 5 % des locataires HLM pauvres, et 10 % sur 580 € par mois font 58 €, soit 10 % du RSA d'une personne seule (560 €). Si la table est construite avec ces chiffres, les retrouver ne prouve que la construction ; les juges restent ceux du tableau précédent.
+
+### Ajouté après le premier commit, avant tout calcul
+
+- **Contrôle par dixième.** L'INSEE donne la part des aides au logement dans le revenu disponible des trois premiers dixièmes : 12,3, 6,4 et 2,8 % ; locataires HLM 5,4 %, du privé 2,6 %. Tolérance : ± 15 % de la valeur (10 % pour l'aide, 5 % pour le revenu). Hors de là, le résultat par dixième est « non vérifié ». Tant que RSA et prime ne sont pas calculés, retirer du revenu leur part publiée avec l'AAH et le minimum vieillesse (19,2, 10,9 et 6,1 %).
+- **Si le lot 15 laisse de côté les accédants** à la propriété : comparer aux seuls locataires, 5,32 M de foyers et 14,3 Md€, mêmes tolérances.
+- **Assez de foyers sans rien ?** Fin 2019, les caisses payaient le RSA à 1,07 M de foyers sans aucun revenu dans le trimestre, dont environ 0,97 M en logement ordinaire si la part de 91 % vaut aussi pour eux. La population doit en contenir **au moins autant**, quel que soit le recours. C'est le test le plus simple. Le fichier dit « ressources du foyer sur le trimestre », sans préciser lesquelles.
+
+## 3. Ce que la population doit porter
+
+Pour les auteurs de `fr-families-2019` et de la France détaillée. « Recensement » : fichier détail Individus 2020.
+
+| Colonne | Pour | Source ouverte | État |
+|---|---|---|---|
+| **Tous les ménages**, sans enfant compris | Tout | Recensement | **Manque** : 63 % des foyers aidés pour le logement, 58 % au RSA, 60 % à la prime |
+| **Plusieurs foyers dans un logement** : un adulte de 25 ans chez ses parents a son propre RSA | RSA, prime | Recensement, lien et âge | Manque : 10 % des foyers au sens du RSA, 15 % pour la prime |
+| **Statut du logement** : propriétaire, HLM, privé vide, meublé, gratuit | Tout | Recensement, `STOCD` | À ajouter. Ne distingue pas l'accédant |
+| **Zone 1, 2, 3** | Logement | Recensement, canton-ou-ville ; zone par commune dans OpenFisca | À construire, approché |
+| **Loyer du mois**, sans les charges | Logement | HLM : RPLS 2019, par département. Privé : carte des loyers 2018, par commune, loyers d'annonce, ramenés aux baux en cours par les observatoires locaux | À construire, avec pièces et surface du recensement |
+| **Étudiant, boursier, apprenti** | Logement ; exclus du RSA | Recensement (`ETUD`, `EMPL`) | Boursier : pas trouvé, hypothèse |
+| **Revenu de chacun en 2017** : salaire, chômage, pension, indépendant | Logement, droits de 2019 | Filosofi 2017, par statut du logement et par type, à part | Familles seulement, **tout compté en salaire** |
+| **Revenu de chaque mois de 2019**, par nature et par personne | RSA, prime | INSEE, *Base tous salariés* 2019 [8] : début, fin, jours payés, salaire net, chômage, âge, sexe, département | **Manque.** Je n'ai lu que le dictionnaire. Sans le ménage ni les indépendants |
+| **Sans emploi aujourd'hui** | Logement : abattement | Recensement, `TACT` | Janvier 2020, à raccorder au revenu de 2017 |
+| **Épargne et biens** | Logement au-delà de 30 000 €, RSA | INSEE, patrimoine début 2024 [9], par niveau de vie | Lien avec le statut du logement pas trouvé : calculer avec et sans |
+| AAH, pension alimentaire, titre de séjour | RSA, prime | Pas trouvé | Hypothèse à afficher |
+
+**Les chiffres de pauvreté à respecter, dans l'ordre**
+
+1. **Avant prestations** : [`lot-15/low_incomes.csv`](lot-15/low_incomes.csv), selon le statut du logement **et** selon le type de ménage. Une table juste par type peut être fausse pour les HLM.
+2. **Au moins 0,97 M de foyers sans aucun revenu pendant trois mois.**
+3. **Niveau de vie médian des plus pauvres**, une fois les prestations calculées (INSEE, TI12 et TI13, 2019, relevés dans `fr-families-2019`) : sans emploi, 11 210 €, en couple comme seul avec enfants ; parent seul de trois enfants, 13 450 €, de quatre ou plus, 11 010 €. **C'est là que `fr-families-2019` est de 22 à 42 % trop haut.** Un RSA calculé dessus serait faux, sans que son total le montre forcément.
+4. **À la fin**, à montrer sans le viser : 14,5 % de personnes pauvres ; 35,4 % en HLM, 22,1 % chez les locataires du privé, 29,0 % dans les familles d'un parent seul (Filosofi 2019).
+
+**Le loyer compte moins que le revenu.** En 2021, 79 % des locataires aidés avaient un loyer au moins égal au plafond (92 % pour l'ALF et l'ALS, 64 % pour l'APL) [10] : le montant du loyer ne change alors presque plus rien.
+
+**Pour contrôler les mois fabriqués** : chez les foyers à la prime ou au RSA qui ont travaillé en 2023, l'écart entre le meilleur et le pire mois de salaire dépasse 1 004 € une fois sur deux, et 92 % changent d'au moins 50 € d'un mois à l'autre [7]. Ce sont des foyers payés, pas tous ceux qui ont droit.
+
+## 4. Le recours
+
+| | Ne demandent pas | Source |
+|---|---|---|
+| RSA | 34 % des foyers, 32 % des montants (2018) ; 33 à 37 % des foyers (fin 2021) | [4], [6] |
+| Prime d'activité | 48 à 52 % des foyers, 43 à 46 % des montants (fin 2021) | [5] |
+| Aides au logement | **Aucune mesure nationale trouvée.** Moins de 1 % à la CAF du Havre en 2000, chez des familles qu'elle connaissait déjà | [11] |
+
+**Ma recommandation, en cinq lignes**
+
+1. **Montrer d'abord « si tous ceux qui y ont droit demandent ».** C'est ce que l'outil calcule, et ce que la DREES permet de juger.
+2. **Pour le coût, multiplier par la part publiée**, en fourchette : RSA 63 à 68 %, prime 54 à 57 %. Le même taux pour tous, avant et après la réforme. Logement : 100 %, écrit comme une hypothèse.
+3. **Ne jamais choisir le taux pour retrouver le total payé.** Ma cible du RSA vient déjà de ce total : le retrouver ne prouverait rien de plus. L'écart qui reste s'affiche.
+4. **Les taux par groupe se montrent à côté**, hors du calcul : ils viennent de la même enquête que le juge.
+5. **Dire qu'une réforme change aussi le recours.** Celle de janvier 2019 aurait à elle seule ajouté 18 % de foyers à la prime, mieux informés (étude citée par la DREES [5]).
+
+## 5. Ce qui ne sera pas conclu, et mon avis
+
+- **Le coût d'une réforme de la prime d'activité** : si tous demandaient, la dépense monterait de 77 à 85 % [5].
+- **Qui est aidé, ménage par ménage**, et l'effet près d'un seuil.
+- L'emploi, les départements, l'outre-mer, les foyers-logements, les fraudes et les trop-perçus.
+- **2019 n'est pas aujourd'hui.** Depuis janvier 2021, les aides au logement ne lisent plus les revenus d'il y a deux ans. En 2025, les trois mois lus par le RSA et la prime ont été décalés d'un mois (lu dans OpenFisca, à vérifier dans les textes).
+
+**Le lot 16 peut-il être assez juste, avec des données ouvertes, pour une administration ? Non, pas comme un chiffrage.**
+
+- **La référence elle-même se trompe.** Avec une vraie enquête, la DREES trouve sans droit 17 % des foyers payés au RSA et 39 % de ceux payés à la prime (2018) [4] ; encore 13 % pour la prime avec les revenus réels de chaque mois (2021) [5]. Une table fabriquée ne fera pas mieux.
+- **Pour la prime, rien ne permettrait de voir l'erreur** : la cible va de 6,6 à 8,2 M de foyers.
+- **Pour le RSA, le juge est sérieux.** S'il est passé un jour, montrer le RSA avec sa fourchette. Sinon, il reste refusé.
+
+**Ce que je ferais, dans l'ordre**
+
+1. **Lot 15**, dès que la population a tous les ménages, le statut du logement et assez de ménages pauvres.
+2. **Des cas types** pour le RSA et la prime : l'utilisateur décrit une famille et lit ses droits avant et après. Aucune population à fabriquer.
+3. **RSA**, après un essai du fichier des salariés : ses mois sans salaire, répartis dans les ménages, laissent-ils au moins 0,97 M de foyers sans revenu ?
+4. **Prime d'activité : ne pas l'ouvrir en total.** La décision 8 de `HANDOVER.md` (« ouvrir, non vérifiée ») vise une politique sans chiffre officiel. Ici, les chiffres existent, et ils disent que nous ne saurions pas si nous sommes faux.
+
+**À décider par Lucas.** Le fichier des salariés est un `.zip`, que le `robots.txt` de l'INSEE ferme aux programmes. Une personne peut-elle le télécharger (55 Mo, page [8]) ?
+
+## 6. Sources
+
+Ouvertes le 31 décembre 2026, sauf mention. SHA-256 : début.
+
+| | Source | Où elle a été lue | SHA-256 |
+|---|---|---|---|
+| [1] | CNAF, `ben_tr_nat`, `dep_tr_nat`. Licence Ouverte 2.0 | Copies de cette machine, prises sur data.caf.fr le 31 décembre à 00:50 UTC, avant de lire son `robots.txt`, qui ferme `/api/` | `7a4f30f20340`, `9326084ca37d` |
+| [2] | CNAF, décembre 2019, 11 fichiers par groupe. Licence Ouverte 2.0 | Interface `tabular-api.data.gouv.fr`, qui n'a pas de `robots.txt` | Dans `judge.py` |
+| [3] | INSEE, Filosofi 2019, revenus déclarés et disponibles, métropole | Copies de cette machine, prises le 30 décembre ; [page](https://www.insee.fr/fr/statistiques/6036907) | Dans `judge.py` |
+| [4] | DREES, [dossier 92](https://drees.solidarites-sante.gouv.fr/sites/default/files/2022-02/DD92.pdf), février 2022, tableaux 4, 8 et 11 | Page du site | `0c96600a3fb6` |
+| [5] | DREES, [Études et résultats 1379](https://www.drees.solidarites-sante.gouv.fr/sites/default/files/2026-07/ER1379_Non-recours_PA.pdf), juillet 2026, tableaux 1 et 2. « Reproduction autorisée sous réserve de la mention des sources » | Page du site | `222853d711e0` |
+| [6] | DREES, [Études et résultats, non-recours au RSA fin 2021](https://drees.solidarites-sante.gouv.fr/publications-communique-de-presse/etudes-et-resultats/260506-non-recours-au-rsa-fin-2021), 2026 | Page du site | `3a56bfef7133` |
+| [7] | CNAF, [Analyses statistiques n° 8](https://caf.fr/sites/default/files/medias/cnaf/Nous_connaitre/Recherche_et_statistiques/Analyses_statistiques/CNAF_n%C2%B08_Analyses_statistiques.pdf), 2026 | Page du site | `5dbc3162176c` |
+| [8] | INSEE, [Base tous salariés 2019, fichier détail](https://www.insee.fr/fr/statistiques/5542536), 2 359 527 salariés | Dictionnaire de la page ; **fichier non ouvert** | `faf2a1dd12e1` |
+| [9] | INSEE, [montants de patrimoine brut](https://www.insee.fr/fr/statistiques/8894780), début 2024 | Page du site | `1d114bf09ef0` |
+| [10] | Ministère du logement, [aides personnelles au logement, bilan 2021](https://www.ecologie.gouv.fr/sites/default/files/Chiffres-clefs-APL-2021.pdf), p. 27 | Page du site | `7b806f500672` |
+| [11] | CNAF, dossiers d'étude 12 (2000) et 173 (2014) | caf.fr | `1a75f213ebd6`, `4772580bb311` |
+| [12] | Loyers : carte 2018 et observatoires (data.gouv.fr `5fc7bd499a1944cb674fd064`, `56fd90e8c751df174ac485cb`, Licence Ouverte 2.0), RPLS du SDES (licence non lue) | Lus pour le lot 10 | Dans `lot-10/sources.tsv` |
+
+**Ce que je n'ai pas pu ouvrir** : le bilan 2019 des aides au logement (page introuvable, 404) ; la page de l'OCDE sur l'instabilité des revenus (refusée, 403) ; les mentions légales de la DREES (404), donc pas de licence lue pour [4] et [6]. **Je n'ai pas de source vérifiée** pour le croisement revenu, statut du logement et type de ménage ensemble, ni pour le patrimoine des locataires. Règles et pages peuvent avoir changé depuis : relire avant de coder.
