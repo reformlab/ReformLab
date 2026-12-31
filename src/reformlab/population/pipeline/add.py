@@ -27,10 +27,10 @@ from reformlab.population.pipeline.fitting import (
     rake,
 )
 from reformlab.population.pipeline.households import MOST_MISPLACED, Households
-from reformlab.population.pipeline.published import PublishedTable, cases_shown, in_words
+from reformlab.population.pipeline.published import CHECK_THE_TABLES, PublishedTable, cases_shown, in_words
 from reformlab.population.synthesis import Figure, Step
 from reformlab.population.table import PopulationError
-from reformlab.text import Text, Written, in_both, listed, number
+from reformlab.text import Text, in_both, listed, number
 
 # The households that pass a threshold when it moves are right within about 10 rows, for any size of the table
 # (test_pipeline.py). So 100 rows give the change within 10 %
@@ -67,8 +67,6 @@ class Add:
         partial: Tables that lack some groups on purpose. They then say nothing of the households of these
             groups.
         separately_by: Column whose values are treated one after the other: tables by department.
-        tolerated: Part of the households, in %, that a table can place differently from the others. Above
-            the usual one, say ``why``.
     """
 
     name: str
@@ -79,12 +77,9 @@ class Add:
     link: Link | None = None
     partial: tuple[str, ...] = ()
     separately_by: str | None = None
-    tolerated: float = MOST_MISPLACED
-    why: Written | None = None
 
     def run(self, homes: Households) -> Step:
         homes.new(self.name)
-        homes.accept(self.tolerated, self.why)
         concerned = homes.concerned(self.when)
         tables = [homes.read(table, self.name) for table in self.tables]
         homes.need([name for name in (self.counted, self.link and self.link.to) if name])
@@ -126,9 +121,6 @@ class Add:
             other, strength = homes.called(self.link.to), number(homes.number(self.link.strength), "g")
             english.append(f"Linked with {other.en}: strength {strength.en}, on a scale from -1 to 1.")
             french.append(f"Lien avec {other.fr} : force {strength.fr}, sur une échelle de -1 à 1.")
-        if self.why:
-            english.append(in_both(self.why).en)
-            french.append(in_both(self.why).fr)
         return Step(
             Text(f"Add {name.en}", f"Ajouter {name.fr}"),
             Text(" ".join(english), " ".join(french)),
@@ -234,7 +226,7 @@ class _Fit:
         if nothing.any():
             self._no_case_left(nothing)
         for table, target in zip(self.tables, targets, strict=True):
-            if target.misplaced(shares) * 100 > self.step.tolerated:
+            if target.misplaced(shares) * 100 > MOST_MISPLACED:
                 raise self._contradicted(table, target, shares)
         return shares
 
@@ -303,13 +295,7 @@ class _Fit:
                 f"Il contredit {others.fr} : {moved.fr} % des ménages sont dans un autre cas. Le plus grand "
                 f"écart est pour {in_words(case)} : {given.fr} % dans ce tableau, {found.fr} % avec le reste",
             ),
-            Text(
-                "Check that they are about the same households, in the same year, with the same words. If "
-                "the sources do differ, raise 'tolerated' in this step and say 'why'",
-                "Vérifiez qu'ils parlent des mêmes ménages, la même année, avec les mêmes mots. Si les "
-                "sources diffèrent vraiment, augmentez « tolerated » dans cette étape et dites pourquoi "
-                "dans « why »",
-            ),
+            CHECK_THE_TABLES,
         )
 
     def _sources(self, without: str = "") -> Text:

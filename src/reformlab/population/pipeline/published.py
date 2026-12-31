@@ -25,7 +25,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 
 from reformlab.population.pipeline.fitting import number_alike
-from reformlab.population.table import IN_A_CSV, PopulationError, read_cells
+from reformlab.population.table import IN_A_CSV, NOTHING_BELOW, PopulationError, read_cells
 from reformlab.text import Text, listed
 
 Columns = dict[str, np.ndarray]  # each one holds whole numbers, decimal numbers or words
@@ -33,6 +33,13 @@ LOW, HIGH, MEAN = "from", "to", "mean"
 _COUNTS = ("count", "share")
 _CASES_SHOWN = 3
 _NOTHING = np.empty(0)
+ADD_THE_FILE = Text("Correct the name, or add the file", "Corrigez le nom, ou ajoutez le fichier")
+CHECK_THE_TABLES = Text(
+    "Check that they are about the same households, in the same year and unit, with the same words. If the "
+    "sources do differ, keep the best one only",
+    "Vérifiez qu'ils parlent des mêmes ménages, la même année, dans la même unité et avec les mêmes mots. Si "
+    "les sources diffèrent vraiment, gardez seulement la meilleure",
+)
 
 
 @dataclass(frozen=True)
@@ -146,6 +153,14 @@ def read_published(path: Path, adds: str, known: Collection[str], *, mean: bool 
     return table
 
 
+def name_it_or_add_it(column: str) -> Text:
+    """Say what to do when the households do not have a column yet."""
+    return Text(
+        f"Correct the name, or add '{column}' in a step before this one",
+        f"Corrigez le nom, ou ajoutez « {column} » dans une étape précédente",
+    )
+
+
 def _read(path: Path) -> pa.Table:
     if not path.is_file():
         raise _refusal(
@@ -154,7 +169,7 @@ def _read(path: Path) -> pa.Table:
                 "There is no such file next to the description",
                 "Ce fichier n'est pas à côté de la description",
             ),
-            Text("Correct the name, or add the file", "Corrigez le nom, ou ajoutez le fichier"),
+            ADD_THE_FILE,
         )
     try:
         cells = read_cells(path)
@@ -164,7 +179,7 @@ def _read(path: Path) -> pa.Table:
     if not cells.num_rows:
         raise _refusal(
             path.name,
-            Text("It has names of columns and nothing below", "Il a des noms de colonnes et rien en dessous"),
+            NOTHING_BELOW,
             Text("Add one line per case", "Ajoutez une ligne par cas"),
         )
     return cells
@@ -206,10 +221,7 @@ def _check_names(name: str, names: list[str], adds: str, known: Collection[str],
                 else f"Les ménages n'ont encore aucune colonne quand « {adds} » est ajouté, et le tableau a "
                 f"« {column} »",
             ),
-            Text(
-                f"Correct the name of the column, or add '{column}' in a step before this one",
-                f"Corrigez le nom de la colonne, ou ajoutez « {column} » dans une étape précédente",
-            ),
+            name_it_or_add_it(column),
         )
     return numbers[0]
 
