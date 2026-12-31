@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
-from itertools import chain
+from itertools import chain, product
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
@@ -515,44 +515,49 @@ class InvestmentRun:
             results[year] += [results[year][0].with_change(before, after) for after in others]
         return results
 
-    def _by_household(self, path: str, kept: str, of: Any) -> np.ndarray:
-        """Give each household what ``OnAPath`` keeps of its kind, one year of the results after the other."""
-        found = np.zeros((len(self.years), self.population.num_rows))
+    def of_households(self, years: Sequence[int]) -> dict[str, np.ndarray]:
+        """Return what each household owns and receives, one year after the other: the same columns always."""
+        return {**self.owned(years), **self.aid_received(years)}
+
+    def _by_household(self, path: str, kept: str, of: Any, years: Sequence[int]) -> np.ndarray:
+        """Give each household what ``OnAPath`` keeps of its kind, one year after the other."""
+        found = np.zeros((len(years), self.population.num_rows))
         for (year, _), one in self._central.items():
             amounts = getattr(getattr(one, path), kept)
-            if year in self.years and of in amounts:
-                found[self.years.index(year)] += amounts[of][one.kind]
+            if year in years and of in amounts:
+                found[years.index(year)] += amounts[of][one.kind]
         return found.ravel()
 
-    def owned(self) -> dict[str, np.ndarray]:
-        """Return what each household can expect to own on 1 January of each year: see ``own_columns``."""
+    def owned(self, years: Sequence[int] = ()) -> dict[str, np.ndarray]:
+        """Return what each household can expect to own on 1 January of each year: see ``own_columns``.
+
+        Without ``years``, those of the results.
+        """
+        years = years or self.years
         owned: dict[str, np.ndarray] = {}
         for decision in self.decisions:
             for name in decision.shown:
                 after, by_law, out_of = own_columns(name)
-                owned |= {after: self._by_household("policies", "own", name)}
-                owned |= {by_law: self._by_household("law", "own", name)}
+                owned |= {after: self._by_household("policies", "own", name, years)}
+                owned |= {by_law: self._by_household("law", "own", name, years)}
                 if decision.count != ONE:
-                    owned |= {out_of: self._by_household("law", "out_of", name)}
+                    owned |= {out_of: self._by_household("law", "out_of", name, years)}
         return owned
 
-    def aid_received(self) -> dict[str, np.ndarray]:
+    def aid_received(self, years: Sequence[int] = ()) -> dict[str, np.ndarray]:
         """Return what each household receives each year, one year after the other: see ``AID_RECEIVED``.
 
-        Only for those who pay something. It is what a household can expect: a chance of 1 % to receive
-        3,000 EUR is 30 EUR and 0.01 aid. One that chooses twice in a year can receive two.
+        Only for those who pay something, in any year simulated. It is what a household can expect: a chance
+        of 1 % to receive 3,000 EUR is 30 EUR and 0.01 aid. One that chooses twice in a year can receive two.
         """
-
-        received: dict[str, np.ndarray] = {}
-        for payer, names in AID_RECEIVED.items():
-            columns = [
-                self._by_household(path, "given", (what, payer))
-                for what in ("aid", "aided")
-                for path in _PATHS
-            ]
-            if any(column.any() for column in columns):
-                received |= dict(zip(names, columns, strict=True))
-        return received
+        years = years or self.years
+        given = [getattr(one, path).given for one in self._central.values() for path in _PATHS]
+        return {
+            name: self._by_household(path, "given", (what, payer), years)
+            for payer, names in AID_RECEIVED.items()
+            if any(of["aid", payer].any() for of in given if ("aid", payer) in of)
+            for name, (what, path) in zip(names, product(("aid", "aided"), _PATHS), strict=True)
+        }
 
     def offers(self) -> list[Offer]:
         """Say what each option costs those who choose in the first year, today and with the policies."""
