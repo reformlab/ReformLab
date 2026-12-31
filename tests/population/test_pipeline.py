@@ -264,12 +264,84 @@ def test_amounts_added_in_a_row_go_together_only_as_the_link_says(
     assert found[0, 2] == pytest.approx(0, abs=0.05)
 
 
+@pytest.mark.parametrize("strength", [-1, -0.4, 0, 0.7])
+def test_a_table_of_persons_holds_by_person_even_when_large_households_are_poorer(
+    strength: float, tmp_path: Path
+) -> None:
+    """No table tells apart households of one and two persons. The link does, and the table still counts."""
+    link = {"link": {"to": "persons", "strength": "together"}, "counted": "persons"}
+    change = _both(_step(2, **link), _number("together", strength))
+    homes = _columns(build(read_description(_region(tmp_path, change))))
+    persons = homes["persons"]
+    for limit, share in ((15_000, 0.25), (30_000, 0.75)):
+        assert persons[homes["income"] < limit].sum() / persons.sum() == pytest.approx(share, abs=0.001)
+    poorest_are_large = (persons[homes["income"] < 15_000] == 2).mean() - (persons == 2).mean()
+    assert np.sign(round(poorest_are_large, 2)) == -np.sign(strength)
+
+
 def test_a_rule_limits_an_amount_before_it_is_given(tmp_path: Path) -> None:
     """Nobody under 9,000: the quarter under 15,000 is spread from 9,000, and the table still holds."""
     change = _rule(must={"income": {"min": 9_000}})
     income = build(read_description(_region(tmp_path, change))).table["income"].to_numpy()
     assert income.min() >= 9_000
     assert (income < 15_000).mean() == pytest.approx(0.25, abs=0.001)
+
+
+def test_the_highest_amounts_have_the_published_mean(tmp_path: Path) -> None:
+    """The limits say nothing of those above the last one: their mean is a table like the others."""
+    change = _both(_step(2, mean_at_top="top"), _number("top", 52_000))
+    built = build(read_description(_region(tmp_path, change)))
+    income = built.table["income"].to_numpy()
+    assert income[income >= 30_000].mean() == pytest.approx(52_000, rel=1e-6)
+    assert (income < 30_000).mean() == pytest.approx(0.75, abs=0.001)
+    assert np.quantile(income, 0.99) > 100_000
+    said = next(step for step in built.steps if "income.csv" in step.description.en)
+    assert "Pareto curve that gives 'Made up'" in said.description.en
+    # The curve between two limits is supposed, and the recipe has it with the other assumptions
+    assert "logistic_between_limits" in {one.name for one in built.assumptions}
+
+
+def test_an_open_interval_ends_where_the_assumption_says(tmp_path: Path) -> None:
+    change = _both(_step(2, highest="end", shape="even"), _number("end", 50_000))
+    income = build(read_description(_region(tmp_path, change))).table["income"].to_numpy()
+    assert 49_900 < income.max() <= 50_000
+    assert income[income >= 30_000].mean() == pytest.approx(40_000, rel=0.001)
+
+
+def test_the_curve_between_limits_takes_the_range_that_the_description_gives(tmp_path: Path) -> None:
+    built = build(read_description(_region(tmp_path, _number("logistic_between_limits", 1))))
+    (curve,) = (one for one in built.assumptions if one.name == "logistic_between_limits")
+    assert curve.range.en == "Made up"
+
+
+def test_a_threshold_moved_a_little_concerns_the_right_number_of_households(tmp_path: Path) -> None:
+    """An amount that no table gives: income times one of 40 sizes. Against a table 25 times finer."""
+
+    def taxed(rows: int, threshold_by: str | None) -> tuple[np.ndarray, np.ndarray]:
+        def change(description: dict[str, Any], tables: dict[str, str]) -> None:
+            tables["size.csv"] = "size,count\n" + "".join(f"{1 + size / 40},1\n" for size in range(40))
+            description["sources"][0]["tables"].append("size.csv")
+            amount = {"amount": "taxed", "multiply": ["income", "size"], "threshold_by": threshold_by}
+            description["steps"] += [{"add": "size", "tables": ["size.csv"]}, amount]
+            description["start"]["rows"] = rows
+
+        homes = build(read_description(_region(tmp_path, change))).table
+        return homes["taxed"].to_numpy(), homes["persons"].to_numpy()
+
+    finer = taxed(200_000, "persons")
+
+    def most_missed(homes: tuple[np.ndarray, np.ndarray]) -> float:
+        """In households out of 8,000, for the worst of 96 moves."""
+
+        def passing(persons: int, threshold: int, move: int, of: tuple[np.ndarray, np.ndarray]) -> float:
+            amounts, by = of
+            return 8_000 * np.mean((by == persons) & (amounts >= threshold) & (amounts < threshold + move))
+
+        moves = [(p, t, move) for p in (1, 2) for t in range(16_000, 40_000, 1_000) for move in (200, 500)]
+        return max(abs(passing(*one, homes) - passing(*one, finer)) for one in moves)
+
+    assert most_missed(taxed(8_000, None)) > 10
+    assert most_missed(taxed(8_000, "persons")) < 2
 
 
 # --- What is refused, and what the person reads ---
@@ -295,7 +367,24 @@ def _both(*changes: Callable[..., None]) -> Callable[..., None]:
     return change
 
 
-_LINE = "tenant,electricity,70\n"
+def _number(name: str, value: float) -> Callable[..., None]:
+    return lambda description, tables: description["assumptions"].append(
+        {"name": name, "value": value, **_NUMBER}
+    )
+
+
+def _also(step: int, name: str, text: str) -> Callable[..., None]:
+    """One more table for a step, with its source."""
+
+    def change(description: dict[str, Any], tables: dict[str, str]) -> None:
+        tables[name] = text
+        description["sources"][0]["tables"].append(name)
+        description["steps"][step]["tables"].append(name)
+
+    return change
+
+
+_HEATING, _LINE = _TABLES["tenure_heating.csv"], "tenant,electricity,70\n"
 REFUSED = {
     "a word of a step": (
         lambda description, tables: description["steps"].insert(0, {"draw": "persons"}),
@@ -327,14 +416,14 @@ REFUSED = {
         ("gas.csv", "next to the description"),
     ),
     "a column that nothing gave": (
-        _table("tenure_heating.csv", _TABLES["tenure_heating.csv"].replace("tenure", "tenur", 1)),
+        _table("tenure_heating.csv", _HEATING.replace("tenure", "tenur", 1)),
         ("tenur", "did you mean 'tenure'"),
     ),
     "a semicolon": (_table("persons.csv", "persons;count\n1;40\n2;60\n"), ("persons.csv", "comma")),
     "an empty cell": (_table("persons.csv", "persons,count\n1,40\n2,\n"), ("persons.csv", "line 3")),
     "a negative number": (_table("persons.csv", "persons,count\n1,40\n2,-6\n"), ("persons.csv", "line 3")),
     "a case written twice": (
-        _table("tenure_heating.csv", _TABLES["tenure_heating.csv"] + _LINE),
+        _table("tenure_heating.csv", _HEATING + _LINE),
         ("tenure_heating.csv", "on several lines: tenure = tenant, heating = electricity (lines 5 and 6)"),
     ),
     "a hole between limits": (
@@ -350,11 +439,7 @@ REFUSED = {
         ("gas.csv", "heating = electricity"),
     ),
     "tables that contradict each other": (
-        _both(
-            _table("national.csv", "heating,count\ngas,80\nelectricity,20\n"),
-            _step(3, tables=["tenure_heating.csv", "national.csv"]),
-            lambda description, tables: description["sources"][0]["tables"].append("national.csv"),
-        ),
+        _also(3, "national.csv", "heating,count\ngas,80\nelectricity,20\n"),
         (
             "national.csv",
             "contradicts national.csv: 32.8 % of the households",
@@ -375,13 +460,57 @@ REFUSED = {
         ("why",),
     ),
     "a link without the order of the words": (
-        _both(
-            _step(3, link={"to": "income", "strength": "strength"}),
-            lambda description, tables: description["assumptions"].append(
-                {"name": "strength", "value": 0.2, **_NUMBER}
-            ),
-        ),
+        _both(_step(3, link={"to": "income", "strength": "strength"}), _number("strength", 0.2)),
         ("order", "gas", "electricity"),
+    ),
+    "a link stronger than 1": (
+        _both(
+            _step(3, link={"to": "income", "strength": "strength", "order": ["gas", "electricity"]}),
+            _number("strength", 4),
+        ),
+        ("The strength of its link is 4", "from -1 to 1"),
+    ),
+    "a share in % among fractions": (
+        _table("income.csv", _TABLES["income.csv"].replace("0.5", "50")),
+        ("income.csv", "line 3", "in %"),
+    ),
+    "shares that miss a case": (
+        _table("tenure_heating.csv", _HEATING.replace("city,70", "city,60")),
+        ("tenure_heating.csv", "add up to 90", "tenure = tenant", "lines 4 and 5", "proportion"),
+    ),
+    "a line of totals": (
+        _table("persons_tenure.csv", _TABLES["persons_tenure.csv"] + "1,Total,40\n2,Total,60\n"),
+        ("persons_tenure.csv", "'Total'", "lines 6 and 7", "Remove these lines"),
+    ),
+    "a word written in two ways": (
+        _table("tenure_heating.csv", _HEATING.replace("tenant,gas", "tenant,Gas")),
+        ("tenure_heating.csv", "'Gas' and 'gas'", "lines 2 and 4", "in one way only"),
+    ),
+    "a word written in two ways in two tables": (
+        _also(3, "national.csv", "heating,count\nGas,45\nelectricity,55\n"),
+        ("national.csv", "Gas"),
+    ),
+    "too few rows": (
+        lambda description, tables: description["start"].update(rows=5),
+        ("With 5 rows", "are not in the case that", "Give more 'rows'"),
+    ),
+    "groups larger than those already made": (
+        _table(
+            "tenure_heating.csv", "tenure,heating,count\nowner,gas,60\ntenant,gas,10\ntenant,electricity,30\n"
+        ),
+        ("tenure_heating.csv", "groups are not as large", "10 % of the households"),
+    ),
+    "a mean at the top under the last limit": (
+        _both(_step(2, mean_at_top="top"), _number("top", 29_000)),
+        ("No curve gives a mean of 29000 above 30000",),
+    ),
+    "an end under the last limit": (
+        _both(_step(2, highest="end"), _number("end", 20_000)),
+        ("income.csv", "20000", "30000"),
+    ),
+    "a count that is not one": (
+        _step(2, counted="tenure"),
+        ("'counted' needs a number above 0", "tenure"),
     ),
     "a condition that nobody meets": (
         _step(4, when={"heating": "coal"}),

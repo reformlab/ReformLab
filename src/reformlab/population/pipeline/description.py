@@ -16,7 +16,7 @@ from reformlab.population.pipeline.conditions import Condition, Rule
 from reformlab.population.pipeline.steps import Amount, Band, Match, Mix, Rank, Start, Word
 from reformlab.population.synthesis import Assumption, Source
 from reformlab.population.table import COLUMNS, PopulationError
-from reformlab.text import Text, Written, listed, read_text, read_written, said
+from reformlab.text import Text, Written, in_both, listed, read_written, said
 
 WORDS: dict[str, type[Any]] = {
     "add": Add,
@@ -77,8 +77,8 @@ def read_description(path: Path) -> Description:
             path.name,
             Text(f"{why.en[:1].upper()}{why.en[1:]}", f"{why.fr[:1].upper()}{why.fr[1:]}"),
             Text(
-                "Correct the file: tests/fixtures/spain-2019/description.yaml shows the format",
-                "Corrigez le fichier : tests/fixtures/spain-2019/description.yaml montre le format",
+                "Correct the file. The page 'Make a population' of the documentation shows the format",
+                "Corrigez le fichier. La page « Make a population » de la documentation montre le format",
             ),
         ) from exc
 
@@ -112,12 +112,12 @@ def _read(data: dict[str, Any], path: Path) -> Description:
             _made(Assumption, one, path, "assumptions") for one in data.get("assumptions", ())
         ),
         "rules": tuple(_made(Rule, one, path, "rules") for one in data.get("rules", ())),
-        "names": usual | {name: read_text(words, name) for name, words in data.get("names", {}).items()},
+        "names": usual | {name: _words(words, name) for name, words in data.get("names", {}).items()},
         "values": {
-            column: {str(value): read_text(words, str(value)) for value, words in some.items()}
+            column: {str(value): _words(words, str(value)) for value, words in some.items()}
             for column, some in data.get("values", {}).items()
         },
-        "warnings": tuple(read_text(words, "warnings") for words in data.get("warnings", ())),
+        "warnings": tuple(_words(words, "warnings") for words in data.get("warnings", ())),
     }
     return _made(Description, data | ready, path, "", given=ready)
 
@@ -169,20 +169,28 @@ def _made(
     return kind(**read)
 
 
+def _words(value: Any, name: str) -> Text:
+    """Read a text: in both languages, or once for a person who only needs one."""
+    return in_both(read_written(value, name))
+
+
 def _value(name: str, value: Any, path: Path) -> Any:
     """Read one value of the file as the classes hold it."""
     if name in ("when", "must") and isinstance(value, dict):
         return Condition(value)
     if name == "link" and isinstance(value, dict):
         return _made(Link, value, path, "link")
+    if name in _TEXTS and value is not None:
+        return _words(value, name)
     if isinstance(value, dict) and value.keys() == {"en", "fr"}:
-        return read_text(value, name) if name in _TEXTS else read_written(value, name)
+        return read_written(value, name)
     return tuple(value) if isinstance(value, list) else value
 
 
 def _files(start: Start, steps: Collection[Word]) -> list[str]:
     """Return every file that the steps read."""
     files = [start.file] if start.file else []
+    files += [table for some in start.margins.values() for table in some]
     for step in steps:
         if isinstance(step, Match):
             files.append(step.name)

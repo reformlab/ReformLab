@@ -18,8 +18,10 @@ from reformlab.population.pipeline.conditions import ALWAYS, Rule
 from reformlab.population.pipeline.description import Description
 from reformlab.population.pipeline.households import IDENTIFIER, Households
 from reformlab.population.pipeline.published import in_words
+from reformlab.population.pipeline.steps import Amount
 from reformlab.population.synthesis import (
     DATA_FILE,
+    Assumption,
     Check,
     Figure,
     Recipe,
@@ -55,6 +57,7 @@ class Built:
     description: Description
     table: pa.Table
     steps: tuple[Step, ...]
+    assumptions: tuple[Assumption, ...]
     pairs: tuple[Pair, ...]
 
     def write(
@@ -78,7 +81,7 @@ class Built:
             years=about.years,
             sources=(*about.sources, *sources),
             steps=self.steps,
-            assumptions=about.assumptions,
+            assumptions=self.assumptions,
             checks=checks,
             warnings=about.warnings,
             values=about.values,
@@ -117,7 +120,7 @@ def build(description: Description, change: Mapping[str, float] | None = None) -
             homes.refuse(said(exc), Text("Correct this step", "Corrigez cette étape"))
     steps.append(_check_rules(homes, description.rules))
     pairs = _pairs(homes, description)
-    steps.append(_say_pairs(homes, pairs))
+    steps.append(_say_pairs(homes, description, pairs))
     homes.now = "columns"
     homes.need(description.columns)
     kept = [name for name in description.columns or homes.known if name != IDENTIFIER]
@@ -128,7 +131,10 @@ def build(description: Description, change: Mapping[str, float] | None = None) -
             **{name: _rounded(homes.columns[name]) for name in kept},
         }
     )
-    return Built(description, table, tuple(steps), tuple(pairs))
+    written = {one.name for one in description.assumptions}  # what a step supposes, with a better range
+    supposed = [one for one in homes.assumed.values() if one.name not in written]
+    assumptions = (*description.assumptions, *supposed)
+    return Built(description, table, tuple(steps), assumptions, tuple(pairs))
 
 
 def _rounded(column: np.ndarray) -> np.ndarray:
@@ -225,8 +231,12 @@ def _pairs(homes: Households, description: Description) -> list[Pair]:
     return pairs
 
 
-def _say_pairs(homes: Households, pairs: Sequence[Pair]) -> Step:
-    """Name the pairs that no source shows: this is where a population can be wrong."""
+def _say_pairs(homes: Households, description: Description, pairs: Sequence[Pair]) -> Step:
+    """Count the pairs by how they are known. Name those linked by hand, and those not known with the income.
+
+    Results are read by tenth of income: what no source shows with it is where they can be wrong.
+    ``Built.pairs`` has all the pairs.
+    """
     english, french = [], []
     for pair in pairs:
         if pair.strength is not None:
@@ -234,20 +244,14 @@ def _say_pairs(homes: Households, pairs: Sequence[Pair]) -> Step:
             french_word = {"estimated": "estimée", "assumed": "supposée"}[pair.known]
             english.append(f"{both.en}: strength {strength.en}, {pair.known}.")
             french.append(f"{both.fr} : force {strength.fr}, {french_word}.")
-    known = {frozenset(pair.columns): pair.known for pair in pairs}
-    apart = {
-        one: earlier
-        for place, one in enumerate(homes.given)
-        if (earlier := [name for name in homes.given[:place] if known[frozenset((one, name))] == "apart"])
-    }
-    if apart:
-        english.append("No source shows these pairs, linked only through the other columns:")
-        french.append("Aucune source ne montre ces paires, liées seulement par les autres colonnes :")
-        lines = [
-            (homes.called(one), listed([homes.called(name) for name in its])) for one, its in apart.items()
-        ]
-        english.append("; ".join(f"{one.en} with {its.en}" for one, its in lines) + ".")
-        french.append(" ; ".join(f"{one.fr} avec {its.fr}" for one, its in lines) + ".")
+    made_from = {step.name: step.multiply for _, step in description.steps if isinstance(step, Amount)}
+    for income in ("income", *made_from.get("income", ())):
+        apart = [pair.columns for pair in pairs if pair.known == "apart" and income in pair.columns]
+        if income in homes.elsewhere and apart:
+            others = listed([homes.called(one if other == income else other) for one, other in apart])
+            its = homes.called(income)
+            english.append(f"No source shows {its.en} with {others.en}: nothing links them directly.")
+            french.append(f"Aucune source ne montre {its.fr} avec {others.fr} : rien ne les lie directement.")
     words = {
         "seen": Text("pairs that a source shows", "paires qu'une source montre"),
         "estimated": Text("pairs estimated", "paires estimées"),
@@ -257,8 +261,8 @@ def _say_pairs(homes: Households, pairs: Sequence[Pair]) -> Step:
     return Step(
         Text("What goes with what", "Ce qui va avec quoi"),
         Text(
-            " ".join(english) or "A source shows every pair.",
-            " ".join(french) or "Une source montre chaque paire.",
+            " ".join(english) or "Nothing is linked by hand.",
+            " ".join(french) or "Rien n'est lié à la main.",
         ),
         [Figure(label, sum(pair.known == how for pair in pairs)) for how, label in words.items()],
     )

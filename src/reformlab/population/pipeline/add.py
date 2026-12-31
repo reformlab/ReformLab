@@ -10,7 +10,7 @@ household gets one of the values, or an amount.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, NoReturn
 
 import numpy as np
@@ -23,12 +23,14 @@ from reformlab.population.pipeline.fitting import (
     even_places,
     linked_places,
     number_alike,
+    pareto,
     pick,
     rake,
+    tail_with_mean,
 )
-from reformlab.population.pipeline.households import MOST_MISPLACED, Households
+from reformlab.population.pipeline.households import MOST_MISPLACED, Households, misplaced
 from reformlab.population.pipeline.published import CHECK_THE_TABLES, PublishedTable, cases_shown, in_words
-from reformlab.population.synthesis import Figure, Step
+from reformlab.population.synthesis import Assumption, Figure, Step
 from reformlab.population.table import PopulationError
 from reformlab.text import Text, in_both, listed, number
 
@@ -64,6 +66,9 @@ class Add:
         counted: Column that says what each household counts for in the tables: its persons, or its cars.
         shape: How an amount spreads between two limits, see ``fitting.Curve``. The first table gives the
             curve of all households.
+        mean_at_top: Name of the mean of those above the last limit of the first table: the mean income of the
+            top tenth. The highest amounts then follow a Pareto curve that gives it.
+        highest: Name of the number that ends the last interval, where the source leaves it open.
         partial: Tables that lack some groups on purpose. They then say nothing of the households of these
             groups.
         separately_by: Column whose values are treated one after the other: tables by department.
@@ -74,6 +79,8 @@ class Add:
     when: Condition = EVERYONE
     counted: str | None = None
     shape: Shape = "even"
+    mean_at_top: str | None = None
+    highest: str | None = None
     link: Link | None = None
     partial: tuple[str, ...] = ()
     separately_by: str | None = None
@@ -83,40 +90,53 @@ class Add:
         concerned = homes.concerned(self.when)
         tables = [homes.read(table, self.name) for table in self.tables]
         homes.need([name for name in (self.counted, self.link and self.link.to) if name])
-        column = homes.column(self.separately_by) if self.separately_by else np.zeros(len(homes))
-        found: list[np.ndarray] = []
-        parts, misplaced = [], np.zeros(len(tables))
+        if self.highest:
+            tables = [table.closed_at(homes.number(self.highest)) for table in tables]
+        column = homes.column(self.separately_by) if self.separately_by else np.zeros(len(homes), dtype=int)
+        parts = []
         for value in np.unique(column[concerned]):
             rows = concerned & (column == value)
             some = (
                 [table.only(self.separately_by, value) for table in tables] if self.separately_by else tables
             )
-            values, gaps = _Fit(homes, self, rows, some).households()
-            parts.append(rows)
-            found.append(values)
-            misplaced += np.array(gaps) * rows.sum() / concerned.sum()
-        values = np.empty(len(homes), dtype=np.result_type(*found))
-        for rows, its in zip(parts, found, strict=True):
-            values[rows] = its
-        homes.write(self.name, concerned, values[concerned])
+            parts.append((rows, _Fit(homes, self, rows, some).placed()))
+
+        def values(shift: float = 0.0) -> np.ndarray:
+            """Give every value, or those that the households would have further in their kind."""
+            found = [placed.values(shift) for _, placed in parts]
+            every = np.zeros(len(homes), dtype=np.result_type(*found))
+            for (rows, _), its in zip(parts, found, strict=True):
+                every[rows] = its
+            return every
+
+        homes.write(self.name, concerned, values()[concerned])
         homes.given.append(self.name)
         if self.link:
             homes.links[frozenset((self.name, self.link.to))] = self.link.strength
-        figures = [
-            Figure(
-                Text(f"% of households misplaced in {table}", f"% de ménages mal placés dans {table}"),
-                round(float(gap) * 100, 3),
-            )
-            for table, gap in zip(self.tables, misplaced, strict=True)
-        ]
-        if tables[0].has_limits and concerned.sum() > 10 * ROWS_FOR_A_THRESHOLD:
-            figures.append(_smallest_move(values[concerned]))
+        gaps = np.average([placed.gaps for _, placed in parts], axis=0, weights=[r.sum() for r, _ in parts])
+        figures = [misplaced(table, 100 * gap) for table, gap in zip(self.tables, gaps, strict=True)]
+        if tables[0].has_limits:
+            homes.elsewhere[self.name] = values
+            homes.assumed[self.shape] = _BETWEEN_LIMITS[self.shape]
+            if concerned.sum() > 10 * ROWS_FOR_A_THRESHOLD:
+                figures.append(smallest_move(homes.columns[self.name][concerned]))
         return self._said(homes, figures)
 
     def _said(self, homes: Households, figures: Sequence[Figure]) -> Step:
         name, tables = homes.called(self.name), listed(self.tables)
         english = [f"Give each household its {name.en}, with the shares that come closest to {tables.en}."]
         french = [f"Donner à chaque ménage {name.fr}, avec les parts qui respectent au mieux {tables.fr}."]
+        if len(self.tables) > 1:
+            english.append("The last one is given exactly, the others as closely as they agree.")
+            french.append("Le dernier est respecté exactement, les autres au mieux.")
+        if self.mean_at_top:
+            mean = homes.called(self.mean_at_top)
+            english.append(f"The highest amounts follow a Pareto curve that gives {mean.en}.")
+            french.append(f"Les montants les plus élevés suivent une courbe de Pareto qui donne {mean.fr}.")
+        if self.highest:
+            end = homes.called(self.highest)
+            english.append(f"The last interval, open in the source, ends at {end.en}.")
+            french.append(f"Le dernier intervalle, ouvert dans la source, s'arrête à {end.fr}.")
         if self.link:
             other, strength = homes.called(self.link.to), number(homes.number(self.link.strength), "g")
             english.append(f"Linked with {other.en}: strength {strength.en}, on a scale from -1 to 1.")
@@ -128,7 +148,35 @@ class Add:
         )
 
 
-def _smallest_move(amounts: np.ndarray) -> Figure:
+_LIMITS_SAY = Text(
+    "The sources give limits, such as deciles, and not how the households are spread between them.",
+    "Les sources donnent des limites, comme les déciles, et non la répartition des ménages entre elles.",
+)
+_BETWEEN = Text("Amounts between two published limits", "Montants entre deux limites publiées")
+_BETWEEN_LIMITS = {
+    "logistic": Assumption(
+        "logistic_between_limits",
+        _BETWEEN,
+        Text("a smooth curve, the log-logistic one", "une courbe lisse, la log-logistique"),
+        None,
+        Text(
+            "not tested by the build: another smooth curve, such as the log-normal one, gives the limits too",
+            "non testée ici : une autre courbe lisse, comme la log-normale, redonne aussi les limites",
+        ),
+        assumption=_LIMITS_SAY,
+    ),
+    "even": Assumption(
+        "even_between_limits",
+        _BETWEEN,
+        Text("spread evenly", "répartis également"),
+        None,
+        Text("not tested by the build", "non testée ici"),
+        assumption=_LIMITS_SAY,
+    ),
+}
+
+
+def smallest_move(amounts: np.ndarray) -> Figure:
     """Say how much a threshold on this amount must move for the table to give the change."""
     ranked, half = np.sort(amounts), ROWS_FOR_A_THRESHOLD // 2
     deciles = len(ranked) * np.arange(1, 10) // 10
@@ -153,7 +201,7 @@ class _Fit:
         self.columns = {name: values[rows] for name, values in homes.columns.items()}
         self.counts = np.ones(self.size)
         if step.counted:
-            self.counts = self.columns[step.counted].astype(float)
+            self.counts = self._counts(step.counted)
         if len({table.has_limits for table in tables}) > 1:
             _refuse_two_sorts(homes, step.name)
         self.rules = self._usable_rules(tables[0].has_limits)
@@ -170,6 +218,25 @@ class _Fit:
         self.kinds = {key: self.columns[key][first] for key in sorted(keys)}
         self.kind_count = len(first)
 
+    def _counts(self, counted: str) -> np.ndarray:
+        """Return what each household counts for in the tables. All of them must count."""
+        values = self.columns[counted]
+        if not np.issubdtype(values.dtype, np.number) or values.min() <= 0:
+            self.homes.refuse(
+                Text(
+                    f"'counted' needs a number above 0 for each household, and {counted} is not one",
+                    f"« counted » demande un nombre au-dessus de 0 pour chaque ménage, et {counted} n'en est "
+                    "pas toujours un",
+                ),
+                Text(
+                    "Name a column such as the persons. If some have none, such as cars, leave these out "
+                    "with 'when'",
+                    "Nommez une colonne comme les personnes. Si certains ménages n'en ont pas, comme les "
+                    "voitures, écartez-les avec « when »",
+                ),
+            )
+        return np.asarray(values, dtype=float)
+
     def _usable_rules(self, is_amount: bool) -> list[Rule]:
         """Return the parts of the rules that can forbid a case before a household gets it.
 
@@ -181,18 +248,63 @@ class _Fit:
         parts = [part for part in parts if self.step.name in part.columns and part.columns <= known]
         return [part for part in parts if not (is_amount and part.compares_columns)]
 
-    def households(self) -> tuple[np.ndarray, list[float]]:
-        """Return the value of each household, and the part of each table that is misplaced."""
+    def placed(self) -> _Placed:
+        """Find the shares that all the tables agree on, and put each household at a place among them."""
         targets = [self._target(table) for table in self.tables]
         shares = self._shares(targets)
         places = even_places(self.kind, [self.columns[name] for name in self.homes.sorting])
         link = self.step.link
         if link and (strength := self.homes.number(link.strength)):
-            places = linked_places(self.kind, places, self.columns[link.to], strength)
+            if abs(strength) > 1:
+                self.homes.refuse(
+                    Text(
+                        f"The strength of its link is {strength:g}", f"La force de son lien est {strength:g}"
+                    ),
+                    Text("Give a number from -1 to 1", "Donnez un nombre de -1 à 1"),
+                )
+            places = linked_places(self.kind, places, self.columns[link.to], strength, self.counts)
         case, inside = pick(shares, self.kind, places)
-        # The same comparison as for the shares, now with whole households
-        placed = [Target(target.cell[self.kind, case], target.wanted, self.counts) for target in targets]
-        return self.cases.values(case, inside), [target.misplaced(np.ones(self.size)) for target in placed]
+        if self.step.mean_at_top and isinstance(self.cases, _Intervals):
+            mean = self.homes.number(self.step.mean_at_top)
+            self.cases = self.cases.with_mean_at_top(self.homes, mean, case, inside, self.counts)
+        gaps = [self._gap(*of_table, case) for of_table in zip(self.tables, targets, strict=True)]
+        return _Placed(self.cases, shares, self.kind, places, gaps)
+
+    def _gap(self, table: PublishedTable, target: Target, case: np.ndarray) -> float:
+        """Return the part of the households that are not where the table says, once each has its value.
+
+        A table of counts also says how large each group is, and the steps before can differ from it.
+        """
+        placed, ones = Target(target.cell[self.kind, case], target.wanted, self.counts), np.ones(self.size)
+        if (gap := 100 * placed.misplaced(ones)) > MOST_MISPLACED:
+            self.homes.refuse(
+                Text(
+                    f"With {self.size} rows, {gap:.3g} % of the households are not in the case that "
+                    f"{table.name} gives",
+                    f"Avec {self.size} lignes, {gap:.3g} % des ménages ne sont pas dans le cas que donne "
+                    f"{table.name}",
+                ),
+                Text(
+                    "Give more 'rows' in 'start': 20,000 suit most tables",
+                    "Donnez plus de « rows » dans « start » : 20 000 conviennent à la plupart des tableaux",
+                ),
+            )
+        if table.counts:
+            wanted = target.wanted[: len(table)]
+            there = np.where((wanted > 0) | (table.numbers == 0), table.numbers, 0.0)
+            published = np.append(there * wanted.sum() / there.sum(), target.wanted[len(table) :])
+            gap = 100 * replace(placed, wanted=published).misplaced(ones)
+            if gap > MOST_MISPLACED:
+                raise table.refusal(
+                    Text(
+                        "Its groups are not as large as those of the households already made: "
+                        f"{gap:.3g} % of the households are in another case",
+                        "Ses groupes n'ont pas la taille de ceux des ménages déjà faits : "
+                        f"{gap:.3g} % des ménages sont dans un autre cas",
+                    ),
+                    CHECK_THE_TABLES,
+                )
+        return gap / 100
 
     def _target(self, table: PublishedTable) -> Target:
         """Return what a table counts, for each kind of household and each case."""
@@ -306,6 +418,21 @@ class _Fit:
 
 
 @dataclass(frozen=True)
+class _Placed:
+    """The households of one fit: the shares of the cases in their kind, and the place of each one."""
+
+    cases: _Values | _Intervals
+    shares: np.ndarray
+    kind: np.ndarray
+    places: np.ndarray
+    gaps: list[float]  # for each table
+
+    def values(self, shift: float) -> np.ndarray:
+        """Return the value of each household, at its place or ``shift`` further in its kind."""
+        return self.cases.values(*pick(self.shares, self.kind, (self.places + shift) % 1))
+
+
+@dataclass(frozen=True)
 class _Values:
     """The cases of a characteristic: its values, from the lowest to the highest."""
 
@@ -359,6 +486,7 @@ class _Intervals:
     shares: np.ndarray  # share of each case among all households
     edges: np.ndarray
     curve: Curve
+    top_slope: float | None = None  # of the Pareto curve above the last limit of all the tables
 
     @classmethod
     def of(
@@ -405,8 +533,11 @@ class _Intervals:
                     f"« {step.shape} »",
                 ),
                 Text(
-                    "Give the last 'to', or write 'shape: logistic' with two limits or more",
-                    "Donnez le dernier « to », ou écrivez « shape: logistic » avec deux limites ou plus",
+                    "Write 'shape: logistic' with two limits or more: this curve has no highest amount. Or "
+                    "give the end of the last interval in 'assumptions', and its name in 'highest'",
+                    "Écrivez « shape: logistic » avec deux limites ou plus : cette courbe n'a pas de montant "
+                    "le plus haut. Ou donnez la fin du dernier intervalle dans « assumptions », et son nom "
+                    "dans « highest »",
                 ),
             )
         return Curve(amounts, shares, step.shape)
@@ -422,7 +553,36 @@ class _Intervals:
     def values(self, case: np.ndarray, inside: np.ndarray) -> np.ndarray:
         """Return the amount of each household, on the curve between the edges of its interval."""
         under = self.curve.share_under(self.edges)
-        return self.curve.amount_at(under[case] + inside * (under[case + 1] - under[case]))
+        amounts = self.curve.amount_at(under[case] + inside * (under[case + 1] - under[case]))
+        if self.top_slope:
+            top = case == len(self.sample) - 1
+            amounts[top] = pareto(self.edges[-2], self.top_slope, inside[top])
+        return amounts
+
+    def with_mean_at_top(
+        self, homes: Households, mean: float, case: np.ndarray, inside: np.ndarray, counts: np.ndarray
+    ) -> _Intervals:
+        """Return the same cases, with this mean for all those above the last limit of the first table."""
+        start, highest = float(self.curve.amounts[-1]), float(self.edges[-2])
+        top, last = self.edges[case] >= start, case == len(self.sample) - 1
+        others = (self.values(case, inside) * counts)[top & ~last].sum()
+        mean_of_last = (mean * counts[top].sum() - others) / max(counts[last].sum(), 1e-300)
+        if not np.isinf(self.edges[-1]) or not highest < mean_of_last < np.inf:
+            homes.refuse(
+                Text(
+                    f"No curve gives a mean of {mean:g} above {start:g} with the limits of these tables",
+                    f"Aucune courbe ne donne une moyenne de {mean:g} au-dessus de {start:g} avec les "
+                    "limites de ces tableaux",
+                ),
+                Text(
+                    "Check that 'mean_at_top' is about those above the last limit of the first table, and "
+                    "that the tables leave their last interval open",
+                    "Vérifiez que « mean_at_top » porte sur ceux au-dessus de la dernière limite du premier "
+                    "tableau, et que les tableaux laissent ouvert leur dernier intervalle",
+                ),
+            )
+        slope = tail_with_mean(highest, mean_of_last, inside[last], counts[last])
+        return replace(self, top_slope=slope)
 
     @staticmethod
     def case_of(table: PublishedTable, line: int, name: str) -> dict[str, Any]:

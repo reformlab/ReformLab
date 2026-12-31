@@ -14,19 +14,29 @@ from typing import Any, Protocol
 
 import numpy as np
 import pyarrow as pa
-import pyarrow.parquet as pq
 
+from reformlab.population.pipeline.add import smallest_move
 from reformlab.population.pipeline.conditions import EVERYONE, Condition
-from reformlab.population.pipeline.fitting import Target, even_places, number_alike, rake
-from reformlab.population.pipeline.households import IDENTIFIER, MOST_MISPLACED, Households
+from reformlab.population.pipeline.fitting import (
+    PLACES_TRIED,
+    Target,
+    even_places,
+    number_alike,
+    rake,
+    without_lumps,
+)
+from reformlab.population.pipeline.households import IDENTIFIER, MOST_MISPLACED, Households, misplaced
 from reformlab.population.pipeline.published import (
     ADD_THE_FILE,
     CHECK_THE_TABLES,
     Columns,
+    PublishedTable,
     as_array,
     cases_shown,
+    read_published,
 )
 from reformlab.population.synthesis import Figure, Step, scale_to_total
+from reformlab.population.table import IN_A_CSV, read_cells
 from reformlab.text import Text, in_both, listed, number
 
 # A group of a survey with fewer households is not used: rule of the French model Prometheus (CGDD, 2025)
@@ -51,8 +61,10 @@ class Start:
     Attributes:
         rows: How many rows the population has.
         households: Name of the number of real households. Without it, that of the file.
-        file: Parquet file of homes, with their ``weight``. The rows are taken at even distance once the homes
-            are ``sorted_by`` these columns, so each group keeps its share.
+        file: CSV or Parquet file of homes, with their ``weight``. The rows are taken at even distance once
+            the homes are ``sorted_by`` these columns, so each group keeps its share.
+        margins: For each column of the file to correct, the published tables about it. They count households.
+            The weights of the file change as little as possible so that it gives them all.
     """
 
     rows: int
@@ -60,6 +72,7 @@ class Start:
     file: str | None = None
     weight: str = "weight"
     sorted_by: tuple[str, ...] = ()
+    margins: Mapping[str, Sequence[str]] = field(default_factory=dict)
 
     def run(self, homes: Households) -> Step:
         if (self.households is None and self.file is None) or self.rows < 1:
@@ -71,14 +84,23 @@ class Start:
                 Text("Give them", "Donnez-les"),
             )
         rows = number(self.rows)
+        figures: list[Figure] = []
         homes.columns = {IDENTIFIER: np.arange(1, self.rows + 1)}
         if self.file:
-            self._take_from(homes, self.file)
+            figures = self._take_from(homes, self.file)
             by = listed([homes.called(name) for name in self.sorted_by])
             said = Text(
                 f"Take {rows.en} homes at even distance in {self.file}, sorted by {by.en}.",
                 f"Prendre {rows.fr} logements à intervalle régulier dans {self.file}, triés par {by.fr}.",
             )
+            if self.margins:
+                tables = listed([table for some in self.margins.values() for table in some])
+                said = Text(
+                    f"Change the weights of {self.file} as little as possible, so that it gives {tables.en}. "
+                    f"{said.en}",
+                    f"Changer le moins possible les poids de {self.file}, pour qu'il redonne {tables.fr}. "
+                    f"{said.fr}",
+                )
         else:
             said = Text(
                 f"Start with {rows.en} households that have nothing yet. The next steps tell them apart.",
@@ -98,19 +120,96 @@ class Start:
         return Step(
             Text("The first households", "Les premiers ménages"),
             said,
-            [Figure(Text("rows", "lignes"), self.rows), Figure(each, round(homes.weight, 4))],
+            [Figure(Text("rows", "lignes"), self.rows), Figure(each, round(homes.weight, 4)), *figures],
         )
 
-    def _take_from(self, homes: Households, file: str) -> None:
-        table = _read(homes, file, [self.weight, *self.sorted_by])
-        order = np.lexsort([_ranks(table[name]) for name in reversed(self.sorted_by)])
-        reached = np.cumsum(table[self.weight].to_numpy()[order])
+    def _take_from(self, homes: Households, file: str) -> list[Figure]:
+        table = _read(homes, file, [self.weight, *self.sorted_by, *self.margins])
+        figures: list[Figure] = []
+        weights = table[self.weight].to_numpy().astype(float)
+        if self.margins:
+            weights, figures = self._to_margins(homes, table, weights)
+        in_the_file = np.arange(len(weights))  # the order of those alike, and of all without 'sorted_by'
+        order = np.lexsort([in_the_file, *(_ranks(table[name]) for name in reversed(self.sorted_by))])
+        reached = np.cumsum(weights[order])
         homes.weight = float(reached[-1]) / self.rows
         middles = (np.arange(self.rows) + 0.5) * homes.weight
         taken = table.drop_columns([self.weight]).take(order[np.searchsorted(reached, middles)])
         homes.columns |= {name: as_array(taken[name]) for name in taken.column_names}
         homes.show_together(taken.column_names)
         homes.given += taken.column_names
+        homes.of_file = taken.column_names
+        return figures
+
+    def _to_margins(
+        self, homes: Households, survey: pa.Table, weights: np.ndarray
+    ) -> tuple[np.ndarray, list[Figure]]:
+        """Return the weights closest to these that give the tables, and what each table misses."""
+        columns = {name: as_array(survey[name]) for name in survey.column_names}
+        tables, targets = [], []
+        for name, files in self.margins.items():
+            for file in files:
+                table = read_published(homes.folder / file, name, [one for one in columns if one != name])
+                line = self._lines_of(table, columns, name)
+                tables.append(table)
+                targets.append(Target(line, table.numbers * weights.sum() / table.numbers.sum()))
+        corrected = rake(weights, targets)
+        gaps = [100 * target.misplaced(corrected) for target in targets]
+        for table, gap in zip(tables, gaps, strict=True):
+            if gap > MOST_MISPLACED:
+                raise table.refusal(
+                    Text(
+                        f"The other tables of 'margins' contradict it: {gap:.3g} % of the households are "
+                        "in another case",
+                        f"Les autres tableaux de « margins » le contredisent : {gap:.3g} % des ménages sont "
+                        "dans un autre cas",
+                    ),
+                    CHECK_THE_TABLES,
+                )
+        factors = corrected[weights > 0] / weights[weights > 0]
+        least = Text("smallest correction of a weight", "plus petite correction d'un poids")
+        most = Text("largest correction of a weight", "plus grande correction d'un poids")
+        return corrected, [
+            *(misplaced(table.name, gap) for table, gap in zip(tables, gaps, strict=True)),
+            Figure(least, float(f"{factors.min():.3g}")),
+            Figure(most, float(f"{factors.max():.3g}")),
+        ]
+
+    def _lines_of(self, table: PublishedTable, columns: Columns, name: str) -> np.ndarray:
+        """Return the line of the table that holds each household of the file. Each one needs the other."""
+        if table.keys and not table.counts:
+            raise table.refusal(
+                Text(
+                    "It gives the shares of each group, and not how large the groups are",
+                    "Il donne les parts dans chaque groupe, et non la taille des groupes",
+                ),
+                Text(
+                    "Give the number of households in each case, in a column named 'count'",
+                    "Donnez le nombre de ménages dans chaque cas, dans une colonne nommée « count »",
+                ),
+            )
+        line = table.lines_of(columns, name)
+        alone = (np.bincount(line + 1, minlength=len(table) + 1)[1:] == 0) & (table.numbers > 0)
+        if (line < 0).any() or alone.any():
+            absent = cases_shown({one: columns[one] for one in (*table.keys, name)}, line < 0)
+            where = IN_A_CSV.named(alone)
+            raise table.refusal(
+                Text(f"It has no line for {absent.en}", f"Il n'a pas de ligne pour {absent.fr}")
+                if (line < 0).any()
+                else Text(
+                    f"No household of {self.file} is in the case of its {where.en}",
+                    f"Aucun ménage de {self.file} n'est dans le cas de sa {where.fr}"
+                    if alone.sum() == 1
+                    else f"Aucun ménage de {self.file} n'est dans le cas de ses {where.fr}",
+                ),
+                Text(
+                    "Use the same words and the same classes in both: put together the cases that one of "
+                    "them does not tell apart",
+                    "Employez les mêmes mots et les mêmes classes dans les deux : réunissez les cas que l'un "
+                    "des deux ne distingue pas",
+                ),
+            )
+        return line
 
 
 def _ranks(column: pa.ChunkedArray) -> np.ndarray:
@@ -128,7 +227,7 @@ class Match:
     """Copy columns from a household of a survey that is alike.
 
     Attributes:
-        name: Parquet file of the survey, next to the description.
+        name: CSV or Parquet file of the survey, next to the description.
         keys: What makes two households alike, the most important first. The last one is dropped while fewer
             than ``FEWEST_DONORS`` households of the survey are alike.
         copy: Columns to copy, all from the same household.
@@ -217,7 +316,7 @@ def _at(places: np.ndarray, group_of_donor: np.ndarray, weights: np.ndarray) -> 
 
 
 def _read(homes: Households, file: str, needed: Sequence[str]) -> pa.Table:
-    """Read a Parquet file next to the description, with these columns and no empty cell."""
+    """Read a survey next to the description, in CSV or Parquet, with these columns and no empty cell."""
     path = homes.folder / file
     if not path.is_file():
         homes.refuse(
@@ -227,7 +326,7 @@ def _read(homes: Households, file: str, needed: Sequence[str]) -> pa.Table:
             ),
             ADD_THE_FILE,
         )
-    table = pq.read_table(path)
+    table = read_cells(path)
     if absent := [name for name in needed if name not in table.column_names]:
         homes.refuse(
             Text(
@@ -257,6 +356,9 @@ class Amount:
         multiply: Columns multiplied together. None: the same amount for all, before ``means``.
         by: Name of a number that multiplies them: litres for each kilometre.
         total: Name of the national total. One factor for all gives it.
+        threshold_by: To give when a policy has a threshold on this amount: the column that tells apart the
+            households with different thresholds. A small move of the threshold then concerns the right number
+            of households, see ``fitting.without_lumps``.
         means: Tables of means by group of the households concerned. The last one is given exactly.
     """
 
@@ -266,6 +368,7 @@ class Amount:
     total: str | None = None
     means: tuple[str, ...] = ()
     when: Condition = EVERYONE
+    threshold_by: str | None = None
 
     def run(self, homes: Households) -> Step:
         homes.new(self.name)
@@ -288,6 +391,23 @@ class Amount:
             english.append(f"Each group is then brought to its mean in {listed(self.means).en}.")
             french.append(f"Chaque groupe est ensuite ramené à sa moyenne dans {listed(self.means).fr}.")
             figures += gaps
+        if self.threshold_by:
+            before, by_what = amounts, homes.called(self.threshold_by)
+            amounts = self._without_lumps(homes, concerned, amounts, self.threshold_by)
+            english.append(
+                f"Among households with the same {by_what.en}, each one keeps its rank and gets the amount "
+                "that the tables expect there: no lump of households is left just above a threshold."
+            )
+            french.append(
+                f"Parmi les ménages de même {by_what.fr}, chacun garde son rang et reçoit le montant que les "
+                "tableaux y attendent : il ne reste pas de paquet de ménages juste au-dessus d'un seuil."
+            )
+            change = Text(
+                "change made by this, for half of the households at most",
+                "changement ainsi fait, pour la moitié des ménages au plus",
+            )
+            figures.append(Figure(change, float(f"{np.median(np.abs(amounts - before)):.2g}")))
+            figures.append(smallest_move(amounts))
         homes.write(self.name, concerned, amounts)
         figures.append(Figure(Text("mean", "moyenne"), float(f"{amounts.mean():.6g}")))
         return Step(
@@ -295,6 +415,24 @@ class Amount:
             Text(" ".join(english), " ".join(french)),
             figures,
         )
+
+    def _without_lumps(
+        self, homes: Households, concerned: np.ndarray, amounts: np.ndarray, threshold_by: str
+    ) -> np.ndarray:
+        by_limits = [name for name in self.multiply if name in homes.elsewhere]
+        if len(by_limits) != 1:
+            homes.refuse(
+                Text(
+                    "'threshold_by' needs one amount given by limits in 'multiply', and only one",
+                    "« threshold_by » demande dans « multiply » un montant donné par des limites, et un seul",
+                ),
+                Text("Correct 'multiply', or remove it", "Corrigez « multiply », ou retirez-le"),
+            )
+        here, elsewhere = homes.column(by_limits[0])[concerned], homes.elsewhere[by_limits[0]]
+        times = np.divide(amounts, here, out=np.zeros(len(amounts)), where=here > 0)
+        tried = [times * elsewhere(place / PLACES_TRIED)[concerned] for place in range(PLACES_TRIED)]
+        same_threshold = number_alike([homes.column(threshold_by)[concerned]], len(amounts))
+        return without_lumps(amounts, np.stack(tried, axis=1), same_threshold)
 
     def _to_means(
         self, homes: Households, concerned: np.ndarray, amounts: np.ndarray

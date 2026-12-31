@@ -13,7 +13,7 @@ permissions:
 jobs:
   sources:
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # INSEE sends its largest file, 547 MB, in about 12 minutes
+    timeout-minutes: 60 # only what can have changed is downloaded; the largest file, 547 MB, takes about 12 minutes
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
