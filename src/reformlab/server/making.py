@@ -164,9 +164,9 @@ def _unzipped(name: str, content: bytes) -> Iterator[tuple[str, bytes]]:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             left = MOST_BYTES
             for entry in archive.infolist():
-                path = PurePosixPath(entry.filename)
                 # What a computer adds by itself, such as __MACOSX/._persons.csv
-                if entry.is_dir() or any(part.startswith((".", "__")) for part in path.parts):
+                parts = [part for part in PurePosixPath(entry.filename).parts if part != ".."]
+                if entry.is_dir() or any(part.startswith((".", "__")) for part in parts):
                     continue
                 with archive.open(entry) as file:
                     held = file.read(left + 1)  # what the ZIP says of its size can be false
