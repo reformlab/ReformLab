@@ -114,7 +114,7 @@ class Check:
 
     @property
     def passed(self) -> bool:
-        return abs(self.obtained / self.published - 1) <= self.tolerance
+        return bool(abs(self.obtained / self.published - 1) <= self.tolerance)  # numpy has its own true
 
 
 @dataclass(frozen=True)

@@ -264,6 +264,24 @@ def test_amounts_added_in_a_row_go_together_only_as_the_link_says(
     assert found[0, 2] == pytest.approx(0, abs=0.05)
 
 
+def test_a_table_by_group_of_an_amount_shows_what_the_amount_is_made_of(tmp_path: Path) -> None:
+    """The income of the home is computed from an income by person: a table by half of one shows the other."""
+
+    def change(description: dict[str, Any], tables: dict[str, str]) -> None:
+        tables["garage.csv"] = "half,garage,share\n1,yes,20\n1,no,80\n2,yes,60\n2,no,40\n"
+        description["sources"][0]["tables"] = list(tables)
+        description["steps"] += [
+            {"amount": "income_of_home", "multiply": ["income", "persons"]},
+            {"rank": "half", "of": "income_of_home", "into": 2},
+            {"add": "garage", "tables": ["garage.csv"]},
+        ]
+
+    pairs = build(read_description(_region(tmp_path, change))).pairs
+    known = {frozenset(pair.columns): pair.known for pair in pairs}
+    assert known[frozenset(("income", "garage"))] == "seen"
+    assert known[frozenset(("heating", "garage"))] == "apart"
+
+
 def test_an_amount_can_be_linked_with_two_others_at_once(tmp_path: Path) -> None:
     """Rents rise with savings and fall with income, as much as asked, and keep their published limits."""
 

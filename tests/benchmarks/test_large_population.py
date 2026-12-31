@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Time, memory and disk of a run on as many households as the detailed French population.
+"""Time, memory and disk of a run on more households than the detailed French population has.
 
 The limits are about three times what a computer with 4 cores measured. ``pytest -s`` prints
 the measures.
