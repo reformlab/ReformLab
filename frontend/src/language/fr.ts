@@ -76,7 +76,7 @@ export const fr: Texts = {
   },
 
   welcome: {
-    title: "ReformLab estime ce que changent en France une taxe carbone, un chèque énergie, une aide à l'achat ou une réforme de l'impôt sur le revenu : qui gagne, qui perd, et à quel point ces chiffres sont sûrs.",
+    title: "ReformLab estime ce que changent en France une taxe carbone, un chèque énergie, une aide ciblée ou à l'achat, ou une réforme de l'impôt sur le revenu : qui gagne, qui perd, et à quel point ces chiffres sont sûrs.",
     example: (name) => `${name}. Tout est déjà choisi : il ne reste qu'à lancer la simulation.`,
     start: "Partir de ma propre politique",
     startText: "Choisissez une politique et ses valeurs, puis une population, et lancez la simulation.",
@@ -185,7 +185,7 @@ export const fr: Texts = {
     newName: "Aide ciblée",
     name: "Nom",
     kind: "Ce que c'est",
-    kinds: { state: "Une aide : des ménages la reçoivent chaque année", households: "Un prélèvement : des ménages le paient chaque année" },
+    kinds: { state: "Une aide, reçue chaque année", households: "Un prélèvement, payé chaque année" },
     who: "Qui",
     households: "Ménages",
     everybody: "Tous les ménages",
@@ -196,6 +196,8 @@ export const fr: Texts = {
     columnsOf: (population) => `Les listes viennent de « ${population} » : choisissez une autre population à l'étape 2 pour avoir d'autres colonnes.`,
     concerned: (count, year, population) => `${count} ménages remplissent les conditions en ${year}, dans « ${population} ».`,
     nobody: (year, population) => `Aucun ménage ne remplit les conditions en ${year}, dans « ${population} ».`,
+    or: " ou ",
+    and: " ; et ",
     toFill: "Remplissez les cases vides.",
 
     someValues: "Certaines valeurs",
@@ -474,7 +476,7 @@ export const fr: Texts = {
     choose: (share) => `${share} la choisissent aujourd'hui`,
     price: "Prix",
     aidOf: { state: "Aide de l'État", energy_suppliers: "Aide des fournisseurs d'énergie (certificats)" },
-    ofAid: (amount) => `${amount} d'aide`,
+    amountOf: { aid: (amount) => `${amount} d'aide`, tax: (amount) => `${amount} de taxe` },
     tax: "Taxe",
     added: { aid: "Aide ajoutée", tax: "Taxe ajoutée" },
     addOne: { aid: "Ajouter une aide de l'État", tax: "Ajouter une taxe" },
@@ -502,11 +504,11 @@ export const fr: Texts = {
     intro:
       "Un ménage garde ce qu'il a, sauf si vous le laissez choisir. Une taxe ou une aide rend alors chaque option plus ou moins " +
       "probable : elle ne décide pas à la place des ménages.",
-    byAnAid: "Activée par une aide de l'étape 1",
+    byAnAid: "Activée par une aide ou une taxe de l'étape 1",
     followsNothing: "Elle vient après une décision qui n'est plus dans ce scénario : changez qui choisit",
     followedBy: (name) => `Activée parce que « ${name} » vient après elle.`,
-    addAid: "Lui donner une aide à l'étape 1",
-    aidIt: (name) => `Donner une aide : ${name}`,
+    addAid: "Lui donner une aide ou une taxe à l'étape 1",
+    aidIt: (name) => `Donner une aide ou une taxe : ${name}`,
     changeInStep1: "Changer ces valeurs à l'étape 1",
     costs: "Ce que coûte chaque option",
     write: "Écrire une décision",
@@ -601,6 +603,7 @@ export const fr: Texts = {
     perMore: { state: "Coût pour l'État de chaque achat en plus", energy_suppliers: "Coût pour les fournisseurs d'énergie de chaque achat en plus" },
     perLess: { state: "Économie de l'État pour chaque achat en moins", energy_suppliers: "Économie des fournisseurs d'énergie pour chaque achat en moins" },
     since: (first) => `tous les coûts depuis ${first}`,
+    lessTax: "moins la taxe reçue : au-dessous de zéro, l'État y gagne",
     noEnd: (low) => `à partir de ${low}, sans valeur la plus haute : dans une partie de la fourchette, personne n'achète en plus`,
     windfall: "Versé à ceux qui auraient fait le même achat",
     windfallFrom: {
@@ -631,8 +634,8 @@ export const fr: Texts = {
     },
     ofAids: (year, taxed) => `Ce que l'aide${taxed ? " ou la taxe" : ""} change en ${year}`,
     notIncome:
-      "Une aide n'est pas un gain de revenu : ceux qui la reçoivent dépensent davantage pour ce qu'ils choisissent. Elle ne figure donc ni dans l'effet sur les revenus, " +
-      "ni parmi les gagnants. « Qui reçoit l'aide ? » dit à qui elle va.",
+      "Une aide à l'achat n'est pas un gain de revenu : ceux qui la reçoivent dépensent davantage pour ce qu'ils choisissent. Une taxe à l'achat n'en est pas une perte non plus. " +
+      "Elles ne figurent donc ni dans l'effet sur les revenus, ni parmi les gagnants et les perdants. « Aide ou taxe à l'achat » dit qui les reçoit ou les paie.",
   },
 
   kept: {
@@ -884,7 +887,7 @@ export const fr: Texts = {
       spread: "Dispersion",
       distribution: "Répartition des montants",
       points: "Un point par ligne",
-      aid: "Qui reçoit l'aide ?",
+      aid: "Aide ou taxe à l'achat",
       budget: "Budget de l'État",
     },
     questions: {
@@ -1007,7 +1010,7 @@ export const fr: Texts = {
     welcome: {
       summary: "Une étude se fait en quatre étapes, dans le panneau de gauche. Vous pouvez revenir à chacune.",
       tips: [
-        "Politique : les taxes carbone, le chèque énergie, l'aide à un achat ou la réforme de l'impôt sur le revenu à simuler, et leurs valeurs",
+        "Politique : les taxes carbone, le chèque énergie, l'aide ou le prélèvement ciblé, l'aide ou la taxe à l'achat, ou la réforme de l'impôt sur le revenu à simuler, et leurs valeurs",
         "Population : les ménages ou les foyers fiscaux auxquels elles s'appliquent",
         "Simulation : les années, et la situation à laquelle on compare",
         "Résultats : qui paie, qui gagne, et la fourchette des chiffres",
@@ -1051,7 +1054,7 @@ export const fr: Texts = {
       words: [],
     },
     results: {
-      summary: "Sur un graphique des revenus, au-dessus de zéro est un gain et au-dessous une perte. Une aide à l'achat ne change pas les revenus : lisez ce qu'elle coûte, combien d'achats elle ajoute et qui la reçoit.",
+      summary: "Sur un graphique des revenus, au-dessus de zéro est un gain et au-dessous une perte. Une aide ou une taxe à l'achat ne change pas les revenus : lisez ce qu'elle coûte ou rapporte, combien d'achats elle ajoute ou retire, et qui la reçoit ou la paie.",
       tips: [
         "Choisissez au-dessus du graphique ce qu'il montre, et par quels groupes : par dixième, par année, ou selon ce que la population dit de ses ménages, comme leur chauffage",
         "Sous chaque graphique : ses chiffres dans un tableau, et le téléchargement en image ou en CSV",

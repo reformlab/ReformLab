@@ -135,7 +135,7 @@ it("is deleted with its aid and its drafts, after a question that says so", asyn
   await click("Copy Heat pump");
   type("Price", "9000");
   await click("Close");
-  await click("Give an aid: Heat pump");
+  await click("Give an aid or a tax: Heat pump");
   type(/, Aid of the State$/, "4000");
   await click(/^Step 3/);
 
@@ -240,7 +240,7 @@ describe("what is typed about a decision", () => {
 it("an aid never applies to the decision of another scenario: the run waits, and says what to do", async () => {
   const page = await openApp("#run");
   await write("Oil heating");
-  await click("Give an aid: Oil heating");
+  await click("Give an aid or a tax: Oil heating");
   type(/, Aid of the State$/, "4000");
   const { policies } = loadScenario()!;
   page.unmount();
@@ -259,7 +259,7 @@ it("an aid never applies to the decision of another scenario: the run waits, and
   await click(/^Step 3/);
   expect(main()).toHaveTextContent(why);
   expect(button("Run the simulation")).toBeDisabled();
-  expect(main()).not.toHaveTextContent("On because of an aid of step 1.");
+  expect(main()).not.toHaveTextContent("On because of an aid or a tax of step 1.");
 });
 
 it("a mistake is said beside what the user typed", async () => {

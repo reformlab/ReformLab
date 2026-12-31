@@ -43,8 +43,8 @@ export function DecisionTable({ decision, changes, onChange }: DecisionTableProp
   const { populations, scenario } = useAppState();
   const { offers, populationId } = useOffers(decision);
   const population = populations.find(({ id }) => id === populationId);
-  const { about, terms, columns } = useTerms({}, onChange ? populationId : "", yearsOf(scenario.settings));
   const added = addedIn(decision, changes);
+  const { about, terms, columns } = useTerms({}, onChange || added.length > 0 ? populationId : "", yearsOf(scenario.settings));
 
   function rowsOf({ values, aid }: DecisionOption, offer: Offer | undefined): CostLine[] {
     const today = offer?.today;
@@ -137,7 +137,7 @@ export function DecisionTable({ decision, changes, onChange }: DecisionTableProp
       </table>
 
       {others.length > 0 ? (
-        <details open={inTable.size === 0 || others.some(({ name }) => name in changes)}>
+        <details open={(inTable.size === 0 && added.length === 0) || others.some(({ name }) => name in changes)}>
           <summary className="cursor-pointer font-medium text-slate-700">{t.decisions.otherValues(others.length)}</summary>
           <table className="mt-1 w-full table-fixed">
             <tbody className="align-top">

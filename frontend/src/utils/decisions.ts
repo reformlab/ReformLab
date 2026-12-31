@@ -232,16 +232,25 @@ export function aidText(policy: Policy, decision: Decision | undefined, about: A
   ];
 }
 
-/** "1 000 € d'aide", or "500 € à 1 000 € d'aide": how much this policy gives, when it only changes aid and always in the same unit. */
+/** "1 000 € d'aide", or "4 000 € d'aide et 500 € à 2 000 € de taxe": what this policy gives and takes, when it changes nothing else. */
 export function aidGiven(policy: Policy, decision: Decision | undefined): string | null {
   const changes = (policy.parameters.changes ?? {}) as AidChanges;
-  const aids = new Set(decision?.options.flatMap(({ aid }) => Object.values(aid)).filter((name) => amountBehind(name, decision)));
-  const changed = Object.keys(changes).map((name) => decision?.parameters.find((parameter) => parameter.name === name));
-  if (changed.length === 0 || changed.some((parameter) => !parameter || !aids.has(parameter.name))) return null;
-  const given = (changed as InvestmentParameter[]).map((parameter) => ({ parameter, ...amountIn(parameter, changes) }));
-  const signs = new Set(given.map(({ parameter, percent_of }) => signOf(parameter, percent_of)));
-  const numbers = given.flatMap(({ value }) => numbersIn(value));
-  if (signs.size > 1 || numbers.includes(null)) return null;
-  const [low, high] = [Math.min, Math.max].map((end) => numberText(end(...(numbers as number[])), given[0].parameter, given[0].percent_of));
-  return t.decisions.ofAid(low === high ? low : t.to(low, high));
+  if (!decision || Object.keys(changes).length === 0) return null;
+  const added = addedIn(decision, changes);
+  const behind = {
+    aid: new Set(decision.options.flatMap(({ aid }) => Object.values(aid)).filter((name) => amountBehind(name, decision))),
+    tax: new Set(decision.options.flatMap(({ values }) => values.tax ?? []).filter((name) => amountBehind(name, decision))),
+  };
+  if (Object.keys(changes).some((name) => !ADDED.some((kind) => behind[kind].has(name)) && !added.some((one) => one.name === name))) return null;
+  const texts = ADDED.map((kind) => {
+    const changed = decision.parameters.filter(({ name }) => name in changes && behind[kind].has(name)).map((parameter) => ({ parameter, ...amountIn(parameter, changes) }));
+    const amounts = added.filter((one) => one.kind === kind).map(({ amount }) => amount);
+    const numbers = [...changed.flatMap(({ value }) => numbersIn(value)), ...amounts];
+    const signs = new Set([...changed.map(({ parameter, percent_of }) => signOf(parameter, percent_of)), ...amounts.map(() => "€")]);
+    if (numbers.length === 0) return "";
+    if (signs.size > 1 || !numbers.every((number) => typeof number === "number")) return null;
+    const [low, high] = [Math.min, Math.max].map((end) => (changed.length > 0 ? numberText(end(...numbers), changed[0].parameter, changed[0].percent_of) : formatRate(end(...numbers))));
+    return t.decisions.amountOf[kind](low === high ? low : t.to(low, high));
+  });
+  return texts.includes(null) ? null : texts.filter(Boolean).join(t.and);
 }

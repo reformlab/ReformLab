@@ -63,7 +63,7 @@ it("a user gives 1,000 euros for solar panels, and reads what it costs, what it 
   type("Last year", "2026");
   // The aid turns its decision on by itself
   expect(screen.getByRole("checkbox", { name: "Solar panels" })).toBeChecked();
-  expect(main()).toHaveTextContent("On because of an aid of step 1.");
+  expect(main()).toHaveTextContent("On because of an aid or a tax of step 1.");
   answer({ ...aidAnswers, "POST /api/runs": aidAnswers["GET /api/results/run-1"] });
   await click("Run the simulation");
   expect(run()).toEqual(aidRun);
@@ -173,7 +173,7 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
   expect(await screen.findByRole("checkbox", { name: "Panels or balcony kit" })).toBeChecked();
   expect(main()).toHaveTextContent("It is part of the scenario, and turned on.");
   expect(screen.getByRole("checkbox", { name: "Solar panels" })).not.toBeChecked();
-  await click("Give an aid: Panels or balcony kit");
+  await click("Give an aid or a tax: Panels or balcony kit");
   type("Balcony kit, Aid of the State", "200");
   expect(shown).toEqual([`decision-${loadScenario()!.ownDecisions[0].id}`, "Aid or tax: panels or balcony kit"]); // on a phone, both are far down
   await click(/^Step 3/);
