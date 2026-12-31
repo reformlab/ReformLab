@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import json
 import shutil
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+import pyarrow.csv as pa_csv
 import pytest
 from fastapi.testclient import TestClient
 
@@ -81,6 +83,74 @@ def test_a_higher_tax_leads_to_more_electric_cars_and_fewer_homes_on_gas(api: Te
     # Oil boilers are barred: the tax has nothing left to change
     oil = owned["oil_homes", 2035]
     assert oil["policies"] == pytest.approx(oil["current_law"])
+
+
+@pytest.mark.parametrize("keep", ["households", "groups"])
+def test_what_each_household_owns_is_in_the_results(api: TestClient, keep: str) -> None:
+    """In the file to download, an amount for each household and year. By group, the shares of the country."""
+    run_id = _run(api, 100.0, 2026, 2028, decisions=["car", "heating"], keep=keep)
+    shares = _equipment(api, run_id)
+
+    def view(by: str) -> list[dict[str, Any]]:
+        answer = api.post("/api/views", json={"run_id": run_id, "view": "owned", "by": [by], "year": 2028})
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["metadata"]["things"]["gas_homes"]["fr"] == "Logements chauffés au gaz"
+        data = answer.json()["data"]
+        return [dict(zip(data, row, strict=True)) for row in zip(*data.values(), strict=True)]
+
+    for by in ("year", "decile"):
+        for row in view(by):
+            year, tenth = (row[by], "") if by == "year" else (2028, f"_d{row[by]}")
+            share = shares[row["thing"], year]
+            assert row["share"] == pytest.approx(share[f"policies{tenth}"], rel=1e-9)
+            assert row["share_by_law"] == pytest.approx(share[f"current_law{tenth}"], rel=1e-9)
+            assert row["share"] == pytest.approx(100 * row["own"] / row["out_of"])
+
+    file = api.get(f"/api/results/{run_id}/export/csv")
+    if keep == "groups":
+        assert file.status_code == 409
+        return
+    rows = pa_csv.read_csv(BytesIO(file.content))
+    assert rows.num_rows == 30  # ten average households, over three years
+    ends = ("", "_by_law", "_out_of")
+    electric, by_law, cars = (rows[f"own_electric_cars{end}"].to_numpy() for end in ends)
+    assert (electric[:10] == by_law[:10]).all() and (electric[10:] > by_law[10:]).all()
+    assert (electric < cars).all() and 0.3 < cars.min() < cars.max() < 2
+    assert "own_gas_homes" in rows.column_names and "own_gas_homes_out_of" not in rows.column_names
+
+
+def test_the_results_can_keep_one_year_in_five(api: TestClient) -> None:
+    """Households still choose every year: each figure of these years is that of the whole run."""
+    every, some = (
+        _run(api, 150.0, 2026, 2035, decisions=["car", "heating"], step_years=step) for step in (1, 5)
+    )
+    owned, theirs = _equipment(api, some), _equipment(api, every)
+    assert {year for _, year in owned} == {2026, 2031, 2035}
+    for thing, row in owned.items():
+        assert row == pytest.approx(theirs[thing])
+    for kind in ("effects", "sensitivity"):
+        ours, all_years = (_indicator(api, kind, run_id)["data"] for run_id in (some, every))
+        kept = [i for i, year in enumerate(all_years["year"]) if year in (2026, 2031, 2035)]
+        assert len(ours["year"]) == len(kept) > 0
+        for name, values in ours.items():
+            assert values == [pytest.approx(all_years[name][i]) for i in kept], name
+
+    # What the State received since the first year counts the years left out, once the run is saved too
+    saved = [deps.get_result_store().load_from_disk(run_id) for run_id in (some, every)]
+    budgets = [run.indicators("fiscal").table.to_pylist() for run in saved if run is not None]
+    ours, theirs = (
+        {row["metric"]: row["value"] for row in budget if row["year"] == 2035} for budget in budgets
+    )
+    assert ours == pytest.approx(theirs) and ours["cumulative_revenue"] > 9 * ours["revenue"] > 0
+
+    detail = api.get(f"/api/results/{some}").json()
+    assert (detail["start_year"], detail["end_year"], detail["step_years"]) == (2026, 2035, 5)
+    assert detail["row_count"] == 30  # ten average households, over three years
+    said = [run.manifest.warnings for run in saved if run is not None]
+    assert ["kept every 5 years" in str(warnings) for warnings in said] == [True, False]
+
+    response = api.post("/api/runs", json=_request(100.0, 2026, 2034, step_years=3))
+    assert response.status_code == 422 and "Input should be 1, 2, 5 or 10" in response.text
 
 
 def test_the_effect_has_its_own_range(api: TestClient) -> None:
@@ -281,7 +351,10 @@ def test_houses_on_gas_choose_between_four_heating_systems(api: TestClient, tmp_
 
 
 def test_the_tax_moves_real_homes_as_the_study_says(api: TestClient, tmp_path: Path) -> None:
-    """The homes of ``fr-households-2019``, by type. They are not in the repository."""
+    """The homes of the old ``fr-households-2019``, by type. They are not in the repository.
+
+    Types made from the new table give other figures: ``validation/README.md`` says which table was used.
+    """
     homes = Path.home() / ".reformlab" / "validation" / "heating-france-homes"
     if not homes.exists():
         pytest.skip("fr-households-2019 is not in the repository: see validation/heating_france/homes.py")

@@ -21,9 +21,12 @@ from typing import TYPE_CHECKING, Any, Literal
 import yaml
 
 from reformlab.interfaces.result import SimulationResult
+from reformlab.orchestrator.runner import years_kept
 from reformlab.text import Refusal, Text, Written, read_written, said
 
 if TYPE_CHECKING:
+    import pyarrow as pa
+
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.computation.types import PopulationData
     from reformlab.governance.manifest import AssumptionEntry
@@ -31,7 +34,6 @@ if TYPE_CHECKING:
     from reformlab.interfaces.errors import SimulationError
     from reformlab.investment import InvestmentRun
     from reformlab.orchestrator.runner import Step, StepError, YearState
-    from reformlab.templates.current_law import ComparisonPoint
     from reformlab.templates.portfolios.portfolio import PolicyPortfolio
     from reformlab.templates.schema import PolicyParameters, Scenario
 
@@ -50,6 +52,8 @@ class ScenarioConfig:
         policy: Parameters of the policy. They replace those of the template: see ``resolve_policy``.
         start_year: First year simulated.
         end_year: Last year simulated.
+        step_years: The results keep one year in so many, and the last one. Every year is simulated all the
+            same: households that decide do so each year, and totals since the first year are complete.
         population_path: File of the population, CSV or Parquet.
         seed: Seed of random draws.
         population_id: Name of the population, for the manifest.
@@ -67,6 +71,12 @@ class ScenarioConfig:
     population_id: str | None = None
     population_source: str | None = None
     policy_type: str | None = None
+    step_years: int = 1
+
+    @property
+    def years(self) -> tuple[int, ...]:
+        """The years of the results."""
+        return years_kept(self.start_year, self.end_year, self.step_years)
 
 
 @dataclass(frozen=True)
@@ -84,7 +94,9 @@ class MemoryCheckResult:
     message: Written
 
 
-def check_memory_requirements(scenario: ScenarioConfig) -> MemoryCheckResult:
+def check_memory_requirements(
+    scenario: ScenarioConfig, households_choose: bool = False
+) -> MemoryCheckResult:
     """Say whether a run may need more memory than the machine has."""
     from reformlab.governance.memory import estimate_memory_usage
     from reformlab.interfaces.errors import MemoryWarning
@@ -94,7 +106,8 @@ def check_memory_requirements(scenario: ScenarioConfig) -> MemoryCheckResult:
 
     estimate = estimate_memory_usage(
         _estimate_population_size(scenario.population_path),
-        scenario.end_year - scenario.start_year + 1,
+        len(scenario.years),
+        households_choose,
     )
     return MemoryCheckResult(
         should_warn=estimate.exceeds_threshold,
@@ -247,6 +260,7 @@ def run_policy_set(
     *,
     start_year: int,
     end_year: int,
+    step_years: int = 1,
     seed: int | None = None,
     population_path: Path | None = None,
     population_id: str | None = None,
@@ -273,6 +287,7 @@ def run_policy_set(
         policy={"name": plain(portfolio.name), "policies": policies},
         start_year=start_year,
         end_year=end_year,
+        step_years=step_years,
         population_path=population_path,
         seed=seed,
         population_id=population_id,
@@ -369,13 +384,14 @@ def compare_with_current_law(
     years = sorted(result.yearly_states)
     policy = result.manifest.policy
     types = [recorded.get("policy_type", "") for recorded in policy.get("policies", [policy])]
-    laws = laws or law_in_force(types, years)
+    laws = laws or law_in_force(types, range(years[0], years[-1] + 1))
     in_force = tuple(PolicyConfig(law, f"{law.policy_type} in force") for law in laws)
     law = run_policy_set(
         PolicyPortfolio("current-law", in_force),
         adapter or create_adapter(),
         start_year=years[0],
         end_year=years[-1],
+        step_years=result.manifest.step_years,
         population_path=population_path,
         seed=seed,
         skip_memory_check=True,
@@ -418,8 +434,6 @@ def run_with_decisions(
     *,
     population_path: Path | None,
     seed: int | None = None,
-    compare_with: ComparisonPoint = "current_law",
-    laws: Sequence[PolicyParameters] = (),
 ) -> SimulationResult:
     """Run policies while households decide what they buy, and say what their reaction changes.
 
@@ -428,9 +442,10 @@ def run_with_decisions(
 
     Args:
         simulate: Runs the policies with the adapter that it receives: ``run_policy_set``, for example.
-        investment: The decisions, with the policies, the households and the years of ``simulate``.
-        laws: See ``compare_with_current_law``.
+        investment: The decisions, with the policies, the households and the years of ``simulate``, and the
+            laws that the effects are compared with.
     """
+    from reformlab.data.weights import household_weights
     from reformlab.orchestrator.panel import PanelOutput
     from reformlab.templates.current_law import UNCHANGED_INCOME, comparison_entry
 
@@ -440,20 +455,32 @@ def run_with_decisions(
     need = Text("The effect of what households decide", "L'effet de ce que les ménages décident")
     panel, other = (run.households(need).table for run in (result, unchanged))
     panel = panel.append_column(UNCHANGED_INCOME, other.column("disposable_income"))
-    for name, values in investment.aid_received().items():
+    for name, values in investment.of_households(investment.years).items():
         panel = panel.append_column(name, [values])
+    left_out = result.left_out
+    if left_out is not None:  # the budget of the State counts the aid of these years too
+        weights = household_weights(investment.population)
+        totals = [
+            {name: float(values @ weights) for name, values in investment.of_households([year]).items()}
+            for year in left_out["year"].to_pylist()
+        ]
+        for name in totals[0]:
+            left_out = left_out.append_column(name, [[of_year[name] for of_year in totals]])
     assumptions = [*result.manifest.assumptions, entry]
-    if compare_with == "none":
+    if not investment.reference:
         assumptions.append(comparison_entry())
     result = replace(
         result,
         panel_output=PanelOutput(panel),
         manifest=replace(result.manifest, assumptions=assumptions),
         groups=None,
+        left_out=left_out,
     )
-    if compare_with == "none":
+    if not investment.reference:
         return result
-    return compare_with_current_law(result, before, population_path=population_path, seed=seed, laws=laws)
+    return compare_with_current_law(
+        result, before, population_path=population_path, seed=seed, laws=investment.reference
+    )
 
 
 def _simulate(
@@ -466,11 +493,15 @@ def _simulate(
     initial_state: dict[str, Any] | None = None,
 ) -> SimulationResult:
     """Run the steps for each year, and write the manifest. ``scenario.policy`` is recorded as it is."""
+    import pyarrow as pa
+
     from reformlab import __version__
     from reformlab.computation.result_normalizer import NormalizationError
-    from reformlab.governance.capture import long_horizon_warning
+    from reformlab.data.weights import WEIGHT_COLUMN
+    from reformlab.governance.capture import long_horizon_warning, years_left_out
     from reformlab.governance.hashing import hash_file
     from reformlab.governance.manifest import RunManifest
+    from reformlab.indicators.tables import sums
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.panel import PanelOutput, describe_households
     from reformlab.orchestrator.runner import StepError, run_years, step_name
@@ -484,12 +515,26 @@ def _simulate(
         data_hashes["recipe"] = hash_file(path.parent / RECIPE_FILE)
         warnings = list(dict.fromkeys([*warnings, *map(read_written, recipe.get("warnings", []))]))
 
+    households = population.tables.get("default")
+    left_out: list[pa.Table] = []
+
+    def record(state: YearState) -> YearState | None:
+        if state.year in scenario.years:
+            return state
+        table = PanelOutput.from_years({state.year: state}).table
+        if households is not None:
+            known = {"household_id", WEIGHT_COLUMN} & {*households.column_names}
+            table, _ = describe_households(table, households.select(sorted(known)))
+        left_out.append(sums(table))
+        return None
+
     try:
         states = run_years(
             range(scenario.start_year, scenario.end_year + 1),
             steps,
             seed=scenario.seed,
             initial_data=initial_state,
+            record=record,
         )
         panel = PanelOutput.from_years(states).table
     except StepError as exc:
@@ -498,7 +543,7 @@ def _simulate(
         raise SimulationError(exc.what, exc.why, exc.fix) from exc
 
     renamed: list[Text] = []
-    if (households := population.tables.get("default")) is not None:
+    if households is not None:
         panel, renamed = describe_households(panel, households)
 
     manifest = RunManifest(
@@ -512,9 +557,11 @@ def _simulate(
         warnings=[
             *warnings,
             *long_horizon_warning(scenario.end_year - scenario.start_year + 1),
+            *years_left_out(scenario.step_years if left_out else 1),
             *renamed,
         ],
         step_pipeline=[step_name(step) for step in steps],
+        step_years=scenario.step_years,
         data_hashes=data_hashes,
         population_id=scenario.population_id or "",
         population_source=scenario.population_source or "",
@@ -525,6 +572,7 @@ def _simulate(
         yearly_states=states,
         panel_output=PanelOutput(panel),
         manifest=manifest,
+        left_out=pa.concat_tables(left_out, promote_options="permissive") if left_out else None,
     )
 
 
@@ -599,14 +647,14 @@ def _read_scenario(config: ScenarioConfig | Mapping[str, Any] | Path) -> Scenari
     known = {field.name for field in fields(ScenarioConfig)}
     if unknown := sorted(set(data) - known):
         raise refuse("config", f"only the fields {sorted(known)}", unknown, "Remove or rename these fields")
-    values = dict(data)
+    values = {"step_years": 1, **data}
     if not isinstance(values.get("template_name"), str) or not values["template_name"].strip():
         raise refuse(
             "template_name", "a name", values.get("template_name"), "Name the policy or its template"
         )
     if not isinstance(values.get("policy"), dict):
         raise refuse("policy", "a dict of parameters", values.get("policy"), "Give its parameters, or {}")
-    for name in ("start_year", "end_year", "seed"):
+    for name in ("start_year", "end_year", "step_years", "seed"):
         value = values.get(name)
         if not (isinstance(value, int) and not isinstance(value, bool) or name == "seed" and value is None):
             raise refuse(name, "a whole number", value, f"Give {name} as a whole number")
@@ -632,6 +680,8 @@ def _check_before_run(scenario: ScenarioConfig, skip_memory_check: bool) -> list
             refuse(
                 f"scenario.{name}", "year in range [1900, 2200]", year, "Provide a year between 1900 and 2200"
             )
+    if (step := scenario.step_years) < 1:
+        refuse("scenario.step_years", ">= 1", step, "Set step_years to 1 to keep every year")
     if path is not None and not path.exists():
         refuse("scenario.population_path", "existing file", str(path), f"Ensure the file exists at {path}")
     if issues:

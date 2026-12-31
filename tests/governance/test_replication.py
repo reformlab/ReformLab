@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import zipfile
 from dataclasses import replace
 from pathlib import Path
@@ -138,7 +140,26 @@ def test_a_package_changed_after_the_export_is_refused(
         for item, data in content.items():
             package.writestr(item, data)
 
-    with pytest.raises(ReplicationPackageError, match="changed|trusted"):
+    with pytest.raises(ReplicationPackageError, match="changed"):
+        import_replication_package(path)
+
+
+def test_a_package_of_an_older_version_says_to_export_the_run_again(
+    run: SimulationResult, tmp_path: Path
+) -> None:
+    """Its manifest has other fields: it cannot be told apart from one that somebody changed."""
+    path = run.export_replication_package(tmp_path)
+    with zipfile.ZipFile(path) as package:
+        manifest, panel = json.loads(package.read("manifest.json")), package.read("panel.parquet")
+    del manifest["step_years"]
+    signed = manifest | {"integrity_hash": ""}
+    text = json.dumps(signed, sort_keys=True, separators=(",", ":"))
+    signed["integrity_hash"] = hashlib.sha256(text.encode()).hexdigest()
+    with zipfile.ZipFile(path, "w") as package:
+        package.writestr("manifest.json", json.dumps(signed))
+        package.writestr("panel.parquet", panel)
+
+    with pytest.raises(ReplicationPackageError, match="older version of ReformLab wrote it. Simulate"):
         import_replication_package(path)
 
 

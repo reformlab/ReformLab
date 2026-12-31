@@ -66,11 +66,12 @@ class Built:
         checks: Sequence[Check] = (),
         sources: Sequence[Source] = (),
         energy_voucher: Mapping[str, Any] | None = None,
+        carbon_tax: Mapping[str, Any] | None = None,
     ) -> None:
         """Write ``data.parquet`` and ``recipe.json``, or refuse a table that cannot be simulated.
 
         ``checks`` are comparisons with published figures that the description does not use, and ``sources``
-        say where these come from. For ``energy_voucher``, see ``Recipe``.
+        say where these come from. For ``energy_voucher`` and ``carbon_tax``, see ``Recipe``.
         """
         about = self.description
         check_table(self.table)
@@ -86,6 +87,7 @@ class Built:
             warnings=about.warnings,
             values=about.values,
             energy_voucher=energy_voucher or {},
+            carbon_tax=carbon_tax or {},
         )
         folder.mkdir(parents=True, exist_ok=True)
         write_numbered(folder / DATA_FILE, self.table)
@@ -211,11 +213,18 @@ def _broken(rule: Rule, homes: Households, broken: np.ndarray) -> PopulationErro
 
 
 def _pairs(homes: Households, description: Description) -> list[Pair]:
-    """Say how each pair of characteristics is known. A class or a tenth counts as what it is made of."""
+    """Say how each pair of characteristics is known. A class or a tenth counts as what it is made of.
+
+    So does an amount computed from one given by limits: the income of a household as its living standard.
+    """
     sourced = {one.name for one in description.assumptions if one.source}
+    made_of = dict(homes.made_of)
+    for _, step in description.steps:
+        if isinstance(step, Amount):
+            made_of |= {step.name: one for one in step.multiply if one in homes.elsewhere}
 
     def origin(name: str) -> str:
-        return origin(homes.made_of[name]) if name in homes.made_of else name
+        return origin(made_of[name]) if name in made_of else name
 
     seen = [{origin(name) for name in names} for names in homes.seen]
     links = {frozenset(map(origin, names)): strength for names, strength in homes.links.items()}

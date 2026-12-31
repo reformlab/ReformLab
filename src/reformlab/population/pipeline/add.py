@@ -45,7 +45,8 @@ class Link:
 
     Attributes:
         strength: Name of a number from -1 to 1. With a source, the link is estimated. Without, it is assumed.
-        order: The words of the new characteristic, from the lowest to the highest.
+        order: The words of the new characteristic, from the lowest to the highest. Once is enough: in the
+            first link, when there are several.
     """
 
     to: str
@@ -72,6 +73,7 @@ class Add:
         partial: Tables that lack some groups on purpose. They then say nothing of the households of these
             groups.
         separately_by: Column whose values are treated one after the other: tables by department.
+        link: One link or several, see ``Link``. Without their signs, their strengths add up to 1 at most.
     """
 
     name: str
@@ -81,7 +83,7 @@ class Add:
     shape: Shape = "even"
     mean_at_top: str | None = None
     highest: str | None = None
-    link: Link | None = None
+    link: tuple[Link, ...] = ()
     partial: tuple[str, ...] = ()
     separately_by: str | None = None
 
@@ -89,7 +91,7 @@ class Add:
         homes.new(self.name)
         concerned = homes.concerned(self.when)
         tables = [homes.read(table, self.name) for table in self.tables]
-        homes.need([name for name in (self.counted, self.link and self.link.to) if name])
+        homes.need([*([self.counted] if self.counted else ()), *(link.to for link in self.link)])
         if self.highest:
             tables = [table.closed_at(homes.number(self.highest)) for table in tables]
         column = homes.column(self.separately_by) if self.separately_by else np.zeros(len(homes), dtype=int)
@@ -111,16 +113,51 @@ class Add:
 
         homes.write(self.name, concerned, values()[concerned])
         homes.given.append(self.name)
-        if self.link:
-            homes.links[frozenset((self.name, self.link.to))] = self.link.strength
-        gaps = np.average([placed.gaps for _, placed in parts], axis=0, weights=[r.sum() for r, _ in parts])
-        figures = [misplaced(table, 100 * gap) for table, gap in zip(self.tables, gaps, strict=True)]
+        homes.links |= {frozenset((self.name, link.to)): link.strength for link in self.link}
+        figures = self._how_far(homes, tables, parts)
         if tables[0].has_limits:
             homes.elsewhere[self.name] = values
             homes.assumed[self.shape] = _BETWEEN_LIMITS[self.shape]
             if concerned.sum() > 10 * ROWS_FOR_A_THRESHOLD:
                 figures.append(smallest_move(homes.columns[self.name][concerned]))
         return self._said(homes, figures)
+
+    def _how_far(
+        self, homes: Households, tables: Sequence[PublishedTable], parts: Sequence[tuple[np.ndarray, _Placed]]
+    ) -> list[Figure]:
+        """Say how far the households are from each table. Stop when it is too far."""
+        rows = np.array([concerned.sum() for concerned, _ in parts])
+        figures = []
+        for place, table in enumerate(tables):
+            placed, with_groups = np.transpose([100 * np.array(part.gaps[place]) for _, part in parts])
+            if (gap := np.average(placed, weights=rows)) > MOST_MISPLACED:
+                homes.refuse(
+                    Text(
+                        f"With {rows.sum()} rows, {gap:.3g}% of the households are not in the case that "
+                        f"{table.name} gives",
+                        f"Avec {rows.sum()} lignes, {gap:.3g} % des ménages ne sont pas dans le cas que "
+                        f"donne {table.name}",
+                    ),
+                    Text(
+                        "Give more 'rows' in 'start': 20,000 suit most tables",
+                        "Donnez plus de « rows » dans « start » : 20 000 conviennent à la plupart des "
+                        "tableaux",
+                    ),
+                )
+            if (gap := np.average(with_groups, weights=rows)) > MOST_MISPLACED:
+                raise table.refusal(
+                    Text(
+                        "Its groups are not as large as those of the households already made: "
+                        f"{gap:.3g}% of the households are in another case",
+                        "Ses groupes n'ont pas la taille de ceux des ménages déjà faits : "
+                        f"{gap:.3g} % des ménages sont dans un autre cas",
+                    ),
+                    CHECK_THE_TABLES,
+                )
+            figures.append(misplaced(table.name, gap))
+            if self.separately_by:  # a part with few rows is less precise than the whole
+                figures.append(misplaced(table.name, with_groups.max(), homes.called(self.separately_by)))
+        return figures
 
     def _said(self, homes: Households, figures: Sequence[Figure]) -> Step:
         name, tables = homes.called(self.name), listed(self.tables)
@@ -137,8 +174,8 @@ class Add:
             end = homes.called(self.highest)
             english.append(f"The last interval, open in the source, ends at {end.en}.")
             french.append(f"Le dernier intervalle, ouvert dans la source, s'arrête à {end.fr}.")
-        if self.link:
-            other, strength = homes.called(self.link.to), number(homes.number(self.link.strength), "g")
+        for link in self.link:
+            other, strength = homes.called(link.to), number(homes.number(link.strength), "g")
             english.append(f"Linked with {other.en}: strength {strength.en}, on a scale from -1 to 1.")
             french.append(f"Lien avec {other.fr} : force {strength.fr}, sur une échelle de -1 à 1.")
         return Step(
@@ -253,58 +290,42 @@ class _Fit:
         targets = [self._target(table) for table in self.tables]
         shares = self._shares(targets)
         places = even_places(self.kind, [self.columns[name] for name in self.homes.sorting])
-        link = self.step.link
-        if link and (strength := self.homes.number(link.strength)):
-            if abs(strength) > 1:
-                self.homes.refuse(
-                    Text(
-                        f"The strength of its link is {strength:g}", f"La force de son lien est {strength:g}"
-                    ),
-                    Text("Give a number from -1 to 1", "Donnez un nombre de -1 à 1"),
-                )
-            places = linked_places(self.kind, places, self.columns[link.to], strength, self.counts)
+        links = [(self.columns[link.to], self.homes.number(link.strength)) for link in self.step.link]
+        links = [(other, strength) for other, strength in links if strength]
+        if (whole := sum(abs(strength) for _, strength in links)) > 1 + 1e-9:
+            self.homes.refuse(
+                Text(
+                    f"The strengths of its links add up to {whole:g}, without their signs",
+                    f"Les forces de ses liens font {whole:g} en tout, sans leur signe",
+                ),
+                Text(
+                    "Give numbers from -1 to 1. Without their signs, they add up to 1 at most",
+                    "Donnez des nombres de -1 à 1. Sans leur signe, leur somme ne dépasse pas 1",
+                ),
+            )
+        if links:
+            places = linked_places(self.kind, places, links, self.counts)
         case, inside = pick(shares, self.kind, places)
         if self.step.mean_at_top and isinstance(self.cases, _Intervals):
             mean = self.homes.number(self.step.mean_at_top)
             self.cases = self.cases.with_mean_at_top(self.homes, mean, case, inside, self.counts)
-        gaps = [self._gap(*of_table, case) for of_table in zip(self.tables, targets, strict=True)]
+        gaps = [self._gaps(*of_table, case) for of_table in zip(self.tables, targets, strict=True)]
         return _Placed(self.cases, shares, self.kind, places, gaps)
 
-    def _gap(self, table: PublishedTable, target: Target, case: np.ndarray) -> float:
+    def _gaps(self, table: PublishedTable, target: Target, case: np.ndarray) -> tuple[float, float]:
         """Return the part of the households that are not where the table says, once each has its value.
 
-        A table of counts also says how large each group is, and the steps before can differ from it.
+        A table of counts also says how large each group is, and the steps before can differ from it: the
+        second number counts this too.
         """
         placed, ones = Target(target.cell[self.kind, case], target.wanted, self.counts), np.ones(self.size)
-        if (gap := 100 * placed.misplaced(ones)) > MOST_MISPLACED:
-            self.homes.refuse(
-                Text(
-                    f"With {self.size} rows, {gap:.3g}% of the households are not in the case that "
-                    f"{table.name} gives",
-                    f"Avec {self.size} lignes, {gap:.3g} % des ménages ne sont pas dans le cas que donne "
-                    f"{table.name}",
-                ),
-                Text(
-                    "Give more 'rows' in 'start': 20,000 suit most tables",
-                    "Donnez plus de « rows » dans « start » : 20 000 conviennent à la plupart des tableaux",
-                ),
-            )
-        if table.counts:
-            wanted = target.wanted[: len(table)]
-            there = np.where((wanted > 0) | (table.numbers == 0), table.numbers, 0.0)
-            published = np.append(there * wanted.sum() / there.sum(), target.wanted[len(table) :])
-            gap = 100 * replace(placed, wanted=published).misplaced(ones)
-            if gap > MOST_MISPLACED:
-                raise table.refusal(
-                    Text(
-                        "Its groups are not as large as those of the households already made: "
-                        f"{gap:.3g}% of the households are in another case",
-                        "Ses groupes n'ont pas la taille de ceux des ménages déjà faits : "
-                        f"{gap:.3g} % des ménages sont dans un autre cas",
-                    ),
-                    CHECK_THE_TABLES,
-                )
-        return gap / 100
+        gap = placed.misplaced(ones)
+        if not table.counts:
+            return gap, gap
+        wanted = target.wanted[: len(table)]
+        there = np.where((wanted > 0) | (table.numbers == 0), table.numbers, 0.0)
+        published = np.append(there * wanted.sum() / there.sum(), target.wanted[len(table) :])
+        return gap, replace(placed, wanted=published).misplaced(ones)
 
     def _target(self, table: PublishedTable) -> Target:
         """Return what a table counts, for each kind of household and each case."""
@@ -425,7 +446,7 @@ class _Placed:
     shares: np.ndarray
     kind: np.ndarray
     places: np.ndarray
-    gaps: list[float]  # for each table
+    gaps: list[tuple[float, float]]  # for each table, see ``_gaps``
 
     def values(self, shift: float) -> np.ndarray:
         """Return the value of each household, at its place or ``shift`` further in its kind."""
@@ -443,7 +464,7 @@ class _Values:
     def of(cls, homes: Households, step: Add, tables: Sequence[PublishedTable]) -> _Values:
         values = np.unique(np.concatenate([table.cases for table in tables]))
         if step.link and values.dtype.kind == "U":
-            order = [str(value) for value in step.link.order]
+            order = [str(value) for value in step.link[0].order]
             if sorted(order) != values.tolist():
                 words = listed(values.tolist())
                 homes.refuse(

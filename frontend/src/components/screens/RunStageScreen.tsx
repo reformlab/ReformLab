@@ -17,11 +17,13 @@ import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
 import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import type { RunSettings, StageKey } from "@/types/workspace";
-import { capital, fuelsOf, fuelsText, hasYearlyValues, isTaxReform, listText, namesOf, pointText, policyText, rateText } from "@/utils/policies";
+import { capital, fuelsOf, fuelsText, hasYearlyValues, isTaxReform, listText, namesOf, pointText, policyText, rateText, yearsKept } from "@/utils/policies";
 import { sizeOf } from "@/utils/population";
 import { scenarioTitle, whyNoRun } from "@/utils/scenario";
 
 const YEARS = [{ field: "startYear", name: "firstYear" }, { field: "endYear", name: "lastYear" }] as const;
+/** How many years apart the results can be: the server refuses other steps. */
+const STEPS = [1, 2, 5, 10];
 const POINTS: ComparisonPoint[] = ["current_law", "none"];
 
 function Change({ step }: { step: StageKey }) {
@@ -41,6 +43,7 @@ export function RunStageScreen() {
   const population = populations.find(({ id }) => id === populationId);
   const problems = whyNoRun(scenario, { populations, decisions, groupColumns, templates });
   const reform = isTaxReform(policies);
+  const kept = yearsKept(settings);
   const pointsText: Record<ComparisonPoint, string> = {
     current_law: t.run.todaysLaw(listText(namesOf(policies, templates, "law_name").map(say))),
     none: capital(pointText("none", namesOf(policies, templates, "type_name"))),
@@ -68,8 +71,19 @@ export function RunStageScreen() {
                     />
                   </label>
                 ))}
+                {settings.endYear - settings.startYear < 2 ? null : (
+                  <label className="space-y-1 text-xs text-slate-600">
+                    {t.run.keep}
+                    <Select value={settings.stepYears ?? 1} onChange={(event) => { change({ stepYears: Number(event.target.value) }); }}>
+                      {STEPS.map((step) => <option key={step} value={step}>{t.run.every(step)}</option>)}
+                    </Select>
+                  </label>
+                )}
               </div>
             )}
+            {kept.length > 1 && kept.length <= settings.endYear - settings.startYear
+              ? <p className="text-xs text-slate-600">{t.run.keptFor(listText(kept))}</p>
+              : null}
           </section>
 
           <section className="space-y-2">
@@ -96,7 +110,7 @@ export function RunStageScreen() {
                 about={groupColumns}
                 unit={population?.unit ?? "household"}
                 hasPopulation={populationId !== ""}
-                years={settings.endYear - settings.startYear + 1}
+                years={kept.length}
                 keep={settings.keep}
                 groupBy={settings.groupBy}
                 onChange={(keep, groupBy) => { change({ keep, groupBy }); }}

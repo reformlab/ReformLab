@@ -9,7 +9,9 @@
 - ``groups.parquet``: the results by group of households, see ``indicators/groups.py``. Runs saved
   before it existed do not have it: it is computed from the households;
 - ``panel.parquet``: one row per household and year, unless the run only kept the groups;
-- ``range.json``: the results with each other value of the inputs, once somebody has asked for them.
+- ``range.json``: the results with each other value of the inputs. When households decide, it comes with the
+  run. Otherwise, once somebody has asked for it;
+- ``choices.parquet``: when households decide, what they choose, by group.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ import json
 import logging
 import os
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field, fields
 from datetime import UTC, datetime
 from pathlib import Path
@@ -26,9 +28,11 @@ from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+from pydantic_core import to_json
 
 from reformlab.governance.manifest import RunManifest
 from reformlab.orchestrator.panel import PanelOutput
+from reformlab.orchestrator.runner import years_kept
 from reformlab.text import Text, Written, in_both, read_written
 
 if TYPE_CHECKING:
@@ -37,7 +41,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # Raise it when what is saved of a run changes: those saved before then have to be run again
-VERSION = 4
+VERSION = 5
 
 
 class ResultStoreError(Exception):
@@ -77,7 +81,13 @@ class ResultMetadata:
     # None in a run of an older version, which did not keep them here
     investment_decisions: bool | None = None
     compare_with: str | None = None  # "current_law" or "none"
+    step_years: int = 1  # the results keep one year in so many, and the last one
     version: int = VERSION
+
+    @property
+    def years(self) -> tuple[int, ...]:
+        """The years of the results."""
+        return years_kept(self.start_year, self.end_year, self.step_years)
 
 
 class SavedPanel(PanelOutput):
@@ -131,6 +141,9 @@ class ResultStore:
     def save_groups(self, run_id: str, groups: pa.Table) -> None:
         self._write(run_id, "groups.parquet", lambda path: pq.write_table(groups, path))
 
+    def save_left_out(self, run_id: str, sums: pa.Table) -> None:
+        self._write(run_id, "left_out.parquet", lambda path: pq.write_table(sums, path))
+
     def save_manifest(self, run_id: str, manifest_json: str) -> None:
         self._write(run_id, "manifest.json", lambda path: path.write_text(manifest_json, encoding="utf-8"))
 
@@ -140,6 +153,25 @@ class ResultStore:
     def load_range(self, run_id: str) -> str | None:
         path = self._folder(run_id) / "range.json"
         return path.read_text(encoding="utf-8") if path.exists() else None
+
+    def save_choices(self, run_id: str, tables: Mapping[str, pa.Table]) -> None:
+        """Save the same table made with several kinds of groups, by name."""
+        parts = []
+        for by, table in tables.items():
+            # Words, numbers or dates, written as in the answers of the server
+            groups = pa.array([to_json(group).decode() for group in table["group"].to_pylist()])
+            table = table.set_column(table.schema.get_field_index("group"), "group", groups)
+            parts.append(table.append_column("by", pa.array([by] * table.num_rows)))
+        self._write(run_id, "choices.parquet", lambda path: pq.write_table(pa.concat_tables(parts), path))
+
+    def load_choices(self, run_id: str) -> dict[str, pa.Table]:
+        """Return what ``save_choices`` saved: nothing for a run in which households decide nothing."""
+        path, found = self._folder(run_id) / "choices.parquet", {}
+        for of in pq.read_table(path).group_by("by").aggregate([]).to_pylist() if path.exists() else ():
+            table = pq.read_table(path, filters=[("by", "=", of["by"])]).drop(["by"])
+            groups = pa.array([json.loads(group) for group in table["group"].to_pylist()])
+            found[of["by"]] = table.set_column(table.schema.get_field_index("group"), "group", groups)
+        return found
 
     def get_metadata(self, run_id: str) -> ResultMetadata:
         folder = self._folder(run_id)
@@ -202,6 +234,7 @@ class ResultStore:
             panel_output=panel,
             manifest=manifest,
             groups=groups,
+            left_out=self._read(run_id, lambda run_id: pq.read_table(self._file(run_id, "left_out.parquet"))),
         )
 
     def _read[Part](self, run_id: str, load: Callable[[str], Part]) -> Part | None:

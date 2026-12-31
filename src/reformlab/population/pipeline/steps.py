@@ -145,11 +145,13 @@ class Start:
         self, homes: Households, survey: pa.Table, weights: np.ndarray
     ) -> tuple[np.ndarray, list[Figure]]:
         """Return the weights closest to these that give the tables, and what each table misses."""
-        columns = {name: as_array(survey[name]) for name in survey.column_names}
         tables, targets = [], []
         for name, files in self.margins.items():
             for file in files:
-                table = read_published(homes.folder / file, name, [one for one in columns if one != name])
+                others = [one for one in survey.column_names if one != name]
+                table = read_published(homes.folder / file, name, others)
+                # Only what the table reads: a census has millions of homes
+                columns = {one: as_array(survey[one]) for one in (name, *table.keys)}
                 line = self._lines_of(table, columns, name)
                 tables.append(table)
                 targets.append(Target(line, table.numbers * weights.sum() / table.numbers.sum()))
@@ -248,7 +250,8 @@ class Match:
         donor, alike_by = self._find(homes, mine, donors)
         for name in self.copy:
             homes.write(name, concerned, donors[name][donor])
-        homes.show_together([*self.keys, *self.copy])
+        for key in self.keys:  # two keys are not seen together: the households had both before
+            homes.show_together([key, *self.copy])
         homes.given += self.copy
         copied, keys = (listed([homes.called(name) for name in some]) for some in (self.copy, self.keys))
         figures = [

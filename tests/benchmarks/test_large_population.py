@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Time, memory and disk of a run on as many households as the detailed French population.
+"""Time, memory and disk of a run on more households than the detailed French population has.
 
 The limits are about three times what a computer with 4 cores measured. ``pytest -s`` prints
 the measures.
@@ -51,10 +51,10 @@ def population(tmp_path_factory: pytest.TempPathFactory) -> Path:
             "cars": one_of(0, 1, 2, 3),
             "persons": one_of(1, 2, 3, 4, 5, 6),
             "dwelling": one_of("house", "flat"),
-            "heating": one_of("gas", "oil", "other"),
-            "age_band": one_of("under 40", "40 to 64", "65 or more"),
-            "commune_density": one_of("dense", "intermediate", "low", "very low"),
-            "surface_band": one_of("under 40 m2", "40 to 79 m2", "80 to 119 m2", "120 m2 or more"),
+            "heating": one_of("gas", "oil", "electricity", "district", "wood or other"),
+            "age_band": one_of("under 30", "30 to 39", "40 to 49", "50 to 59", "60 to 74", "75 or more"),
+            "energy_label": one_of(*"ABCDEFG"),
+            "surface_band": one_of("under 30 m2", "40 to 59 m2", "80 to 99 m2", "120 m2 or more"),
             "main_car_energy": one_of("petrol", "diesel", "electric", "none"),
             "department": one_of(*(f"{i:02d}" for i in range(1, 95))),
         }

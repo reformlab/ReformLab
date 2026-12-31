@@ -20,6 +20,7 @@ proxy:
   ssl: true
   host: api.reform-lab.eu
   app_port: 8000
+  response_timeout: 600 # seconds, for a run on a large population. By default: 30. Same in frontend/nginx.conf
 
 registry:
   server: ghcr.io
@@ -49,6 +50,7 @@ accessories:
       ssl: true
       host: app.reform-lab.eu
       app_port: 8080
+      response_timeout: 600 # as the server: the screen reaches it through here
   website:
     image: ghcr.io/reformlab/reformlab-website
     hosts:

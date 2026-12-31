@@ -24,6 +24,7 @@ from pydantic import (
     model_validator,
 )
 
+from reformlab.orchestrator.runner import years_kept
 from reformlab.templates.current_law import ComparisonPoint
 from reformlab.text import Refusal, Text, Written, said
 
@@ -104,6 +105,8 @@ class RunRequest(BaseModel):
     policy: dict[str, Any] = {}
     start_year: int = 2026  # first year of the shipped carbon taxes
     end_year: int = 2031
+    # The results keep one year in so many, and the last one. Households decide every year all the same
+    step_years: Literal[1, 2, 5, 10] = 1
     population_id: str | None = None
     seed: int | None = None
     baseline_id: str | None = None
@@ -162,11 +165,10 @@ class RunRequest(BaseModel):
             )
         return self
 
-
-class MemoryCheckRequest(BaseModel):
-    start_year: int
-    end_year: int
-    population_id: str | None = None
+    @property
+    def years(self) -> tuple[int, ...]:
+        """The years of the results."""
+        return years_kept(self.start_year, self.end_year, self.step_years)
 
 
 # Tenths of households ("decile"), a column of the results, or several to cross them, each once
@@ -197,7 +199,7 @@ class ViewRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     run_id: str
-    view: Literal["means", "spread", "distribution", "points", "aid", "budget"]
+    view: Literal["means", "spread", "distribution", "points", "aid", "owned", "budget"]
     by: list[str] = []
     year: int | None = None
     # Limits of a distribution: the lowest, the highest and what separates two, to compare two runs
@@ -399,6 +401,7 @@ class ResultDetailResponse(BaseModel):
     run_kind: str
     start_year: int
     end_year: int
+    step_years: int
     population_id: str | None
     seed: int | None
     row_count: int
