@@ -130,10 +130,44 @@ SOURCES = [
     ),
 ]
 
-_NO_FILE = Text(
+NO_FILE = Text(
     "assumption: no open file gives this value", "hypothèse : aucun fichier ouvert ne donne cette valeur"
 )
-# The range of the results: each one makes the population again, in the file of its name
+# The range of who is entitled to the voucher: the assumptions that each one changes in a description
+RANGE: dict[str, tuple[dict[str, float], Text]] = {
+    "voucher_all_income": (
+        {"others_counted": 0},
+        Text(
+            "In a home with several tax households, the one with the electricity contract has all the income",
+            "Dans un logement où vivent plusieurs foyers fiscaux, celui du contrat d'électricité a tout le "
+            "revenu",
+        ),
+    ),
+    "voucher_taxed_85": (
+        {"taxed": 0.85},
+        Text(
+            "The reference tax income is 85 % of the declared income, instead of 90 %",
+            "Le revenu fiscal de référence est de 85 % du revenu déclaré, au lieu de 90 %",
+        ),
+    ),
+    "voucher_taxed_95": (
+        {"taxed": 0.95},
+        Text(
+            "The reference tax income is 95 % of the declared income, instead of 90 %",
+            "Le revenu fiscal de référence est de 95 % du revenu déclaré, au lieu de 90 %",
+        ),
+    ),
+    "voucher_other_ranks": (
+        {"same_rank": 0.67},
+        Text(
+            "Households do not have the same rank by declared income and by living standard: strength of the "
+            "link 0.67, a correlation of 0.9",
+            "Les ménages n'ont pas le même rang selon le revenu déclaré et selon le niveau de vie : force du "
+            "lien 0,67, soit une corrélation de 0,9",
+        ),
+    ),
+}
+# The same for fr_households_2019.py, until it has a description. Each one makes the population again
 VARIANTS = {
     "voucher_half_of_income": (
         Choices(holder=0.5),
@@ -324,7 +358,7 @@ def with_the_voucher(
         [
             *variants,
             *(
-                {"name": name, "label": label, "source": _NO_FILE, "data": files[name].name}
+                {"name": name, "label": label, "source": NO_FILE, "data": files[name].name}
                 for name, (_, label) in VARIANTS.items()
             ),
         ],
@@ -349,6 +383,23 @@ def with_the_voucher(
     )
     write_recipe(folder, complete, DATA_FILE)
     return table
+
+
+def made_again(folder: Path) -> Step:
+    """Say that the files of ``RANGE`` were made by the same steps, with their fingerprints."""
+    return Step(
+        Text("Make the population again for the range", "Population refaite pour la fourchette"),
+        Text(
+            "The same steps with another assumption: sensitivity.json says which one. Each file holds the "
+            "only column that changes, the tax income.",
+            "Les mêmes étapes avec une autre hypothèse : sensitivity.json dit laquelle. Chaque fichier ne "
+            "contient que la colonne qui change, le revenu fiscal.",
+        ),
+        [
+            Figure(_fingerprint_of(path), hash_file(path))
+            for path in (folder / f"{name}.parquet" for name in RANGE)
+        ],
+    )
 
 
 def in_a_cell(lines: Text) -> Text:
@@ -442,7 +493,7 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
     this population, with the rule and the incomes of 2021.
     """
     study = runpy.run_path(str(STUDY))
-    ours, other_ranks, published = study["obtained"](), study["obtained"](0.9), study["published"]()
+    ours, other_ranks, published = study["obtained"](), study["obtained"](0.67), study["published"]()
     thousands, euros = Text("thousand households", "milliers de ménages"), Text("EUR a year", "€ par an")
     share = Text("% of the households", "% des ménages")
     mainland = Text(
@@ -557,15 +608,6 @@ def checks_with_published_figures(households: pa.Table) -> list[Check]:
             share,
             Text("our calculation on fr-households-2019", "notre calcul sur fr-households-2019"),
             3 / losers,  # 3 points
-            Text(
-                "Known error, not corrected. Here every type of household of a tenth has the same tax "
-                "incomes. fr-households-2019 gives them by number of persons, tenure and age. The "
-                "tolerance is 3 points.",
-                "Erreur connue, non corrigée. Ici, tous les types de ménages d'un dixième ont les mêmes "
-                "revenus fiscaux. fr-households-2019 les donne selon le nombre de personnes, le statut "
-                "d'occupation et l'âge. La tolérance est de 3 points.",
-            ),
-            POLICY,
-            ours=True,
+            policy=POLICY,
         ),
     ]

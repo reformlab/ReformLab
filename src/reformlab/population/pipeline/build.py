@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import combinations
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import numpy as np
 import pyarrow as pa
@@ -18,11 +18,21 @@ from reformlab.population.pipeline.conditions import ALWAYS, Rule
 from reformlab.population.pipeline.description import Description
 from reformlab.population.pipeline.households import IDENTIFIER, Households
 from reformlab.population.pipeline.published import in_words
-from reformlab.population.synthesis import Check, Figure, Recipe, Step, write_population
+from reformlab.population.synthesis import (
+    DATA_FILE,
+    Check,
+    Figure,
+    Recipe,
+    Source,
+    Step,
+    write_numbered,
+    write_recipe,
+)
 from reformlab.population.table import PopulationError, check_table
 from reformlab.text import Text, in_both, listed, number, said
 
 _EXAMPLES = 3
+_DIGITS = 5  # of an amount written in the table: 1 EUR for an income of 30,000
 
 
 @dataclass(frozen=True)
@@ -47,10 +57,17 @@ class Built:
     steps: tuple[Step, ...]
     pairs: tuple[Pair, ...]
 
-    def write(self, folder: Path, checks: Sequence[Check] = ()) -> None:
+    def write(
+        self,
+        folder: Path,
+        checks: Sequence[Check] = (),
+        sources: Sequence[Source] = (),
+        energy_voucher: Mapping[str, Any] | None = None,
+    ) -> None:
         """Write ``data.parquet`` and ``recipe.json``, or refuse a table that cannot be simulated.
 
-        ``checks`` are comparisons with published figures that the description does not use.
+        ``checks`` are comparisons with published figures that the description does not use, and ``sources``
+        say where these come from. For ``energy_voucher``, see ``Recipe``.
         """
         about = self.description
         check_table(self.table)
@@ -59,14 +76,17 @@ class Built:
             title=in_both(about.title),
             description=in_both(about.description),
             years=about.years,
-            sources=about.sources,
+            sources=(*about.sources, *sources),
             steps=self.steps,
             assumptions=about.assumptions,
             checks=checks,
             warnings=about.warnings,
             values=about.values,
+            energy_voucher=energy_voucher or {},
         )
-        write_population(folder, self.table, recipe)
+        folder.mkdir(parents=True, exist_ok=True)
+        write_numbered(folder / DATA_FILE, self.table)
+        write_recipe(folder, recipe, DATA_FILE)
 
 
 def build(description: Description, change: Mapping[str, float] | None = None) -> Built:
@@ -105,10 +125,18 @@ def build(description: Description, change: Mapping[str, float] | None = None) -
         {
             IDENTIFIER: homes.columns[IDENTIFIER],
             WEIGHT_COLUMN: np.full(len(homes), homes.weight),
-            **{name: homes.columns[name] for name in kept},
+            **{name: _rounded(homes.columns[name]) for name in kept},
         }
     )
     return Built(description, table, tuple(steps), tuple(pairs))
+
+
+def _rounded(column: np.ndarray) -> np.ndarray:
+    """Return an amount with its first digits only. More would say nothing, and the file would be larger."""
+    if column.dtype.kind != "f":
+        return column
+    size = np.floor(np.log10(np.maximum(np.abs(column), 1e-9)))
+    return np.asarray(np.round(column * 10.0 ** (_DIGITS - 1 - size)) / 10.0 ** (_DIGITS - 1 - size))
 
 
 # --- What must be true of each household ---------------------------------------------------------------

@@ -18,9 +18,10 @@ from typing import Any
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.parquet as pq
 
 from reformlab.data.emission_factors import KG_CO2_PER_UNIT
-from reformlab.data.weights import household_tenths, household_weights, numbers
+from reformlab.data.weights import WEIGHT_COLUMN, household_tenths, household_weights, numbers
 from reformlab.templates.carbon_tax.compute import ENERGY_COLUMN_TO_FACTOR, tax_by_row
 from reformlab.templates.energy_voucher import ENTITLED
 from reformlab.templates.household_policies import POLICIES
@@ -57,9 +58,9 @@ class Variant:
             ``observed_rate``.
         observed_rate: Carbon tax rate already in the observed consumption, EUR/tCO2.
         vat: VAT rate added on top of the carbon tax in the consumer price.
-        data: Another file of the same folder: the population made again with this change. For an
-            input that changes the incomes or the weights, so who pays the income tax or is entitled
-            to the energy voucher. It does not change the energy.
+        data: Another file of the same folder: the population made again with this change, or only the
+            columns that it changes. For an input that changes the incomes or the weights, so who pays
+            the income tax or is entitled to the energy voucher. It does not change the energy.
     """
 
     name: str
@@ -131,6 +132,19 @@ def _read_variants(entries: list[dict[str, Any]]) -> Iterator[Variant]:
             if not response.price > 0:
                 raise ValueError(f"variant {variant.name!r} needs a price above 0 for {column!r}")
         yield variant
+
+
+def made_again(population: pa.Table, path: Path) -> pa.Table:
+    """Return the population of a variant, from its file.
+
+    A file without weights holds only the columns that change, for the same rows in the same order.
+    """
+    changed = pq.read_table(path)
+    if WEIGHT_COLUMN in changed.column_names:
+        return changed
+    for name in changed.column_names:
+        population = population.set_column(population.schema.get_field_index(name), name, changed[name])
+    return population
 
 
 def _kg_per_unit(column: str) -> float:

@@ -184,10 +184,10 @@ def _not_by(recipe: dict[str, Any], columns: list[str]) -> list[Text]:
         return []
     return [
         Text(
-            "Energy voucher: do not conclude on who is entitled to it in these groups. In a tenth, this "
-            "population gives them all the same tax incomes.",
-            "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Dans un dixième, "
-            "cette population leur donne à tous les mêmes revenus fiscaux.",
+            "Energy voucher: do not conclude on who is entitled to it in these groups. No table that made "
+            "this population gives their tax incomes.",
+            "Chèque énergie : ne concluez pas sur ceux qui y ont droit dans ces groupes. Aucun des tableaux "
+            "qui ont fait cette population ne donne leurs revenus fiscaux.",
         )
     ]
 
@@ -266,6 +266,7 @@ def compute_sensitivity(
         concerning,
         household_sensitivity,
         load_variants,
+        made_again,
     )
 
     metadata = metadata_of(body.run_id, store)
@@ -358,12 +359,12 @@ def compute_sensitivity(
                         f"Choisissez la population {POPULATION.fr}",
                     ),
                 )
-            made_again = {
-                name: load_population(data_path.parent / name).tables["default"]
+            others = {
+                name: made_again(population, data_path.parent / name)
                 for name in {variant.data for variant in variants} - {""}
             }
             outcomes = household_sensitivity(
-                population, policies, years, variants, reference=reference, made_again=made_again
+                population, policies, years, variants, reference=reference, made_again=others
             )
     except (ValueError, KeyError, PopulationError) as exc:
         fix = Text(

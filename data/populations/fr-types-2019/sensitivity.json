@@ -25,8 +25,8 @@
       "fr": "S9, tableau 3 pour les carburants et partie 2.1 pour les logements"
     },
     "scale": {
-      "energy_transport_fuel": 1.079,
-      "energy_transport_diesel": 1.079,
+      "energy_transport_fuel": 1.0757,
+      "energy_transport_diesel": 1.0757,
       "energy_heating_fuel": 1.1142,
       "energy_natural_gas": 1.1142
     }
@@ -43,89 +43,52 @@
     },
     "scale": {
       "energy_transport_fuel": [
-        0.8504,
-        0.9205,
-        0.8943,
-        0.8918,
-        0.9259,
-        1.0282,
-        0.9516,
-        1.0045,
-        1.1496,
-        1.2377
+        0.8857,
+        0.9525,
+        0.9071,
+        0.904,
+        0.9293,
+        1.0239,
+        0.9479,
+        0.9902,
+        1.1284,
+        1.2039
       ],
       "energy_transport_diesel": [
-        0.8504,
-        0.9205,
-        0.8943,
-        0.8918,
-        0.9259,
-        1.0282,
-        0.9516,
-        1.0045,
-        1.1496,
-        1.2377
+        0.8857,
+        0.9525,
+        0.9071,
+        0.904,
+        0.9293,
+        1.0239,
+        0.9479,
+        0.9902,
+        1.1284,
+        1.2039
       ],
       "energy_heating_fuel": [
-        0.8504,
-        0.9205,
-        0.8943,
-        0.8918,
-        0.9259,
-        1.0282,
-        0.9516,
-        1.0045,
-        1.1496,
-        1.2377
+        0.8857,
+        0.9525,
+        0.9071,
+        0.904,
+        0.9293,
+        1.0239,
+        0.9479,
+        0.9902,
+        1.1284,
+        1.2039
       ],
       "energy_natural_gas": [
-        0.8504,
-        0.9205,
-        0.8943,
-        0.8918,
-        0.9259,
-        1.0282,
-        0.9516,
-        1.0045,
-        1.1496,
-        1.2377
-      ]
-    }
-  },
-  {
-    "name": "same_homes",
-    "label": {
-      "en": "Same kinds of homes and heating in every household, with or without a car",
-      "fr": "Mêmes logements et mêmes chauffages pour tous les ménages, avec ou sans voiture"
-    },
-    "source": {
-      "en": "C for the shares, all households together",
-      "fr": "C pour les parts, tous ménages confondus"
-    },
-    "scale": {
-      "energy_heating_fuel": [
-        1.2861,
-        1.1709,
-        1.091,
-        1.0188,
+        0.8857,
+        0.9525,
+        0.9071,
+        0.904,
+        0.9293,
+        1.0239,
+        0.9479,
         0.9902,
-        0.95,
-        0.9088,
-        0.9145,
-        0.887,
-        0.9203
-      ],
-      "energy_natural_gas": [
-        1.0519,
-        1.028,
-        1.0113,
-        0.9994,
-        0.9922,
-        0.9902,
-        0.9802,
-        0.9817,
-        0.9812,
-        0.9886
+        1.1284,
+        1.2039
       ]
     }
   },
@@ -141,28 +104,28 @@
     },
     "scale": {
       "energy_heating_fuel": [
-        1.088,
-        1.0547,
-        1.031,
-        1.0077,
-        0.9992,
-        0.9846,
-        0.9709,
-        0.9723,
-        0.9622,
-        0.9731
+        1.1213,
+        1.091,
+        1.0338,
+        1.0217,
+        1.0019,
+        0.9873,
+        0.983,
+        0.9721,
+        0.9563,
+        0.9582
       ],
       "energy_natural_gas": [
-        1.1205,
-        1.0762,
-        1.0423,
-        1.0089,
-        0.9943,
-        0.9746,
-        0.9489,
-        0.9518,
-        0.9372,
-        0.9577
+        1.1564,
+        1.1324,
+        1.0645,
+        1.0339,
+        0.9954,
+        0.9693,
+        0.9407,
+        0.9187,
+        0.903,
+        0.9028
       ]
     }
   },
@@ -196,55 +159,6 @@
         "price": 0.8981
       }
     }
-  },
-  {
-    "name": "same_km",
-    "label": {
-      "en": "A diesel car drives as much as a petrol one",
-      "fr": "Une voiture au gazole roule autant qu'une voiture à essence"
-    },
-    "source": {
-      "en": "B, table 4.3 for all households, not by tenth",
-      "fr": "B, tableau 4.3 pour l'ensemble des ménages, pas par dixième"
-    },
-    "scale": {
-      "energy_transport_fuel": [
-        1.3953,
-        1.3788,
-        1.3856,
-        1.3957,
-        1.3876,
-        1.3924,
-        1.3689,
-        1.3627,
-        1.3583,
-        1.324
-      ],
-      "energy_transport_diesel": [
-        0.8808,
-        0.8704,
-        0.8747,
-        0.8811,
-        0.8759,
-        0.879,
-        0.8642,
-        0.8603,
-        0.8574,
-        0.8358
-      ]
-    }
-  },
-  {
-    "name": "voucher_half_of_income",
-    "label": {
-      "en": "In a home with several tax households, the one with the electricity contract has half of the income",
-      "fr": "Dans un logement où vivent plusieurs foyers fiscaux, celui du contrat d'électricité a la moitié du revenu"
-    },
-    "source": {
-      "en": "assumption: no open file gives this value",
-      "fr": "hypothèse : aucun fichier ouvert ne donne cette valeur"
-    },
-    "data": "voucher_half_of_income.parquet"
   },
   {
     "name": "voucher_all_income",
@@ -285,8 +199,8 @@
   {
     "name": "voucher_other_ranks",
     "label": {
-      "en": "Homes do not have the same rank by declared and by disposable income: correlation of 0.9",
-      "fr": "Les ménages n'ont pas le même rang selon le revenu déclaré et selon le revenu disponible : corrélation de 0,9"
+      "en": "Households do not have the same rank by declared income and by living standard: strength of the link 0.67, a correlation of 0.9",
+      "fr": "Les ménages n'ont pas le même rang selon le revenu déclaré et selon le niveau de vie : force du lien 0,67, soit une corrélation de 0,9"
     },
     "source": {
       "en": "assumption: no open file gives this value",

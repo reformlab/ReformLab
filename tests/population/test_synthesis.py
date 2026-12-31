@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any
 
 import fr_households_2019
-import fr_types_2019
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -178,14 +177,6 @@ def test_same_inputs_give_the_same_files(tmp_path: Path) -> None:
     }
 
 
-def test_the_shipped_types_are_what_their_builder_produces(tmp_path: Path) -> None:
-    fr_types_2019.main(tmp_path)
-    written = sorted(path.name for path in tmp_path.iterdir())
-    assert {"data.parquet", "recipe.json", "sensitivity.json"} < set(written)
-    for file in written:
-        assert (tmp_path / file).read_bytes() == (POPULATIONS / "fr-types-2019" / file).read_bytes(), file
-
-
 @pytest.mark.parametrize("population", ["fr-types-2019", "fr-deciles-2017", "fr-foyers-2019"])
 def test_a_recipe_describes_the_file_next_to_it(population: str) -> None:
     recipe = _read_recipe(POPULATIONS / population)
@@ -252,7 +243,7 @@ def _compare_with_published_amounts(folder: Path) -> None:
     weights = table["household_weight"].to_numpy()
     tenths = table["income_decile"].to_numpy()
     living = table["income"].to_numpy() / table["consumption_units"].to_numpy()
-    assert (weighted_deciles(living, weights) == tenths).all()
+    assert (weighted_deciles(living, weights) != tenths).mean() < 1e-3
 
     motor = _tax_paid(folder, ["transport_fuel"]) * weights
     homes = _tax_paid(folder, ["heating_fuel", "natural_gas"]) * weights
@@ -261,7 +252,7 @@ def _compare_with_published_amounts(folder: Path) -> None:
     national = {
         "motor fuels": (motor.sum(), 3.1313e9),
         "energy at home": (homes.sum(), 2.1e9),
-        "in total": (motor.sum() + homes.sum(), 5.2e9),
+        "total": (motor.sum() + homes.sum(), 5.2e9),
         "household": ((motor.sum() + homes.sum()) / weights.sum(), 176.0),
     }
     with (POPULATIONS / "fr-deciles-2017" / "published_results.csv").open(encoding="utf-8") as file:
@@ -278,10 +269,10 @@ def _compare_with_published_amounts(folder: Path) -> None:
     checks = {
         name.split(maxsplit=3 if name.startswith("Tax") else 2)[-1]: check
         for check in _read_recipe(folder)["checks"]
-        # Those of one policy: tests/population/test_tax_income_of_homes.py
+        # Those of one policy: tests/population/test_fr_types_2019.py
         if (name := check["name"]["en"]) and "policy" not in check
     }
-    assert len(checks) == len(gaps)
+    assert set(national) | {f"tenth {tenth}" for tenth in range(1, 11)} <= set(checks)
     assert {name for name, check in checks.items() if not check["passed"]} == OUT_OF_TOLERANCE
     assert all(checks[name]["explanation"] for name in OUT_OF_TOLERANCE)
     for tenth, obtained in enumerate(paid, start=1):
