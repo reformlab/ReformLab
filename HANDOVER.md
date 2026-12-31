@@ -22,19 +22,19 @@ La taxe carbone fonctionne du choix de la politique jusqu'aux résultats, à l'�
 | 8 | Un écran clair pour une administration | Fait |
 | 8 bis | L'écran en français et en anglais, avec un bouton | Fait |
 | 9 | Une réforme fiscale hors environnement, pour valider la plateforme | Fait |
-| 10 | Chèque énergie, seul ou avec une taxe carbone | Accepté par le juge. Reste : deux barres au lieu d'une pour ce que les politiques remplacent (taxe et chèque actuels), dans le budget de l'État |
-| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur accepté, avec l'aide à un achat comme politique et qui la reçoit ; écran en cours |
-| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide et `fr-types-2019` refaite (200 000 ménages) acceptées. En cours : la France détaillée, script seulement. Reste : la fabriquer depuis l'écran |
+| 10 | Chèque énergie, seul ou avec une taxe carbone | Fait, avec une barre par loi remplacée dans le budget de l'État |
+| 10 bis | Un seul cadre de décision : options, barrières, préférences | Moteur fait, avec l'aide à un achat comme politique et qui la reçoit. En cours : l'écran, où l'ancienne case reste en attendant |
+| 10 ter | Fabriquer des ménages synthétiques à partir de tableaux agrégés | Chaîne, page d'aide et `fr-types-2019` refaite (200 000 ménages) : fait. En cours : la France détaillée, script seulement. Reste : la fabriquer depuis l'écran |
 | 10 quater | Plusieurs graphiques clairs pour un même résultat | Fait : sept vues, acceptées par le juge |
 | 10 quinquies | Serveur MCP, pour essayer beaucoup de combinaisons | Fait |
-| 11 | Aide à l'achat d'une voiture | Acceptée par le juge ; attend le 10 bis pour être intégrée |
+| 11 | Aide à l'achat d'une voiture | Acceptée par le juge, puis recalculée sur la nouvelle population : 143 M€ par an pour l'État au lieu de 122, pour 3 000 € sous le plafond. À relire, puis à intégrer |
 | 11 bis | Malus automobile | Bloqué : le service de l'Agence européenne pour l'environnement était en panne les 30 et 31 décembre 2026. À réessayer |
-| 12 | Aide au chauffage. L'État ne paie plus les pompes à chaleur par MaPrimeRénov' depuis le 10 décembre 2026 : les certificats des fournisseurs d'énergie les remplacent | Juge écrit, calcul en cours |
+| 12 | Aide au chauffage. L'État ne paie plus les pompes à chaleur par MaPrimeRénov' depuis le 10 décembre 2026 : les certificats des fournisseurs d'énergie les remplacent | Conçu (`design/lot-12.md`), pas codé. Dans l'essai, trois contrôles sur cinq échouent, dont le nombre de pompes, 57 % trop bas. À refaire sur la France détaillée avant de l'ouvrir. Brouillon : branche `claude/wip-lot-12` |
 | 13 | Une population avec personnes, familles et foyers fiscaux | Table des familles refusée au premier tour pour un chiffre de l'INSEE mal lu (la table est saine), en correction ; sa publication est à décider par Lucas |
 | 14 | Prestations familiales | Juge et tolérances fixés avant le calcul (`design/lot-13.md`), à coder après le 13 |
 | 15 | Aides au logement | Étudié (`design/lot-15.md`) : à tenter quand la population a tous les ménages, le statut du logement et assez de ménages pauvres |
 | 16 | RSA, puis prime d'activité | Étudié (`design/lot-15.md`) : les données ouvertes ne suffisent pas pour un total. À la place, le lot 17 |
-| 17 | Familles types : l'utilisateur décrit une famille et lit ses droits avant et après une réforme, pour toutes les prestations d'OpenFisca. Aucune population à fabriquer | À concevoir, puis à coder |
+| 17 | Familles types : l'utilisateur décrit une famille et lit ses droits avant et après une réforme, pour toutes les prestations d'OpenFisca. Aucune population à fabriquer | Conçu (`design/lot-17.md`), en cours : le calcul, puis l'écran |
 
 Un lot à la fois, dans cet ordre. Un lot marqué « Fait » l'est quand cette ligne est dans `master`.
 
@@ -218,7 +218,7 @@ But donné par Lucas le 30 décembre 2026 : l'outil ne dépend pas des données 
 
 - **Table d'un utilisateur.** Le bouton « Upload » envoie le fichier au serveur, qui le garde ou dit quoi corriger, ligne par ligne. Colonnes, unités et refus sont dans `population/table.py` ; la page publique `your-own-table.mdx` les explique. Rien n'est converti. Preuve : `tests/acceptance/test_own_table.py`.
 - **Une recette par population** (`recipe.json`) : empreinte et date de chaque source, étapes, hypothèses, comparaison avec des chiffres publiés, ratés compris. L'écran la montre et le manifeste en copie les hypothèses et l'empreinte.
-- **Deux populations nouvelles**, faites par des scripts (`examples/populations/`) avec les méthodes de `population/synthesis.py` : `fr-types-2019`, 1 680 types tirés de tableaux publiés, dans le dépôt ; `fr-households-2019`, 485 602 lignes tirées de l'enquête mobilité et du recensement, hors du dépôt. Total payé à 8 % sous l'estimation officielle. **Hors tolérance** : le logement (-10,2 %) et les dixièmes 9 et 10 (-18 à -25 %), non expliqués en entier.
+- **Deux populations nouvelles**, faites par des scripts (`examples/populations/`) avec les méthodes de `population/synthesis.py` : `fr-types-2019`, tirée de tableaux publiés, dans le dépôt (1 680 types au lot 6, 200 000 ménages depuis le lot 10 ter) ; `fr-households-2019`, 485 602 lignes tirées de l'enquête mobilité et du recensement, hors du dépôt. Total payé à 8 % sous l'estimation officielle. **Hors tolérance** : le logement (-10,2 %) et les dixièmes 9 et 10 (-18 à -25 %), non expliqués en entier.
 - **Fourchette** : `sensitivity.json`, écrit par les mêmes scripts. Un facteur s'applique à tous ou par dixième.
 - **Logements ramenés à 2019** : le recensement lu décrit 2021 à 2025, et le fioul reculait vite. Un facteur par énergie de chauffage, tiré du SDES, corrige le nombre de logements avant de les répartir.
 - **Résultats complets ou groupés** : `keep` et `group_by`, à l'écran, en Python et par l'API. Les effets se lisent par dixième ou par une colonne de la population. Preuve : `tests/acceptance/test_groups.py`. Pour 485 602 ménages et 10 ans : 100 à 120 Mo si on garde tout, moins de 0,2 Mo par groupes, 5 à 9 secondes dans les deux cas. La fourchette de cette simulation prend jusqu'à 35 secondes ; le serveur répond aux autres pendant ce temps.
@@ -338,7 +338,7 @@ Code, dans cet ordre :
 Choix faits en l'absence de Lucas, à revoir s'il le souhaite :
 
 - La population faite de tableaux seuls remplace `fr-types-2019` dans le dépôt : aucune ligne n'y vient d'une enquête, comme aujourd'hui.
-- Le lien de 0,2 change des résultats publiés : la taxe carbone du premier dixième passe d'environ 102 à 92 € par ménage, celle du dernier de 197 à 211 €. « Budget de famille 2017 » montre que ce lien existe. Le changement a sa propre demande, avec les chiffres avant et après.
+- Le lien de 0,2 change des résultats publiés : la taxe carbone du premier dixième passe de 101 à 91 € par ménage, celle du dernier de 194 à 207 €. Il se règle dans `inputs/description.yaml`. « Budget de famille 2017 » montre que ce lien existe. Le coût des chèques d'aujourd'hui passe de 765 à 755 M€.
 
 **Fini quand** : une nouvelle population se fait avec une description et des tableaux, sans nouveau code de méthode ; les tableaux donnés sont retrouvés, les règles de cohérence sont vérifiées ménage par ménage, et la recette dit ce qui est observé, estimé ou supposé ; un contrôle lance régulièrement les chaînes et signale une source qui a changé.
 
@@ -370,7 +370,7 @@ Brancher un assistant sur l'outil : lister les populations et les politiques, la
 
 - Statique : consommation et revenus de l'année de la population pour toutes les années simulées, sauf la variante « réaction des ménages ».
 - La fourchette montre l'effet de données différentes, une à la fois. Ce n'est pas un intervalle de confiance.
-- `fr-deciles-2017` a dix ménages moyens : aucune différence à l'intérieur d'un dixième, donc pas de gagnants et de perdants au sein d'un même dixième. Les populations de 2019 en montrent, mais tous les ménages d'un dixième y ont le même niveau de vie.
+- `fr-deciles-2017` a dix ménages moyens : aucune différence à l'intérieur d'un dixième, donc pas de gagnants et de perdants au sein d'un même dixième. Les populations de 2019 en montrent.
 - Hors TVA.
 - Réforme de l'impôt : revenus de 2019, sans crédits d'impôt, par foyer fiscal et non par ménage.
 - Une population qui décrit des personnes et des familles, et non une ligne par ménage, ne calcule que la loi en vigueur.

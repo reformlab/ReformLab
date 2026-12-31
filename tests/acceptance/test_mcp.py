@@ -44,9 +44,10 @@ def test_the_figures_are_those_of_the_screen_and_both_see_the_same_runs(api: Tes
     budgets = [effects["budget"][0], min(variants["budget"]), max(variants["budget"])]
     poorest = [effects["mean_effect"][1], min(variants["mean_effect_d1"]), max(variants["mean_effect_d1"])]
     assert row["budget"] == [round(value / 1e6) for value in budgets]
-    assert row["effects"]["1"] == [round(value) for value in poorest]
+    assert row["effects"]["1"] == [float(f"{value:.3g}") for value in poorest]
+    means = zip(heating["heating"], heating["mean_effect"], strict=True)
     assert {name: group["mean_effect"] for name, group in ours["groups"]["results"].items()} == {
-        name: round(value) for name, value in zip(heating["heating"], heating["mean_effect"], strict=True)
+        name: float(f"{value:.3g}") for name, value in means
     }
 
     assert {run, row["run_id"]} == {one["run_id"] for one in ask("list_runs")["runs"]}
@@ -121,28 +122,28 @@ def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None
     nothing, _, _, both = ask("simulate", **study, vary=aids)["runs"]
     assert nothing["aid_cost"] == [0, 0, 0] == nothing["budget"]
 
-    # 0.192 % and 0.433 % of 16.3 million houses take one each year without the aid. All of them receive it
+    # 0.192 % and 0.433 % of 16.5 million houses take one each year without the aid. All of them receive it
     houses, options = both["choices"]["solar_panels"]["choosing"], both["choices"]["solar_panels"]["options"]
-    assert houses == pytest.approx(16.3e6, rel=0.01)
+    assert houses == pytest.approx(16.54e6, rel=0.001)
     assert (options["small"]["before"], options["large"]["before"]) == (0.192, 0.433)
     assert both["aid_windfall"] == [round(houses * 0.00625 * 1000 / 1e6)] * 3
     more, *ends = (sum(options[size]["more"][i] for size in ("small", "large")) for i in range(3))
     assert more == pytest.approx(houses * 0.00625 * 0.046, rel=0.02)  # 4.6 % more, for 7.2 % of the price
     assert both["aid_cost"] == [round(houses * 0.00625 / 1e3 + n / 1e3) for n in (more, *ends)]
     assert both["budget"] == [-both["aid_cost"][i] for i in (0, 2, 1)]
-    # What one more costs the State: 107 M EUR for 4,724 installations
+    # What one more costs the State: 108 M EUR for 4,793 installations
     aid = both["aid"]["solar_panels"]
     assert aid["more"] == aid["more_so_far"] == pytest.approx([more, *ends], abs=2)
-    assert aid["state"]["cost"] == both["aid_cost"] == [107, 104, 111]
-    assert aid["state"]["cost_per_more"] == [22561, 11875, 43928]
+    assert aid["state"]["cost"] == both["aid_cost"] == [108, 106, 113]
+    assert aid["state"]["cost_per_more"] == [22566, 11878, 43939]
     assert sum(both["aid_share_by_tenth"]["state"]) == pytest.approx(100, abs=0.1)
 
     read = ask("read_run", run_id=both["run_id"], group_by=["dwelling"])
     # Only those who live in a house can install some, and they pay much more than the aid: no gain of income
     received = read["aid_received"]["state"]
     assert received["house"]["share_pct"] == 100 and received["flat"]["households"] == 0
-    assert received["house"]["million_eur"] == received["house"]["change_million_eur"] == 107
-    assert received["house"]["households"] == pytest.approx(106_600, abs=50)
+    assert received["house"]["million_eur"] == received["house"]["change_million_eur"] == 108
+    assert received["house"]["households"] == pytest.approx(108_158, abs=50)
     assert read["groups"]["results"]["house"]["winners_pct"] == 0
     (policy,) = read["policies"]
     assert policy["parameters"]["changes"] == {"small_aid": 1000, "large_aid": 1000}
