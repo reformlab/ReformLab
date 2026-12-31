@@ -133,7 +133,7 @@ def compute_effects(
             "official_cost": _official_cost(metadata, -balance[rows[0]["year"]]),
             "energy_voucher": _about_vouchers(about) if "entitled" in rows[0] else None,
         },
-        warnings=_not_by(about, columns) if "entitled" in rows[0] else [],
+        warnings=_not_by(about, body.group_by) if "entitled" in rows[0] else [],
     )
 
 

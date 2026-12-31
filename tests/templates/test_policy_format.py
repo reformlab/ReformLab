@@ -120,15 +120,22 @@ def test_a_wrong_value_names_its_field(policy_type: str, data: dict[str, Any], f
 
 @pytest.mark.parametrize("name", EXAMPLES)
 def test_a_wrong_form_is_refused_with_an_example_of_the_same_field(name: str) -> None:
-    policy_type = "tax_benefit" if name == "changes" else "carbon_tax"
     with pytest.raises(PolicyError) as error:
-        policy_from_dict({name: 0.1}, policy_type)
+        policy_from_dict({name: 0.1}, "carbon_tax")
     assert EXAMPLES[name] in error.value.fix.en
 
-    policy = policy_from_dict({name: json.loads(EXAMPLES[name])}, policy_type)
-    if isinstance(policy, CarbonTaxParameters):
-        others: dict[str, Any] = {"rate_schedule": {2026: 44.6}, "covered_categories": ("transport_fuel",)}
-        others["redistribution_type"] = "progressive_dividend" if name == "income_weights" else ""
-        others.pop(name, None)
-        home = {"household_id": [0], "income": [3e4], "energy_transport_fuel": [1e3]}
-        simulate_household_carbon_tax(pa.table(home), replace(policy, **others), 2026)
+    policy = policy_from_dict({name: json.loads(EXAMPLES[name])}, "carbon_tax")
+    assert isinstance(policy, CarbonTaxParameters)
+    others: dict[str, Any] = {"rate_schedule": {2026: 44.6}, "covered_categories": ("transport_fuel",)}
+    others["redistribution_type"] = "progressive_dividend" if name == "income_weights" else ""
+    others.pop(name, None)
+    home = {"household_id": [0], "income": [3e4], "energy_transport_fuel": [1e3]}
+    simulate_household_carbon_tax(pa.table(home), replace(policy, **others), 2026)
+
+
+@pytest.mark.parametrize("policy_type", ["tax_benefit", "energy_voucher"])
+def test_changes_without_names_are_refused_with_an_example_of_this_policy(policy_type: str) -> None:
+    with pytest.raises(PolicyError) as error:
+        policy_from_dict({"changes": 0.1}, policy_type)
+    example = json.loads(error.value.fix.en.removeprefix("Write it as "))
+    assert policy_from_dict({"changes": example}, policy_type).changes == example  # type: ignore[attr-defined]
