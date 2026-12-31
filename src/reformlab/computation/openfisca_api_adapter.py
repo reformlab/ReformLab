@@ -32,6 +32,7 @@ import pyarrow.compute as pc
 
 from reformlab.computation.example_families import Family, Varied, compare
 from reformlab.computation.exceptions import ApiMappingError, EngineNotInstalledError
+from reformlab.computation.openfisca_corrections import corrected
 from reformlab.computation.tax_households import (
     as_openfisca_reads_it,
     assumptions,
@@ -289,7 +290,8 @@ class OpenFiscaApiAdapter:
                 package = importlib.import_module(self._country_package)
             except ImportError as exc:
                 raise EngineNotInstalledError(self._country_package) from exc
-            self._loaded_system = package.CountryTaxBenefitSystem()
+            system = package.CountryTaxBenefitSystem()
+            self._loaded_system = corrected(system) if self._country_package == "openfisca_france" else system
         return self._loaded_system
 
     def _check_outputs(self, system: Any) -> None:
