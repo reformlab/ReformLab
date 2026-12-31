@@ -148,6 +148,12 @@ def test_two_columns_are_crossed_and_each_says_the_same_as_alone() -> None:
         assert mean == pytest.approx(group["mean_effect"], abs=1)
 
 
+def test_a_run_says_which_columns_can_group_it() -> None:
+    run = ask("simulate", **_STUDY)["runs"][0]["run_id"]
+    answer = ask("read_run", run_id=run, group_by="region")
+    assert "cannot be grouped by region, only by decile, " in answer and "heating" in answer
+
+
 def test_the_range_is_computed_once(monkeypatch: pytest.MonkeyPatch) -> None:
     run = ask("simulate", **_STUDY)["runs"][0]
     monkeypatch.setattr("reformlab.templates.sensitivity.household_sensitivity", None)
@@ -218,7 +224,8 @@ def test_a_mistake_is_refused_with_its_reason_before_anything_runs() -> None:
         "61 combinations are too many": {"vary": too_many},
         "There is no parameter with this name": {"policies": [misspelt]},
         "`vary` cannot try 'taxe.rate_schedule'": {"vary": {"taxe.rate_schedule": [1]}},
-        "There is no population called": {"population": "fr-2050"},
+        "library (fr-deciles-2017, ": {"population": "fr-2050"},
+        "2017' (fr-deciles-2017), or run without": {"investment_decisions": True},
         "The table cannot be saved": {"save_table": "../../table"},
         "It has no argument 'compared_with'": {"compared_with": "none"},
         "start_year: Input should be a valid integer": {"start_year": "soon"},

@@ -119,17 +119,12 @@ class TaxBenefitParameters(PolicyParameters, policy_type="tax_benefit"):
     source: str = ""
 
     def __post_init__(self) -> None:
-        for name in ("rate_schedule", "exemptions", "thresholds", "covered_categories"):
-            if getattr(self, name):  # it would be left out without a word
-                raise PolicyError(
-                    Text(
-                        f"A reform of the income tax has no {name}",
-                        f"Une réforme de l'impôt sur le revenu n'a pas de {name}",
-                    ),
-                    Text("Its new values are in changes, by name", "Ses nouvelles valeurs sont dans changes"),
-                    Text("Give changes instead", "Donnez plutôt changes"),
-                    invalid_fields=(f"policy.{name}",),
-                )
+        _refuse_unread(
+            self,
+            ("rate_schedule", "exemptions", "thresholds", "covered_categories"),
+            Text("A reform of the income tax", "Une réforme de l'impôt sur le revenu"),
+            Text("Give the new values in changes, by name", "Donnez les nouvelles valeurs dans changes"),
+        )
         check_changes(self.changes, self.can_change, WHY_NO_OTHER)
 
 
@@ -137,10 +132,11 @@ class TaxBenefitParameters(PolicyParameters, policy_type="tax_benefit"):
 class EnergyVoucherParameters(PolicyParameters, policy_type="energy_voucher"):
     """A voucher for homes with a low income. By default, the French scale since 2025 (chèque énergie).
 
-    ``rate_schedule`` multiplies the amounts in each year, from 0, no voucher, to 10: 1 keeps those of the
-    scale. Every simulated year needs a number. ``changes`` gives other ceilings and amounts, by name. A
-    ceiling is an income under which a household is entitled to the amounts, divided by its consumption units:
-    1 for the first person, 0.5 for the second, 0.3 for each other one.
+    ``rate_schedule``: for each simulated year, the number that multiplies the amounts, from 0, no voucher, to
+    10. 1 keeps those of the scale.
+    ``changes``: other ceilings and amounts by name, such as {"ceiling_4": 12000}. The law keeps the others. A
+    ceiling is an income divided by consumption units: 1 for the first person, 0.5 for the second, 0.3 for
+    each other one. A household under it is entitled to the amounts.
     """
 
     can_change: ClassVar[tuple[Parameter, ...]] = VOUCHER_PARAMETERS

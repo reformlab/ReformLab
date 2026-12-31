@@ -62,8 +62,11 @@ TAKE_UP = Text(
     "632 millions d'euros : environ 3,9 millions sans l'outre-mer, selon notre calcul. En 2026, il en a "
     "envoyé 4,5 millions avant toute demande, pour 682 millions d'euros.",
 )
-# The name of fr-types-2019, advised by the refusals
-POPULATION = Text("French households in 1,680 types, 2019", "Ménages français en 1\u00a0680 types, 2019")
+# Advised by the refusals. Its id is for those who have no screen
+POPULATION = Text(
+    "'French households in 1,680 types, 2019' (fr-types-2019)",
+    "« Ménages français en 1\u00a0680 types, 2019 » (fr-types-2019)",
+)
 TAKE_UP_SOURCE = (
     "Sénat, rapport général n° 156 (2026-2027), tome III, annexe 11, volume 1, "
     "https://www.senat.fr/rap/l26-156-311-1/l26-156-311-1_mono.html"
@@ -209,9 +212,9 @@ def simulate_energy_voucher(
                 "habitants",
             ),
             Text(
-                f"Choose the population '{POPULATION.en}', or your own table of households with the columns "
+                f"Choose the population {POPULATION.en}, or your own table of households with the columns "
                 "tax_income and tax_units",
-                f"Choisissez la population « {POPULATION.fr} », ou votre propre tableau de ménages avec les "
+                f"Choisissez la population {POPULATION.fr}, ou votre propre tableau de ménages avec les "
                 "colonnes tax_income et tax_units",
             ),
         )

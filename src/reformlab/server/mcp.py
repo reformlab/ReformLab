@@ -29,6 +29,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from reformlab import __version__
 from reformlab.interfaces.api import ScenarioConfig, resolve_policy
 from reformlab.investment import load_decisions, read_decision, values_of
 from reformlab.investment.run import INVESTMENT_DECISIONS
@@ -39,6 +40,7 @@ from reformlab.server.dependencies import (
     result_of,
 )
 from reformlab.server.models import (
+    GroupBy,
     MemoryCheckRequest,
     PopulationLibraryItem,
     PortfolioPolicyRequest,
@@ -94,6 +96,7 @@ class _Server(MCPServer[Any]):
 
 mcp = _Server(
     "reformlab",
+    version=__version__,
     log_level="WARNING",
     instructions=(
         "ReformLab simulates what a public policy changes for French households and for the State, on public "
@@ -211,12 +214,12 @@ async def simulate(
     ] = {},  # noqa: B006
     title: Annotated[str, Field(description="What is tried, for the list of runs on screen")] = "Assistant",
     group_by: Annotated[
-        str | list[str],
+        GroupBy,
         Field(
             description=f"{_GROUP_BY}. Above 500,000 rows in all, a run keeps nothing else for read_run than "
             "these columns and the tenths"
         ),
-    ] = DECILE,
+    ] = [DECILE],  # noqa: B006
     tenths: Annotated[
         list[Annotated[int, Field(ge=1, le=10)]],
         Field(description="Tenths shown, 1 has the lowest incomes"),
@@ -243,7 +246,6 @@ async def simulate(
     The range changes the same input in every combination: two ranges can overlap when one combination is
     better than the other whatever the input. After five minutes, the rest is in `not_tried`: call again.
     """
-    columns = _columns(group_by)
     found = get_population_library().find(population)
     last = start_year if end_year is None else end_year
     years = range(start_year, last + 1)
@@ -261,7 +263,7 @@ async def simulate(
                 compare_with=compare_with,
                 investment_decisions=investment_decisions,
                 keep="households" if rows <= MAX_ROWS_KEPT else "groups",
-                group_by=[column for column in columns if column != DECILE],
+                group_by=[column for column in group_by if column != DECILE],
             ),
         )
         for tried, kept in combinations
@@ -279,7 +281,7 @@ async def simulate(
         if runs and anyio.current_time() > end:
             break
         try:
-            run = await anyio.to_thread.run_sync(_run, request, columns, limiter=_ONE_BY_ONE)
+            run = await anyio.to_thread.run_sync(_run, request, group_by, limiter=_ONE_BY_ONE)
         except Refusal as exc:
             if len(asked) == 1:
                 raise
@@ -291,7 +293,7 @@ async def simulate(
             row["effects"] = {
                 name: group["mean_effect"]
                 for name, group in groups.items()
-                if columns[0] != DECILE or int(name.partition(",")[0]) in tenths
+                if group_by[0] != DECILE or int(name.partition(",")[0]) in tenths
             }
             if investment_decisions:
                 row["equipment"] = equipment(run.id, last)
@@ -314,7 +316,7 @@ async def simulate(
 @_tool("Read a run")
 async def read_run(
     run_id: str,
-    group_by: Annotated[str | list[str], Field(description=_GROUP_BY)] = DECILE,
+    group_by: Annotated[GroupBy, Field(description=_GROUP_BY)] = [DECILE],  # noqa: B006
     year: Annotated[int | None, Field(description="Year of the groups, the last one by default")] = None,
 ) -> Answer:
     """Read the results of a run, made here or on the screen: totals of each year, and groups of one year.
@@ -325,8 +327,7 @@ async def read_run(
     lose more than one cent a year. `entitled`: those who have a right to an energy voucher. `equipment` is in
     % of cars and of homes, and its `effect` in points. A figure is [result, lowest, highest].
     """
-    columns = _columns(group_by)
-    run = await anyio.to_thread.run_sync(read, run_id, columns, limiter=_ONE_BY_ONE)
+    run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
     first, last = run.about["years"]
     year = last if year is None else year
     if not first <= year <= last:
@@ -335,7 +336,7 @@ async def read_run(
     return {
         **run.about,
         f"all_{run.about['unit']}": {one: run.shown(one)[0] for one in range(first, last + 1)},
-        "groups": {"year": year, "by": columns, "results": run.shown(year)[1]},
+        "groups": {"year": year, "by": group_by, "results": run.shown(year)[1]},
         **({"equipment": equipment(run_id, year)} if run.about["investment_decisions"] else {}),
         "limits": run.limits,
     }
@@ -422,10 +423,6 @@ def _combinations(policies: list[Policy], vary: dict[str, list[Any]]) -> list[tu
     return combinations
 
 
-def _columns(group_by: str | list[str]) -> list[str]:
-    return [group_by] if isinstance(group_by, str) else [*dict.fromkeys(group_by)] or [DECILE]
-
-
 def _policy(policy: Policy, years: range) -> PortfolioPolicyRequest:
     """Read a policy as the server and Python do, and write it as the screen sends it."""
     scenario = ScenarioConfig(
@@ -461,8 +458,8 @@ def _write_table(path: Path, rows: list[Answer]) -> None:
         writer.writerows(rows)
 
 
-def _run(request: RunRequest, columns: list[str]) -> Reading:
-    return read(simulate_and_save(request, get_result_cache(), get_result_store()).run_id, columns)
+def _run(request: RunRequest, group_by: list[str]) -> Reading:
+    return read(simulate_and_save(request, get_result_cache(), get_result_store()).run_id, group_by)
 
 
 def main() -> None:

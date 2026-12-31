@@ -140,6 +140,7 @@ export interface InvestmentResponse {
     current_law: number[];
     lowest: number[];
     highest: number[];
+    effect: number[];
     effect_lowest: number[];
     effect_highest: number[];
   } & Record<`policies_d${number}` | `current_law_d${number}`, number[]>;

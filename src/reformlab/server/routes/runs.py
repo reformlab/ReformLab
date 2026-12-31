@@ -278,8 +278,8 @@ def _investment_run(
         return Refusal(what, why, fix)
 
     fix = Text(
-        f"Choose the population '{BEST_DOCUMENTED.en}', or run without these purchases",
-        f"Choisissez la population « {BEST_DOCUMENTED.fr} », ou simulez sans ces achats",
+        f"Choose the population {BEST_DOCUMENTED.en}, or run without these purchases",
+        f"Choisissez la population {BEST_DOCUMENTED.fr}, ou simulez sans ces achats",
     )
     if population_path is None:
         raise refused(Text("No population was chosen", "Aucune population n'a été choisie"), fix)
