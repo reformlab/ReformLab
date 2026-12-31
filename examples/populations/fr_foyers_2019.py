@@ -617,8 +617,8 @@ ASSUMPTIONS = [
             "D, cases 7EA, 7EC et 7EF, et O pour 61, 153 et 183 €",
         ),
         assumption=Text(
-            "The same for every child, whatever their age.", "La même pour chaque enfant, quel que soit son "
-            "âge."
+            "The same for every child, whatever their age.",
+            "La même pour chaque enfant, quel que soit son âge.",
         ),
     ),
     Assumption(
@@ -882,9 +882,7 @@ def recipe_of(table: pa.Table, folder: Path) -> Recipe:
                 [Figure(Text("lines", "lignes"), table.num_rows)],
             ),
             Step(
-                Text(
-                    "Make the population again for the range", "Nouvelles constructions pour la fourchette"
-                ),
+                Text("Make the population again for the range", "Nouvelles constructions pour la fourchette"),
                 Text(
                     "The same steps with another assumption: sensitivity.json says which one.",
                     "Les mêmes étapes avec une autre hypothèse : sensitivity.json dit laquelle.",

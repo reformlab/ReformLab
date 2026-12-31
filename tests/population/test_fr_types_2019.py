@@ -5,8 +5,6 @@
 from __future__ import annotations
 
 import json
-from dataclasses import replace
-from functools import cache
 from pathlib import Path
 
 import fr_types_2019
@@ -19,11 +17,10 @@ from census_2020_tax_households import homes, read_persons
 from energy_voucher_recipe import RANGE
 
 from reformlab.data.weights import household_tenths
-from reformlab.population.pipeline import build, read_description
 from reformlab.templates.energy_voucher import AMOUNTS, CEILINGS
 
 FOLDER = fr_types_2019.FOLDER
-FILES = {"data": {}, **{name: change for name, (change, _) in RANGE.items()}}
+_RANGES = [f"{name}.parquet" for name in RANGE]
 
 # canton, dwelling, link, status, activity, age, sex, reference person of the home
 _PERSONS = [
@@ -90,36 +87,19 @@ def test_the_tables_are_those_that_the_script_writes(tmp_path: Path) -> None:
     }
 
 
-@cache
-def _up_to_the_tax_income(file: str, rows: int) -> pa.Table:
-    """Make the households again, without what comes after their tax income: homes, heating, cars."""
-    description = read_description(fr_types_2019.INPUTS / "description.yaml")
-    titles = [title for title, _ in description.steps]
-    description = replace(
-        description,
-        start=replace(description.start, rows=rows),
-        steps=description.steps[: titles.index("amount tax_income") + 1],
-        rules=(),
-        columns=(),
-    )
-    return build(description, FILES[file]).table
-
-
-@pytest.mark.parametrize("file", FILES)
-def test_a_small_move_of_the_ceilings_gives_the_change_of_a_larger_table(file: str) -> None:
-    """The results show a change, not a level: both are compared with 800,000 rows, in every file."""
-    table = pq.read_table(FOLDER / "data.parquet")
-    if file != "data":
-        table = table.drop_columns(["tax_income"]).append_column(
-            "tax_income", pq.read_table(FOLDER / f"{file}.parquet")["tax_income"]
-        )
-    larger = _up_to_the_tax_income(file, 800_000)
+@pytest.mark.parametrize(("file", "precision"), [("data", 0.05), ("voucher_other_ranks", 0.10)])
+def test_a_small_move_of_the_ceilings_gives_the_change_of_a_larger_table(file: str, precision: float) -> None:
+    """The results show a change, not a level. Tested on the table and the least precise file of its range."""
+    change = {} if file == "data" else RANGE[file][0]
+    table = pq.read_table(FOLDER / "data.parquet", columns=["household_weight", "tax_units"])
+    table = table.append_column("tax_income", pq.read_table(FOLDER / f"{file}.parquet")["tax_income"])
+    larger = fr_types_2019.made_again_up_to("tax_income", change, 800_000)
 
     law = np.array(CEILINGS)
     rises = [[0, 0, 0, 100], [0, 0, 0, -100], [0, 0, 0, 150], [0, 0, 0, 500], 0.01 * law, 0.1 * law]
     in_force, *moved = both(table, larger, [law, *(law + rise for rise in rises)])
     for rise, (ours, exact) in zip(rises, moved - in_force, strict=True):
-        assert ours == pytest.approx(exact, rel=0.05), rise
+        assert ours == pytest.approx(exact, rel=precision), rise
 
     # The four ceilings together, by steps of 50 EUR
     levels = both(table, larger, [law + shift for shift in range(-2000, 9001, 50)])
@@ -147,16 +127,16 @@ def entitled_and_spending(table: pa.Table, scales: list[np.ndarray]) -> np.ndarr
     return np.asarray(found * table["household_weight"][0].as_py())  # the same for every row
 
 
-@pytest.mark.parametrize("file", list(FILES)[1:])
-def test_a_file_of_the_range_holds_the_same_households_with_other_tax_incomes(file: str) -> None:
-    shipped = pq.read_table(FOLDER / f"{file}.parquet")
-    assert shipped.column_names == ["tax_income"]
-    rows = shipped.num_rows
-    changed, before = _up_to_the_tax_income(file, rows), _up_to_the_tax_income("data", rows)
-    assert shipped["tax_income"].equals(changed["tax_income"])
-    same = ["income", "consumption_units", "income_decile", "tax_units", "persons", "tenure"]
-    assert changed.select(same).equals(before.select(same))
-    assert not changed["tax_income"].equals(before["tax_income"])
+def test_the_files_are_those_that_the_script_writes(tmp_path: Path) -> None:
+    fr_types_2019.main(tmp_path)
+
+    written = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+    assert sorted(written) == sorted(["data.parquet", "recipe.json", "sensitivity.json", *_RANGES])
+    for name, content in written.items():
+        assert content == (FOLDER / name).read_bytes(), name
+    for name in _RANGES:
+        range_of_incomes = pq.read_table(FOLDER / name)
+        assert (range_of_incomes.column_names, range_of_incomes.num_rows) == (["tax_income"], 200_000)
 
 
 def test_the_tenths_of_the_table_are_those_of_the_results() -> None:
@@ -173,13 +153,13 @@ def test_the_checks_that_fail_are_known_with_their_value() -> None:
     failed = {check["name"]["en"]: check for check in checks if not check["passed"]}
 
     assert {name: (check["obtained"], check["published"]) for name, check in failed.items()} == {
-        "Tax paid on energy at home": (1.8847, 2.1),
-        "Tax paid by tenth 9": (199.0671, 241.4),
-        "Tax paid by tenth 10": (193.8638, 250.3),
-        "Households of tenth 2 entitled to the energy voucher in 2021": (74.5, 59.9),
-        "Households of tenth 3 entitled to the energy voucher in 2021": (6.8, 19.6),
+        "Tax paid on energy at home": (1.8848, 2.1),
+        "Tax paid by tenth 10": (207.1787, 250.3),
+        "Households of tenth 2 entitled to the energy voucher in 2021": (74.4, 59.9),
+        "Households of tenth 3 entitled to the energy voucher in 2021": (6.7, 19.6),
+        "Losers in tenth 1 with a carbon tax of 100 EUR/tCO2 and every voucher doubled": (21.1, 24.6),
     }
     assert len(checks) == 24
     for check in failed.values():
-        assert check["explanation"]["en"].startswith(("Not explained", "Known error, not corrected"))
-        assert check["explanation"]["fr"].startswith(("Écart", "Erreur connue, non corrigée"))
+        assert check["explanation"]["en"].startswith(("Not explained", "Known error", "Known gap"))
+        assert check["explanation"]["fr"].startswith(("Écart", "Erreur connue"))

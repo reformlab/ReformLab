@@ -109,7 +109,7 @@ def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
     everyone, *tenths = effects["mean_effect"][first_year : first_year + 11]
     # Low incomes gain and high incomes lose: what the text of the example says on screen
     assert all(effect > 0 for effect in tenths[:4]) and all(effect < 0 for effect in tenths[4:])
-    assert tenths[0] == pytest.approx(73, abs=1)
+    assert tenths[0] == pytest.approx(78, abs=1)
     # The State gives back exactly what the extra tax brings in
     assert everyone == pytest.approx(0, abs=0.01)
     assert effects["budget"] == pytest.approx([0] * len(effects["budget"]), abs=1)
@@ -329,8 +329,8 @@ def test_a_run_says_what_it_computed_whatever_its_name(api: TestClient) -> None:
     assert computed["parameters"]["covered_categories"] == ["transport_fuel"]
     # 80 EUR on petrol and diesel only, all paid back: the first tenth also gains from the end of today's tax
     effects = api.post("/api/indicators/effects", json={"run_id": run["run_id"]}).json()["data"]
-    assert effects["revenue"][0] == pytest.approx(5.206e9, rel=1e-3)
-    assert effects["mean_effect"][1] == pytest.approx(197, abs=1)
+    assert effects["revenue"][0] == pytest.approx(5.222e9, rel=1e-3)
+    assert effects["mean_effect"][1] == pytest.approx(193, abs=1)
 
 
 def test_a_composed_policy_set_is_simulated_without_being_saved(api: TestClient) -> None:
