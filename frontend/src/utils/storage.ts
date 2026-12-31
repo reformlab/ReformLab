@@ -2,16 +2,18 @@
 // Copyright 2026 Lucas Vivier
 /**
  * What the browser remembers: the language, the scenario in progress, the last step open and the scenarios saved. Each
- * tab has its own scenario in progress. The copy in `localStorage`, of the last one that changed, is for the next tab.
+ * tab has its own scenario in progress, and its own example families. The copy in `localStorage`, of the last one that changed, is for the next tab.
  */
 
 import type { Language } from "@/language";
-import { isStage, type Scenario, type StageKey } from "@/types/workspace";
+import { isPage, type PageKey, type Scenario } from "@/types/workspace";
+import type { Study } from "./families";
 
 export const SCENARIO_KEY = "reformlab-scenario";
 export const SAVED_SCENARIOS_KEY = "reformlab-scenarios";
 export const STAGE_KEY = "reformlab-stage";
 const LANGUAGE_KEY = "reformlab-language";
+const FAMILIES_KEY = "reformlab-families";
 
 function read<T>(key: string, storage = localStorage): T | null {
   try {
@@ -55,8 +57,11 @@ export const isKeptForNextTab = (scenario: Scenario): boolean => JSON.stringify(
 export const loadSavedScenarios = () => (read<Scenario[]>(SAVED_SCENARIOS_KEY) ?? []).filter((scenario) => !isOld(scenario));
 export const storeSavedScenarios = (scenarios: Scenario[]) => write(SAVED_SCENARIOS_KEY, scenarios);
 
-export function loadStage(): StageKey | null {
+export function loadStage(): PageKey | null {
   const stage = read<string>(STAGE_KEY);
-  return stage && isStage(stage) ? stage : null;
+  return stage && isPage(stage) ? stage : null;
 }
-export const storeStage = (stage: StageKey) => write(STAGE_KEY, stage);
+export const storeStage = (stage: PageKey) => write(STAGE_KEY, stage);
+
+export const loadFamilies = (): Study | null => read<Study>(FAMILIES_KEY, sessionStorage);
+export const storeFamilies = (study: Study) => write(FAMILIES_KEY, study, sessionStorage);

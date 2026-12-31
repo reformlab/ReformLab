@@ -1,6 +1,6 @@
 # Lot 17 : familles types
 
-Conception du 31 décembre 2026. **Première livraison faite** : juge, calcul, adresse, outil de l'assistant. L'écran vient ensuite. L'utilisateur décrit une famille, change une politique, et lit ce qu'elle reçoit et paie avant et après.
+Conception du 31 décembre 2026. **Fait** : juge, calcul, adresse, outil de l'assistant, écran. L'utilisateur décrit une famille, change une politique, et lit ce qu'elle reçoit et paie avant et après.
 
 **Première ligne de l'écran, et seule fois où c'est dit** : « Une famille que vous décrivez, qui demande tout ce à quoi elle a droit. Ce n'est ni un coût, ni la moyenne des familles. »
 
@@ -66,7 +66,8 @@ Hypothèses de la DREES reprises : loyer de 700 € en zone 2, au-dessus du plaf
 | Une adresse, `/api/families` : lire le formulaire, calculer | 90 |
 | Un outil de l'assistant, `example_families`, qui appelle cette adresse | 65 |
 | Tests sans imitation, juge compris | 620 |
-| **À faire** : un écran, à côté des quatre étapes : formulaire, tableau avant et après, une courbe ; textes en deux langues | 320, environ |
+| Un écran, « Familles types », à côté des quatre étapes : formulaire, tableau avant et après, une courbe. `FamiliesScreen.tsx`, `components/families/`, `utils/families.ts`, `api/families.ts` | 605 |
+| Tests de l'écran, sur les réponses enregistrées du vrai serveur | 151 |
 
 - **Réutilisé** : `Parameter`, `ParametersForm`, `with_changes`, le chargement d'OpenFisca et sa file d'attente, `Chart`. La courbe est `Points`, avec une option de 4 lignes qui relie les points : salaire en bas ; en haut, au choix, le revenu disponible, une prestation, ou ce qui reste d'un euro net gagné en plus.
 - **Pas fait** : aucune sauvegarde sur le serveur (le CSV porte la famille, la réforme et les versions), aucun total, aucune population, aucun choix de l'année, ni bourses, ni prime de Noël, ni chèque énergie : leur barème de 2026 n'est pas comparé.

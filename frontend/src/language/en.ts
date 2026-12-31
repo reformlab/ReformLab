@@ -5,6 +5,7 @@
  * A sentence with values is a function, so that each language keeps its own order of words.
  */
 
+import type { Varied } from "@/api/families";
 import type { TenthsBy, Unit } from "@/api/types";
 import type { StageKey } from "@/types/workspace";
 import type { Fuel } from "@/utils/policies";
@@ -97,6 +98,8 @@ export const en = {
     example: (name: string) => `${name}. Everything is chosen: you only have to run it.`,
     start: "Start with my own policy",
     startText: "Choose a policy and its values, then a population, then run it.",
+    families: "Look at one family",
+    familiesText: "Describe it, change an amount of the law, and read what it receives and pays, before and after. This is not about a whole country.",
   },
 
   example: {
@@ -824,6 +827,79 @@ export const en = {
     columns: "Columns",
   },
 
+  families: {
+    name: "Example families",
+    short: "Families",
+    title: "What a family receives and pays",
+    loading: "Loading…",
+    notLoaded: "Example families cannot be opened",
+    notComputed: "These families could not be computed",
+    scale: (month: string) => `Scale of ${month}`,
+    minimumWage: (amount: string) => `The minimum wage is ${amount} gross a month.`,
+
+    family: (rank: number) => `Family ${rank}`,
+    one: "Family",
+    add: "Add a family like the last one",
+    remove: (rank: number) => `Remove family ${rank}`,
+    adult: (rank: number) => `Adult ${rank}`,
+    addAdult: "Add a second adult",
+    onlyOne: "Remove the second adult",
+    age: "Age",
+    wage: "Gross wage, a month",
+    pension: "Gross retirement pension, a month",
+    disabled: "Disabled, with a rate of 80% or more",
+    children: "Ages of the children",
+    childrenExample: "none",
+    childrenProblem: "Write whole ages, such as 4, 8",
+    home: "Home",
+    homes: { tenant: "Private tenant", owner: "Owner without a loan", lodged: "Housed for free" },
+    rent: "Rent, a month",
+    zone: "Housing zone",
+    zones: ["1: Paris and its suburbs", "2: other large cities", "3: elsewhere"],
+    adultsOf: (ages: string, count: number) => (count === 1 ? `one adult of ${ages}` : `two adults of ${ages}`),
+    childrenOf: (ages: string, count: number) => (count === 1 ? `one child of ${ages}` : `${count} children of ${ages}`),
+
+    changeLaw: "Change the law",
+    changeLawText: "Choose a benefit or a tax: its amounts and its limits appear. What you change stays when you choose another one.",
+    benefit: "Benefit or tax",
+    choose: "choose",
+    curve: "Curve",
+    noCurve: "none",
+    vary: { wage: "by wage of adult 1", rent: "by rent", children: "by number of children" } as Record<Varied, string>,
+    compute: "Compute",
+    computing: "Computing: about ten seconds",
+    incomplete: "Correct the values in red first.",
+    changedSince: "You changed something since: compute again to see it here.",
+
+    perMonth: "Euros a month",
+    inForce: "In force",
+    changed: "Changed",
+    difference: "Difference",
+    disposable: "Disposable income",
+    verified: (rank: number) => `Family ${rank}: verified. Published figures for families of this kind are found again with the law in force.`,
+    notComparedFor: (rank: number, because: string) => `Family ${rank}: the amounts with * were never compared with a published figure. The reason: ${because}.`,
+    changeNotVerified: "After a change of the law, no amount is verified: there is no published figure.",
+    gaps: "Known gaps",
+    limits: "What these figures do and do not say",
+    file: "Table as CSV",
+
+    show: "Show",
+    kept: "Kept out of one more euro",
+    law: "Law",
+    before: "Law in force",
+    after: "Law changed",
+    axis: { wage: "Gross wage of adult 1, a month", rent: "Rent, a month", children: "Number of children" } as Record<Varied, string>,
+    question: (name: string, vary: Varied) => `${name}: how does it change with the ${{ wage: "wage", rent: "rent", children: "number of children" }[vary]}?`,
+    aboutCurve: (vary: Varied, isKept: boolean) =>
+      (isKept
+        ? "What disposable income gains when the net wage rises by one euro, up to the next point. Below zero, the family loses by earning more."
+        : `In euros a month, ${{
+          wage: "for gross wages of adult 1 from 0 to three times the minimum wage. The rest of the family stays the same",
+          rent: "for rents from 0 to €1,500. The rest of the family stays the same",
+          children: "for 0 to 5 children: first yours, then children of 10",
+        }[vary]}.`),
+  },
+
   charts: {
     colours: "What the colours stand for",
     image: "Image",
@@ -1026,6 +1102,18 @@ export const en = {
       words: [
         { word: "Tenth", meaning: "Households are sorted by income, divided by their consumption units when the population gives them, and tax households by income per tax part. They are then split into ten groups of the same size, unless many have the same income." },
         { word: "Range", meaning: "How far a figure moves when one documented input changes. It is not a confidence interval. Lower on the page, a table names the input behind each end." },
+      ],
+    } as HelpEntry,
+    families: {
+      summary: "One to four families that you describe, side by side. The law can change too. Nothing is saved on the server: the page keeps your families until you close it.",
+      tips: [
+        "To compare two situations, add a family like the last one, then change one thing",
+        "The curve shows where a benefit stops, and what a family keeps when it earns more",
+        "For the effect of a policy on all households, use the four steps",
+      ],
+      words: [
+        { word: "Disposable income", meaning: "Net wages and pensions, plus the benefits of the table, less the income tax." },
+        { word: "In force", meaning: "The law with the amounts of the month written at the top of the page." },
       ],
     } as HelpEntry,
     onePopulation: {

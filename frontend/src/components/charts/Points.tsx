@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** One point per line of the table, by two amounts. Its area follows a third one. */
 
-import { CartesianGrid, ReferenceLine, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
+import { CartesianGrid, Dot, ReferenceLine, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 
 import { t } from "@/language";
 import { brand } from "@/lib/brand-tokens";
@@ -11,7 +11,7 @@ import { AXIS, AXIS_TEXT, type ChartOf, marksOf, TIP_PLACE } from "./layout";
 import { type Line, scaleOf } from "./table";
 
 export function Points({ lines, panels, drawing, width }: ChartOf<"points">) {
-  const { x, y, size, parts, equal } = drawing;
+  const { x, y, size, parts, equal, joined } = drawing;
   const everyone = panels.flat();
   // The line of equal amounts is only right when both axes hold the same amounts
   const amounts = (...keys: string[]) => everyone.flatMap((line) => keys.map((key) => line[key] as number));
@@ -48,6 +48,7 @@ export function Points({ lines, panels, drawing, width }: ChartOf<"points">) {
           data={parts ? ordered.filter((line) => line[parts.key] === parts.values[i].value) : ordered}
           fill={color.fill}
           fillOpacity={0.4}
+          {...(joined ? { line: { stroke: color.fill, strokeWidth: 2 }, shape: <Dot r={2} fillOpacity={1} /> } : {})}
           isAnimationActive={false}
         />
       ))}

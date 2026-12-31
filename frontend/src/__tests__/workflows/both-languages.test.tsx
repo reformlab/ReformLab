@@ -12,6 +12,7 @@ import { AppProvider } from "@/contexts/AppContext";
 import type { Language } from "@/language";
 import { en } from "@/language/en";
 import aidAnswers from "../fixtures/aid-answers.json";
+import familiesAnswers from "../fixtures/families-answers.json";
 import reformAnswers from "../fixtures/reform-answers.json";
 import answers from "../fixtures/server-answers.json";
 import voucherAnswers from "../fixtures/voucher-answers.json";
@@ -176,6 +177,14 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     await screen.findByText(en.effects.whereRange);
     openAll();
     await screen.findByRole("heading", { name: en.views.questions.aid(false) });
+  },
+  "example families": async () => {
+    answer(familiesAnswers);
+    await openApp("#families");
+    await userEvent.selectOptions(await screen.findByLabelText(en.families.benefit), "Activity bonus");
+    await click(en.families.compute);
+    await click(en.charts.figures);
+    openAll();
   },
   "runs side by side": async () => {
     answer({ "GET /api/results": [...answers["GET /api/results"], { ...answers["GET /api/results"][0], run_id: "run-2" }] });

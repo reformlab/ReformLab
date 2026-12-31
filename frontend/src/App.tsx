@@ -10,6 +10,7 @@ import { RightPanel } from "@/components/layout/RightPanel";
 import { StageNav } from "@/components/layout/StageNav";
 import { TopBar } from "@/components/layout/TopBar";
 import { WorkspaceLayout } from "@/components/layout/WorkspaceLayout";
+import { FamiliesScreen } from "@/components/screens/FamiliesScreen";
 import { PoliciesStageScreen } from "@/components/screens/PoliciesStageScreen";
 import { PopulationStageScreen } from "@/components/screens/PopulationStageScreen";
 import { ResultsStageScreen } from "@/components/screens/ResultsStageScreen";
@@ -19,13 +20,14 @@ import { Safe } from "@/components/ui/safe";
 import { Toaster } from "@/components/ui/sonner";
 import { useAppState } from "@/contexts/AppContext";
 import { useLanguage } from "@/language";
-import type { StageKey } from "@/types/workspace";
+import type { PageKey } from "@/types/workspace";
 
-const SCREENS: Record<StageKey, ComponentType> = {
+const SCREENS: Record<PageKey, ComponentType> = {
   policies: PoliciesStageScreen,
   population: PopulationStageScreen,
   run: RunStageScreen,
   results: ResultsStageScreen,
+  families: FamiliesScreen,
 };
 
 /** Below this width, the steps are in a row above the screen and there is no side panel. */
