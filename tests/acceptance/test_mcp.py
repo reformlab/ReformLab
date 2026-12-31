@@ -112,6 +112,12 @@ def test_the_effect_on_what_households_own_has_its_own_range() -> None:
     read = ask("read_run", run_id=answer["runs"][1]["run_id"])["equipment_by_group"]["electric_cars"]
     assert [*read] == [str(tenth) for tenth in range(1, 11)]
     assert read["10"]["with_policies"] > 2 * read["1"]["with_policies"] and read["1"]["effect"] > 0
+    # One year in five gives the same figures: households have chosen every year
+    (lighter,) = ask("simulate", **study, step_years=5, vary={"tax.rate_schedule": [150]})["runs"]
+    assert {**lighter, "run_id": ""} == {**answer["runs"][1], "run_id": ""}
+    read = ask("read_run", run_id=lighter["run_id"])
+    assert read["years"] == [2026, 2031, 2036] and [*read["all_households"]] == ["2026", "2031", "2036"]
+    assert "This run has no year 2030" in ask("read_run", run_id=lighter["run_id"], year=2030)
 
 
 def test_an_aid_for_solar_panels_is_costed_and_tried_at_several_levels() -> None:

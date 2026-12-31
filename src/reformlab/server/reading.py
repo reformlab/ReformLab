@@ -147,7 +147,7 @@ def read(run_id: str, group_by: Sequence[str]) -> Reading:
         "run_id": run_id,
         "title": metadata.portfolio_name or metadata.template_name,
         "population": metadata.population_id,
-        "years": [metadata.start_year, metadata.end_year],
+        "years": [*metadata.years],
         "policies": metadata.policies,
         "unit": unit,
         "tenths_by": told["tenths_by"],
@@ -224,7 +224,7 @@ def _rounded(value: float) -> float:
 
 def causes_of_range(run: Reading) -> Answer:
     """Name the inputs that changed, and those behind each end of the range in the last year."""
-    rows = [row for row in run.variants if row["year"] == run.about["years"][1]]
+    rows = [row for row in run.variants if row["year"] == run.about["years"][-1]]
     if not rows:
         return {}
     changed = [[row["label"], row["source"]] for row in rows if row["variant"] != CENTRAL.name]

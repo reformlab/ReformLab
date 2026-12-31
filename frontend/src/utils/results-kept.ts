@@ -9,8 +9,8 @@ import { formatFileSize } from "@/utils/formatters";
 /** The server refuses more. */
 export const MAX_COLUMNS = 3;
 
-/** Bytes on disk for one household and one year: 21 to 46 measured, as the amounts differ more or less. */
-const PER_HOUSEHOLD = [20, 50] as const;
+/** Bytes on disk for one household and one year: 21 to 65 measured, the most when households buy cars with an aid. */
+const PER_HOUSEHOLD = [20, 70] as const;
 /** For one group and one year, more than any file measured. */
 const PER_GROUP = 200;
 

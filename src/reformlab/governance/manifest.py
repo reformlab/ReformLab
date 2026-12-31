@@ -34,6 +34,7 @@ class RunManifest:
     assumptions: list[AssumptionEntry] = field(default_factory=list)
     warnings: list[Any] = field(default_factory=list)  # texts, as ``{"en": ..., "fr": ...}`` once created
     step_pipeline: list[str] = field(default_factory=list)  # what was done each year, in order
+    step_years: int = 1  # the results keep one year in so many, and the last one
     seeds: dict[str, int] = field(default_factory=dict)
     population_id: str = ""  # empty when the file was given directly
     population_source: str = ""  # "bundled" or "uploaded"

@@ -43,6 +43,8 @@ The answer has a `run_id`: send it to `/api/indicators/effects` for the change i
 
 `"keep": "groups"` keeps no household: only the results by year, tenth of households and the columns given in `group_by`, three at most. The effects, the budget and the range are the same. A median, a column that was not chosen or an export of the rows needs every household, and the server says so. `GET /api/runs/group-columns` lists the columns to choose from: those with 50 different values or fewer.
 
+`"step_years": 5` keeps the results of one year in five, and of the last one: the steps are 1, 2, 5 and 10. Python takes `step_years` in the config of `run_scenario` and in `run_policy_set`. Every year is still simulated: households decide each year, at the prices, taxes and aid of that year, so the results of the years kept are the same as with every year, and totals since the first year (`more_so_far`, `cost_per_more`, the `cumulative_` amounts of `indicators("fiscal")`) count every year. What you lose is the results of the years in between. A run with every household takes less room and memory, and about the same time.
+
 Tenths sort households by income divided by their consumption units when the population has a column `consumption_units`, by income when it has not. The answer says which one in `tenths_by`.
 
 ## An aid for a purchase

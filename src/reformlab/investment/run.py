@@ -248,12 +248,17 @@ class InvestmentRun:
     others do, those of ``purchase_aid``: for each decision, the new value of some of its costs or barriers,
     in all the years. ``reference`` holds the laws that the effects are compared with, or nothing to compare
     them with the absence of these policies.
+
+    ``years`` are those of the results, such as 2026, 2031 and 2036. Households choose every year all the
+    same, so the results of these years do not depend on those left out, and sums since the first year count
+    them all. If households chose once in five years, a quarter of the electric cars of 2046 would be
+    missing: see ``design/architecture.md``.
     """
 
     decisions: tuple[Decision, ...]
     population: pa.Table
     policies: tuple[PolicyParameters, ...]
-    years: range
+    years: Sequence[int]
     law_rate: float = CURRENT_LAW_RATE
     changes: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     reference: tuple[PolicyParameters, ...] = ()
@@ -311,6 +316,11 @@ class InvestmentRun:
         """Return the same decisions as the policies make them."""
         return [with_policy(decision, self.changes.get(decision.id, {})) for decision in decisions]
 
+    @property
+    def _every_year(self) -> range:
+        """The years in which households choose."""
+        return range(self.years[0], self.years[-1] + 1)
+
     @cached_property
     def _tenths(self) -> np.ndarray:
         return household_tenths(self.population)
@@ -319,7 +329,8 @@ class InvestmentRun:
     def _added_prices(self) -> dict[int, dict[str, np.ndarray]]:
         """What the policies add to the price of one unit of energy, each year, for each household."""
         taxed = [column for column in ENERGY_COLUMN_TO_FACTOR if column in self.population.column_names]
-        return {year: {column: self._added_price(year, column) for column in taxed} for year in self.years}
+        years = self._every_year
+        return {year: {column: self._added_price(year, column) for column in taxed} for year in years}
 
     def _added_price(self, year: int, column: str) -> np.ndarray:
         """Return the change of the carbon tax on one unit of energy, with its VAT, in EUR."""
@@ -368,7 +379,7 @@ class InvestmentRun:
         All that 200,000 households have each year, for each variant, would fill the memory.
         """
         of = self._followed(decisions)
-        years = zip(self.years, of.model.follow(self.years, of.changed), strict=True)
+        years = zip(self._every_year, of.model.follow(self._every_year, of.changed), strict=True)
         return {(year, group): of.keep(*paths) for year, paths in years}
 
     @cached_property
@@ -403,7 +414,7 @@ class InvestmentRun:
                     for market, one in of.added.items()
                 },
                 {year: replace(one, variant=variant) for year, (one,) in self._effects(outcome).items()},
-                {when: one.chosen for when, one in outcome.items()},
+                {(year, i): one.chosen for (year, i), one in outcome.items() if year in self.years},
             )
             for variant, outcome in chain([(CENTRAL, self._central)], self._variants())
         ]
@@ -506,12 +517,12 @@ class InvestmentRun:
             results[year] += [results[year][0].with_change(before, after) for after in others]
         return results
 
-    def _every_year(self, path: str, kept: str, of: Any) -> np.ndarray:
-        """Give each household what ``OnAPath`` keeps of its kind, one year after the other."""
+    def _by_household(self, path: str, kept: str, of: Any) -> np.ndarray:
+        """Give each household what ``OnAPath`` keeps of its kind, one year of the results after the other."""
         found = np.zeros((len(self.years), self.population.num_rows))
         for (year, _), one in self._central.items():
             amounts = getattr(getattr(one, path), kept)
-            if of in amounts:
+            if year in self.years and of in amounts:
                 found[self.years.index(year)] += amounts[of][one.kind]
         return found.ravel()
 
@@ -521,10 +532,10 @@ class InvestmentRun:
         for decision in self.decisions:
             for name in decision.shown:
                 after, by_law, out_of = own_columns(name)
-                owned |= {after: self._every_year("policies", "own", name)}
-                owned |= {by_law: self._every_year("law", "own", name)}
+                owned |= {after: self._by_household("policies", "own", name)}
+                owned |= {by_law: self._by_household("law", "own", name)}
                 if decision.count != ONE:
-                    owned |= {out_of: self._every_year("law", "out_of", name)}
+                    owned |= {out_of: self._by_household("law", "out_of", name)}
         return owned
 
     def aid_received(self) -> dict[str, np.ndarray]:
@@ -537,7 +548,9 @@ class InvestmentRun:
         received: dict[str, np.ndarray] = {}
         for payer, names in AID_RECEIVED.items():
             columns = [
-                self._every_year(path, "given", (what, payer)) for what in ("aid", "aided") for path in _PATHS
+                self._by_household(path, "given", (what, payer))
+                for what in ("aid", "aided")
+                for path in _PATHS
             ]
             if any(column.any() for column in columns):
                 received |= dict(zip(names, columns, strict=True))
@@ -547,7 +560,7 @@ class InvestmentRun:
         """Say what each option costs those who choose in the first year, today and with the policies."""
         offers: list[Offer] = []
         for of in map(self._followed, self._apart):
-            offers += of.model.offers(*next(of.model.follow(self.years, of.changed)))
+            offers += of.model.offers(*next(of.model.follow(self._every_year, of.changed)))
         return offers
 
     def choices_by_group(self) -> dict[str, pa.Table]:
@@ -575,7 +588,7 @@ class InvestmentRun:
         columns = slice(sum(sizes[:asked]), sum(sizes[: asked + 1]))
         variants = [figures.variant.name for figures in self._figures]
         rows = []
-        for year, i in sorted(self._central):
+        for year, i in sorted(self._figures[0].chosen):
             for of_an_option in zip(*(one.chosen[year, i] for one in self._figures), strict=True):
                 about = of_an_option[0][0]
                 counts = np.stack([found[:, columns] for _, found in of_an_option])
@@ -617,8 +630,8 @@ class InvestmentRun:
         that moves both shares alike does not make the effect uncertain.
         """
         equipment: dict[str, Any] = {str(year): {} for year in self.years}
-        for (year, _), one in ((when, self._central[when]) for when in sorted(self._central)):
-            for name in one.law.own:
+        for (year, _), one in sorted(self._central.items(), key=lambda item: item[0]):
+            for name in one.law.own if year in self.years else ():
                 shares = [figures.shares[year, name] for figures in self._figures]
                 effects = [after - before for after, before in shares]
                 equipment[str(year)][name] = {
@@ -637,6 +650,7 @@ class InvestmentRun:
     @cached_property
     def entry(self) -> AssumptionEntry:
         """Return the manifest entry: the decisions with every value used, and what households then own."""
+        aid = aid_by_year([figures.added for figures in self._figures], self.decisions, self._every_year)
         return {
             "key": INVESTMENT_DECISIONS,
             "value": {
@@ -647,7 +661,7 @@ class InvestmentRun:
                 "current_law_rate": self.law_rate,
                 "current_law_source": CURRENT_LAW_SOURCE,
                 "equipment": self.equipment(),
-                "aid": aid_by_year([figures.added for figures in self._figures], self.decisions, self.years),
+                "aid": [row for row in aid if row["year"] in self.years],
             },
             "source": Text(
                 f"The files in {DECISIONS_FOLDER}/ of the population, then the decisions given with the run; "
@@ -743,7 +757,7 @@ def recorded_run(
     recorded: Mapping[str, Any],
     population: pa.Table,
     policies: Sequence[PolicyParameters],
-    years: range,
+    years: Sequence[int],
     reference: Sequence[PolicyParameters],
 ) -> InvestmentRun:
     """Rebuild the decisions of a run from its manifest: a run keeps the values it was made with."""

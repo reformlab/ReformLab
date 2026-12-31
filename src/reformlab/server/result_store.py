@@ -32,6 +32,7 @@ from pydantic_core import to_json
 
 from reformlab.governance.manifest import RunManifest
 from reformlab.orchestrator.panel import PanelOutput
+from reformlab.orchestrator.runner import years_kept
 from reformlab.text import Text, Written, in_both, read_written
 
 if TYPE_CHECKING:
@@ -80,7 +81,13 @@ class ResultMetadata:
     # None in a run of an older version, which did not keep them here
     investment_decisions: bool | None = None
     compare_with: str | None = None  # "current_law" or "none"
+    step_years: int = 1  # the results keep one year in so many, and the last one
     version: int = VERSION
+
+    @property
+    def years(self) -> tuple[int, ...]:
+        """The years of the results."""
+        return years_kept(self.start_year, self.end_year, self.step_years)
 
 
 class SavedPanel(PanelOutput):
@@ -133,6 +140,9 @@ class ResultStore:
 
     def save_groups(self, run_id: str, groups: pa.Table) -> None:
         self._write(run_id, "groups.parquet", lambda path: pq.write_table(groups, path))
+
+    def save_left_out(self, run_id: str, sums: pa.Table) -> None:
+        self._write(run_id, "left_out.parquet", lambda path: pq.write_table(sums, path))
 
     def save_manifest(self, run_id: str, manifest_json: str) -> None:
         self._write(run_id, "manifest.json", lambda path: path.write_text(manifest_json, encoding="utf-8"))
@@ -224,6 +234,7 @@ class ResultStore:
             panel_output=panel,
             manifest=manifest,
             groups=groups,
+            left_out=self._read(run_id, lambda run_id: pq.read_table(self._file(run_id, "left_out.parquet"))),
         )
 
     def _read[Part](self, run_id: str, load: Callable[[str], Part]) -> Part | None:

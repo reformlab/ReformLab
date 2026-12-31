@@ -14,6 +14,7 @@ export interface RunRequest {
   policies: PortfolioPolicyRequest[];
   start_year: number;
   end_year: number;
+  step_years: number;
   population_id: string;
   compare_with: ComparisonPoint;
   /** What households decide: the id of a decision that the server knows, or one that the user wrote. */

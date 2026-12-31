@@ -40,14 +40,22 @@ def step_name(step: Step) -> str:
     return getattr(step, "name", None) or getattr(step, "__name__", None) or type(step).__name__
 
 
+def years_kept(first: int, last: int, step: int = 1) -> tuple[int, ...]:
+    """Return the years of the results: one in so many from the first one, and always the last one."""
+    return (*range(first, last, step), last)
+
+
 def run_years(
     years: range,
     steps: Sequence[Step],
     *,
     seed: int | None = None,
     initial_data: dict[str, Any] | None = None,
+    record: Callable[[YearState], YearState | None] = lambda state: state,
 ) -> dict[int, YearState]:
     """Return the state at the end of each year.
+
+    ``record`` returns what to keep of a state, None for nothing. The next year starts from all of it.
 
     Raises:
         StepError: When a step fails. The years after are not run.
@@ -65,6 +73,7 @@ def run_years(
                 logger.exception("event=step_failed year=%d step=%s", year, step_name(step))
                 raise StepError(year, step_name(step), states) from exc
         logger.info("event=year_complete year=%d steps=%d seed=%s", year, len(steps), state.seed)
-        states[year] = state
+        if (kept := record(state)) is not None:
+            states[year] = kept
         data = state.data
     return states

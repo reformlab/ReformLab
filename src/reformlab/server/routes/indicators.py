@@ -402,7 +402,7 @@ def save_range(
             ),
         )
 
-    years = range(metadata.start_year, metadata.end_year + 1)
+    years = metadata.years
     reference = recorded_law(result.manifest.assumptions)
     try:
         population = load_population(data_path).tables["default"]
