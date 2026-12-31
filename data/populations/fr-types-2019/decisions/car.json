@@ -628,14 +628,14 @@
     {
       "name": "low_incomes_buy_more",
       "label": {
-        "en": "Low incomes buy the part of the aided electric cars published for 2024, 23% instead of 18%",
-        "fr": "Les revenus modestes achètent la part des voitures électriques aidées publiée pour 2024, 23 % au lieu de 18 %"
+        "en": "Low incomes buy the part of the aided electric cars published for 2024, 23% instead of 21%",
+        "fr": "Les revenus modestes achètent la part des voitures électriques aidées publiée pour 2024, 23 % au lieu de 21 %"
       },
       "source": {
         "en": "Our calculation, validation/electric_cars_2022/study.py, from SDES, aid to buy a car in 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9058/download?inline: one factor for tenths 1 to 5, another for the others, for the same total",
         "fr": "Notre calcul, validation/electric_cars_2022/study.py, à partir du SDES, aides à l'achat d'une voiture en 2024, https://www.statistiques.developpement-durable.gouv.fr/media/9058/download?inline : un facteur pour les dixièmes 1 à 5, un autre pour les autres, pour le même total"
       },
-      "set": {"new_electric_cars_2022": [3782, 4238, 6509, 8630, 11321, 10211, 13513, 16356, 21299, 29629]}
+      "set": {"new_electric_cars_2022": [3177, 3560, 5468, 7249, 9510, 10830, 14332, 17348, 22590, 31425]}
     },
     {
       "name": "aid_lower_incomes",
