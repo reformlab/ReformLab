@@ -171,6 +171,19 @@ def test_a_missing_column_is_refused_and_the_others_are_named(api: TestClient) -
     assert "La population n'a pas de colonne tenure" in answer.json()["why"]["fr"]
 
 
+def test_who_is_concerned_is_known_before_the_run(api: TestClient) -> None:
+    """The screen says it while the user writes the conditions, or what to correct in them."""
+    aid = _policy("First three", amount=100, who={"income_decile": {"at_most": 3}}, take_up=0.5)
+    levy = _policy("Nobody", amount=100, who={"income": {"above": 1e9}}, paid_by="households")
+    request = {"population_id": _DECILES, "start_year": 2026, "end_year": 2030, "policies": [aid, levy]}
+    first_three = api.post("/api/runs/concerned", json=request).json()[0]
+    assert first_three == pytest.approx(3 * _TENTH, rel=0.001)
+    assert api.post("/api/runs/concerned", json=request).json()[1] == 0
+    request["policies"] = [_policy("Owners", amount=100, who={"tenure": ["owner"]})]
+    refused = api.post("/api/runs/concerned", json=request)
+    assert refused.status_code == 422 and "no column tenure" in refused.json()["why"]["en"]
+
+
 def test_what_a_policy_can_depend_on_is_listed(api: TestClient) -> None:
     columns = api.get("/api/runs/group-columns", params={"population_id": _HOMES}).json()
     numbers = {one["name"]: one["unit"] and one["unit"]["en"] for one in columns["numbers"]}

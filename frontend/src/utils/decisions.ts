@@ -120,6 +120,13 @@ export function withAmount(changes: AidChanges, parameter: InvestmentParameter, 
   return { ...others, [parameter.name]: plain ? amount.value : amount };
 }
 
+/** The same groups, each with another number. */
+export const mapped = (value: Numbers, change: (number: number | null, key: string) => number | null): Numbers => {
+  if (value === null || typeof value === "number") return change(value, "");
+  if (Array.isArray(value)) return value.map((number, i) => change(number, String(i)));
+  return Object.fromEntries(Object.entries(value).map(([key, number]) => [key, change(number, key)]));
+};
+
 const numbersIn = (value: Numbers): (number | null)[] =>
   (value !== null && typeof value === "object" ? Object.values(value) : [value]);
 

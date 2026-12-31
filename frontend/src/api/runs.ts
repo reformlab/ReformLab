@@ -24,6 +24,11 @@ export async function getGroupColumns(populationId: string): Promise<GroupColumn
   return apiFetch<GroupColumnsResponse>(`/api/runs/group-columns?population_id=${encodeURIComponent(populationId)}`);
 }
 
+/** How many households meet the conditions of each policy in the first year. Null for a policy without conditions. */
+export async function countConcerned(request: RunRequest): Promise<(number | null)[]> {
+  return apiFetch<(number | null)[]>("/api/runs/concerned", { method: "POST", body: JSON.stringify(request) });
+}
+
 /** Pre-flight memory estimation for a simulation configuration. */
 export async function checkMemory(
   request: MemoryCheckRequest,

@@ -58,6 +58,14 @@ export interface GroupColumnsResponse {
   rows: number;
   /** `null` among the values stands for households without one. */
   columns: (GroupColumn & { values: (string | number | boolean | null)[] })[];
+  /** Those that hold numbers, which the rules of a policy can use. */
+  numbers?: NumberColumn[];
+}
+
+export interface NumberColumn {
+  name: string;
+  meaning: Text | null;
+  unit: Text | null;
 }
 
 export interface MemoryCheckResponse {
