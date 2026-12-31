@@ -18,7 +18,7 @@ import { both, t } from "@/language";
 import { isStage, type Scenario, type StageKey } from "@/types/workspace";
 import { withAids } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
-import { changed, newScenario, runRequest, sameInputs, type ScenarioChange, whereSaved } from "@/utils/scenario";
+import { changed, type Made, newScenario, notSaved, runRequest, sameInputs, type ScenarioChange } from "@/utils/scenario";
 import {
   loadSavedScenarios, loadScenario, loadStage, storeSavedScenarios, storeScenario, storeStage,
 } from "@/utils/storage";
@@ -35,6 +35,11 @@ function readPlace(): Place {
   return isStage(stage) ? { stage, detail: decodeURIComponent(detail.join("/")) || null } : { stage: null, detail: null };
 }
 
+interface Replacing {
+  lost: Made[];
+  action: () => void;
+}
+
 interface AppState extends Place {
   isAuthenticated: boolean;
   authLoading: boolean;
@@ -48,11 +53,11 @@ interface AppState extends Place {
   changeScenario: (change: ScenarioChange) => void;
   /** Everything else. A function gets the scenario as it is now: for an answer that comes late. */
   setScenario: (next: Scenario | ((now: Scenario) => Scenario)) => void;
-  /** Do something that replaces the policies, after a question if they are saved nowhere. */
-  replacePolicies: (action: () => void) => void;
-  /** The action that waits for the answer to this question. */
-  replacing: (() => void) | null;
-  setReplacing: (action: (() => void) | null) => void;
+  /** Do something that replaces what the user made, after a question if it is saved nowhere. */
+  replace: (what: Made[], action: () => void) => void;
+  /** The action that waits for the answer to this question, and what it loses. */
+  replacing: Replacing | null;
+  setReplacing: (replacing: Replacing | null) => void;
 
   savedScenarios: Scenario[];
   /** Return false when the browser has no room left. */
@@ -136,9 +141,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return stored;
   }, []);
 
-  const [replacing, setReplacing] = useState<(() => void) | null>(null);
-  const replacePolicies = useCallback((action: () => void) => {
-    if (whereSaved(scenario, savedScenarios).nowhere) setReplacing(() => action);
+  const [replacing, setReplacing] = useState<Replacing | null>(null);
+  const replace = useCallback((what: Made[], action: () => void) => {
+    const lost = notSaved(scenario, savedScenarios).filter((made) => what.includes(made));
+    if (lost.length > 0) setReplacing({ lost, action });
     else action();
   }, [scenario, savedScenarios]);
 
@@ -209,14 +215,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppState>(() => ({
     isAuthenticated, authLoading, authenticate,
     ...place, navigateTo,
-    scenario, changeScenario, setScenario, replacePolicies, replacing, setReplacing,
+    scenario, changeScenario, setScenario, replace, replacing, setReplacing,
     savedScenarios, saveScenarios,
     running, runProblem, startRun,
     templates, decisions, populations, populationsLoading, refetchPopulations, policySets, refetchPolicySets,
     results, resultsLoading, refetchResults,
     serverReachable,
   }), [
-    isAuthenticated, authLoading, authenticate, place, navigateTo, scenario, changeScenario, replacePolicies, replacing,
+    isAuthenticated, authLoading, authenticate, place, navigateTo, scenario, changeScenario, replace, replacing,
     savedScenarios, saveScenarios, running, runProblem, startRun, templates, decisions, populations, populationsLoading,
     refetchPopulations, policySets, refetchPolicySets, results, resultsLoading, refetchResults, serverReachable,
   ]);

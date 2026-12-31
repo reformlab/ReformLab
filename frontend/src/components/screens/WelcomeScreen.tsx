@@ -10,7 +10,7 @@ import { t } from "@/language";
 import { exampleScenario, newScenario } from "@/utils/scenario";
 
 export function WelcomeScreen() {
-  const { replacePolicies, setScenario, navigateTo } = useAppState();
+  const { replace, setScenario, navigateTo } = useAppState();
   return (
     <section className="mx-auto flex max-w-xl flex-col gap-6 px-4 py-16">
       <h1 className="text-xl font-semibold leading-snug text-slate-900">
@@ -19,7 +19,7 @@ export function WelcomeScreen() {
       <div className="space-y-2">
         <Button
           size="lg"
-          onClick={() => { replacePolicies(() => { setScenario(exampleScenario()); navigateTo("run"); }); }}
+          onClick={() => { replace(["policies", "decisions"], () => { setScenario(exampleScenario()); navigateTo("run"); }); }}
         >
           <Play className="h-4 w-4" /> {t.tryExample}
         </Button>
@@ -29,7 +29,7 @@ export function WelcomeScreen() {
         <Button
           size="lg"
           variant="outline"
-          onClick={() => { replacePolicies(() => { setScenario(newScenario()); navigateTo("policies"); }); }}
+          onClick={() => { replace(["policies", "decisions"], () => { setScenario(newScenario()); navigateTo("policies"); }); }}
         >
           {t.welcome.start} <ArrowRight className="h-4 w-4" />
         </Button>
