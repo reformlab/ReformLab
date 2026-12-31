@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pyarrow.parquet as pq
 import pytest
 
 from reformlab.data.weights import household_weights, numbers
@@ -16,11 +17,21 @@ from reformlab.interfaces.api import (
     ScenarioConfig,
     SimulationResult,
     compare_with_current_law,
+    create_adapter,
     load_population,
+    resolve_policy,
+    run_policy_set,
     run_scenario,
 )
+from reformlab.templates.exceptions import PolicyError
 from reformlab.templates.household_policies import POLICIES
 from reformlab.templates.policy_format import policy_from_dict
+from reformlab.templates.portfolios.portfolio import PolicyPortfolio
+from reformlab.templates.schema import PolicyConfig, TransferParameters
+from reformlab.templates.sensitivity import concerning, household_sensitivity
+from reformlab.templates.transfer import SAME_HOUSEHOLDS, simulate_transfer
+from reformlab.text import Refusal
+from tests.tax_households import tax_households
 
 _TYPES_2019 = Path(__file__).resolve().parents[2] / "data/populations/fr-types-2019/data.parquet"
 
@@ -179,3 +190,248 @@ def test_a_levy_is_paid_by_households_and_changes_with_the_year(homes: Path) -> 
     assert budget["received"].to_pylist() == budget["change"].to_pylist() == [60_000, 172_000]
     everyone = [row for row in effects(result.by_group()).to_pylist() if row["decile"] == 0]
     assert [(row["winners"], row["losers"]) for row in everyone] == [(0, 400), (0, 400)]
+
+
+# One test for each rule of the format
+
+
+@pytest.mark.parametrize(
+    ("policy", "expected"),
+    [
+        ({"amount": 100}, [100, 100, 100, 100, 100]),
+        # Who
+        ({"amount": 100, "who": {"tenure": ["tenant"], "persons": [1, 2]}}, [100, 0, 0, 0, 0]),
+        ({"amount": 100, "who": {"persons": {"at_least": 2, "below": 4}}}, [0, 100, 0, 0, 100]),
+        ({"amount": 100, "who": {"persons": {"above": 2, "at_most": 4}}}, [0, 0, 100, 100, 0]),
+        # A ceiling that depends on the size: 9,000 EUR for each consumption unit
+        (
+            {"amount": 100, "who": {"income": {"at_most": {"column": "consumption_units", "times": 9000}}}},
+            [100, 0, 0, 0, 0],
+        ),
+        ({"amount": 100, "who": {"income_decile": {"at_most": 4}}}, [100, 100, 0, 0, 0]),
+        # How much: with ten numbers, one for each tenth. Each row here is two of them, the first one counts
+        ({"amount": [*range(10, 101, 10)]}, [10, 30, 50, 70, 90]),
+        (
+            {"amount": {"by": "tenure", "value": {"owner": 1, "tenant": {"column": "persons"}}}},
+            [1, 1, 4, 1, 1],
+        ),
+        (
+            {"amount": {"column": "income", "times": 0.01, "at_least": 100, "at_most": 300}},
+            [100, 165, 258, 260, 300],
+        ),
+        # 2% of the income, less 100 EUR for each person and never below 0
+        (
+            {"amount": {"column": "income", "times": 0.02, "minus": {"column": "persons", "times": 100}}},
+            [60, 130, 116, 120, 1000],
+        ),
+        ({"amount": {"value": 600, "of": {"column": "persons"}}}, [600, 300, 150, 150, 300]),
+        # A named share of another named number, and a group made from conditions
+        (
+            {
+                "values": [
+                    {"name": "flat", "value": 200, "unit": "EUR"},
+                    {"name": "part", "value": 25, "unit": "%", "percent_of": "flat"},
+                ],
+                "classes": {
+                    "home": [{"name": "large", "who": {"persons": {"at_least": 4}}}, {"name": "small"}]
+                },
+                "who": {"home": ["large"]},
+                "amount": "part",
+            },
+            [0, 0, 50, 50, 0],
+        ),
+    ],
+)
+def test_who_receives_how_much(homes: Path, policy: dict[str, Any], expected: list[float]) -> None:
+    assert amounts(simulated(homes, policy)) == expected
+
+
+@pytest.mark.parametrize(
+    ("policy", "place", "why", "pourquoi"),
+    [
+        ({}, "policy.amount", "does not say how much", "ne dit pas combien"),
+        ({"amount": "a lot"}, "policy.amount", "'a lot', which is not a number", "n'est pas un nombre"),
+        (
+            {"amount": {"value": 1, "column": "income"}},
+            "policy.amount",
+            "'value' or from a 'column'",
+            "« value »",
+        ),
+        ({"amount": {"value": 1, "time": 2}}, "policy.amount", "no 'time'", "pas de « time »"),
+        ({"amount": [1, 2]}, "policy.amount", "ten tenths", "dix dixièmes"),
+        (
+            {"amount": {"value": 1, "at_least": 5, "at_most": 2}},
+            "policy.amount",
+            "above 5 and below 2",
+            "dépasse 5",
+        ),
+        ({"amount": 1, "who": {"income": {}}}, "policy.who", "a lowest limit", "limite basse"),
+        ({"amount": 1, "who": {"income": {"above": 5, "at_most": 5}}}, "policy.who", "above 5", "dépasse 5"),
+        (
+            {"amount": 1, "who": {"tenure": "owner"}},
+            "policy.who",
+            "the list of the values",
+            "la liste des valeurs",
+        ),
+        ({"amount": 1, "take_up": 1.2}, "policy.take_up", "from 0 to 1", "de 0 à 1"),
+        ({"amount": 1, "paid_by": "banks"}, "policy.paid_by", "'banks' does not pay", "ne paie pas"),
+        (
+            {"amount": 1, "values": [{"name": "x", "value": 1}]},
+            "policy",
+            "Nothing uses x",
+            "Rien n'utilise x",
+        ),
+        (
+            {"amount": 1, "classes": {"g": [{"name": "a", "who": {"persons": [1]}}, {"name": "b"}]}},
+            *("policy", "Nothing uses g", "Rien n'utilise g"),
+        ),
+        ({"amount": 1, "replaces": "purchase_aid"}, "policy.replaces", "is not known", "n'est pas connue"),
+        (
+            {"amount": 1, "replaces": {"amount": "?"}},
+            "policy.replaces",
+            "'?', which is not a number",
+            "n'est pas un nombre",
+        ),
+        ({"amount": 1, "rate_schedule": {2026: 1}}, "policy.rate_schedule", "left out", "n'en tiendrait pas"),
+        (
+            {"amount": 1, "variants": [{"name": "v", "label": "v", "source": "s", "set": {"x": 2}}]},
+            *("policy.variants.0.set.x", "No value is named x", "Aucune valeur ne s'appelle x"),
+        ),
+    ],
+)
+def test_what_cannot_be_read_is_refused_with_its_place(
+    policy: dict[str, Any], place: str, why: str, pourquoi: str
+) -> None:
+    with pytest.raises(PolicyError) as refused:
+        policy_from_dict(policy, "transfer")
+    assert refused.value.invalid_fields == (place,)
+    assert why in refused.value.why.en and pourquoi in refused.value.why.fr
+    assert refused.value.fix.en and refused.value.fix.fr
+
+
+@pytest.mark.parametrize(
+    ("policy", "why", "pourquoi"),
+    [
+        (
+            {"amount": {"column": "surface"}},
+            "no column surface. It has consumption_units, energy_heating_fuel",
+            "pas de colonne surface. Elle a",
+        ),
+        (
+            {"amount": 1, "who": {"tenure": ["Owner"]}},
+            "never 'Owner': it can be owner and tenant",
+            "ne vaut jamais",
+        ),
+        ({"amount": 1, "who": {"tenure": {"at_least": 1}}}, "'tenure' holds words", "contient des mots"),
+        ({"amount": {"column": "income", "minus": 20_000}}, "below 0 for 2 rows", "sous 0 pour 2 lignes"),
+        ({"amount": {"value": 1, "of": {"column": "energy_natural_gas"}}}, "to 2 rows", "à 2 lignes"),
+        ({"amount": 1, "take_up": {"column": "persons"}}, "from 0 to 1", "de 0 à 1"),
+        ({"amount": {"by": "year", "value": {"2027": 1}}}, "given for year = 2026", "pour year = 2026"),
+        (
+            {"amount": {"by": "tenure", "value": {"owner": 1}}},
+            "given for tenure = tenant",
+            "pour tenure = tenant",
+        ),
+    ],
+)
+def test_what_a_population_cannot_answer_is_refused(
+    homes: Path, policy: dict[str, Any], why: str, pourquoi: str
+) -> None:
+    with pytest.raises(Refusal) as refused:
+        simulated(homes, policy)
+    assert why in refused.value.why.en and pourquoi in refused.value.why.fr
+
+
+def test_an_aid_is_compared_with_the_rules_that_it_replaces(homes: Path) -> None:
+    """150 EUR for all in place of 100 EUR for tenants: 50 EUR more for them, 150 EUR more for the others."""
+    result = simulated(homes, {"amount": 150, "replaces": {"amount": 100, "who": {"tenure": ["tenant"]}}})
+    assert amounts(result, "current_law_transfer") == [100, 0, 100, 0, 0]
+    assert state_budget(result.by_group()).to_pylist() == [
+        {
+            "year": 2026,
+            "received": 0,
+            "paid_transfer": -150_000,
+            "replaced_transfer": 40_000,
+            "change": -110_000,
+        }
+    ]
+    keys = {entry["key"] for entry in result.manifest.assumptions}
+    assert "transfer.replaces" not in keys  # nothing is said to add to the law
+    alone = simulated(homes, {"amount": 150})
+    assert state_budget(alone.by_group())["change"].to_pylist() == [-150_000]
+    assert "transfer.replaces" in {entry["key"] for entry in alone.manifest.assumptions}
+
+
+def test_the_voucher_of_2025_replaced_by_itself_changes_nothing() -> None:
+    result = simulated(_TYPES_2019, _VOUCHER_OF_2025 | {"replaces": "energy_voucher"})
+    budget = state_budget(result.by_group(), {"transfer", "energy_voucher"}).to_pylist()[0]
+    assert (
+        budget["paid_transfer"] == pytest.approx(-budget["replaced_energy_voucher"]) and budget["change"] == 0
+    )
+    everyone = effects(result.by_group()).to_pylist()[0]
+    assert (everyone["winners"], everyone["losers"]) == (0, 0)
+
+
+def test_two_aids_that_some_do_not_claim(homes: Path) -> None:
+    """50 EUR claimed by 60%, and 100 EUR paid by 30%: 30% lose 50 EUR, 30% gain 50 EUR, 40% see nothing."""
+    aid = PolicyConfig(policy_from_dict({"amount": 50, "take_up": 0.6}, "transfer"), "aid")
+    levy = {"amount": 100, "take_up": 0.3, "paid_by": "households"}
+    portfolio = PolicyPortfolio("both", (aid, PolicyConfig(policy_from_dict(levy, "transfer"), "levy")))
+    result = run_policy_set(
+        portfolio, create_adapter(), start_year=2026, end_year=2026, population_path=homes
+    )
+    result = compare_with_current_law(result, population_path=homes)
+
+    everyone = effects(result.by_group()).to_pylist()[0]
+    assert (everyone["winners"], everyone["losers"]) == (300, 300)
+    assert (everyone["mean_gain"], everyone["mean_loss"]) == (pytest.approx(50), pytest.approx(50))
+    assert everyone["mean_effect"] == pytest.approx(30 - 30)
+    assert state_budget(result.by_group()).to_pylist() == [
+        {"year": 2026, "received": 30_000, "paid_transfer_1": -30_000, "change": 0}
+    ]
+    bands = result.view("distribution", bands=(-100, 100, 50)).table.to_pylist()
+    assert [(row["from"], row["households"]) for row in bands if row["households"]] == [
+        *((-100, 300), (0, 400), (50, 300)),
+    ]
+    # Who claims both changes these numbers: the assumption is said, and it is not for one aid alone
+    said_of = {entry["key"]: entry["value"] for entry in result.manifest.assumptions}
+    assert said_of["transfer.same_households"]["en"] == SAME_HOUSEHOLDS.en
+    one = simulated(homes, {"amount": 50, "take_up": 0.6})
+    assert "transfer.same_households" not in {entry["key"] for entry in one.manifest.assumptions}
+
+
+def test_its_own_assumptions_make_a_range(homes: Path) -> None:
+    policy = policy_from_dict(
+        {
+            "values": [{"name": "claims", "value": 80, "unit": "%", "source": "a survey"}],
+            "amount": {"by": "year", "value": {"2026": 100, "2027": 200}},
+            "take_up": "claims",
+            "variants": [{"name": "few", "label": "Half", "source": "assumption", "set": {"claims": 50}}],
+        },
+        "transfer",
+    )
+    households = load_population(homes).tables["default"]
+    results = household_sensitivity(households, [policy], [2026, 2027], concerning((), [policy]))
+    assert [[one.budget for one in results[year]] for year in (2026, 2027)] == [
+        [-80_000, -50_000],
+        [-160_000, -100_000],
+    ]
+    assert [one.paid for one in results[2026]] == [{"transfer": 80_000}, {"transfer": 50_000}]
+    # A number that has a source is not an assumption, until another one takes its place
+    _, assumed = simulate_transfer(households, policy, 2026)
+    assert "transfer.take_up" not in assumed
+    changed = resolve_policy(ScenarioConfig("aid-high-energy-bills", {"values.claims": 40}, 2026, 2026))
+    assert isinstance(changed, TransferParameters)
+    assert changed.values[-1]["value"] == 40 and len(changed.values) == 6
+
+
+def test_an_aid_can_be_given_to_tax_households(tmp_path: Path) -> None:
+    """The nine families of the report on the tax cut of 2020: 100 EUR under 20,000 EUR for each part."""
+    families = tax_households()
+    path = tmp_path / "families.parquet"
+    pq.write_table(families, path)
+    policy = {"amount": 100, "who": {"income": {"below": {"column": "tax_parts", "times": 20_000}}}}
+    result = simulated(path, policy)
+    under = zip(families["income"].to_pylist(), families["tax_parts"].to_pylist(), strict=True)
+    expected = [100 if income < 20_000 * parts else 0 for income, parts in under]
+    assert amounts(result) == expected and 0 < sum(expected) < 900

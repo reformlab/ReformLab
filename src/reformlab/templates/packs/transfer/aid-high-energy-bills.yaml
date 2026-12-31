@@ -1,0 +1,71 @@
+name:
+  en: "Aid against energy poverty"
+  fr: "Aide contre la précarité énergétique"
+description:
+  en: >
+    For the first three tenths of households, when heating with gas or oil takes more than 8% of their income:
+    the aid pays half of what is above, up to 500 EUR a year. Some do not claim it: the results give the range
+    from 50% to all of them. Electricity and wood are not counted here, because not every population says how
+    much each home uses: add them to the bill if yours does.
+  fr: >
+    Pour les trois premiers dixièmes de ménages, quand se chauffer au gaz ou au fioul prend plus de 8 % de leur
+    revenu : l'aide paie la moitié de ce qui dépasse, jusqu'à 500 € par an. Certains ne la demandent pas : les
+    résultats donnent la fourchette, de la moitié à la totalité d'entre eux. L'électricité et le bois ne sont
+    pas comptés ici, car toutes les populations ne disent pas ce que chaque logement en consomme : ajoutez-les
+    à la facture si la vôtre le dit.
+policy_type: transfer
+
+year_schedule:
+  start_year: 2026
+  end_year: 2036
+
+# An illustration: no official text gives this aid. Only the two prices have a public source
+policy:
+  values:
+    - name: oil_price
+      label: {en: "Price of heating oil in 2019", fr: "Prix du fioul domestique en 2019"}
+      unit: EUR/L
+      value: 0.931
+      source: SDES, Bilan énergétique de la France pour 2019, séries longues
+    - name: gas_price
+      label: {en: "Price of heating gas in 2019", fr: "Prix du gaz de chauffage en 2019"}
+      unit: EUR/m3
+      value: 0.8981
+      source: SDES, Bilan énergétique de la France pour 2019, séries longues
+    - name: bill
+      label: {en: "Bill of gas and heating oil", fr: "Facture de gaz et de fioul"}
+      unit: EUR a year
+      column: energy_heating_fuel
+      times: oil_price
+      plus: {column: energy_natural_gas, times: gas_price}
+    - name: reasonable_share
+      label:
+        en: "Share of income above which a bill is too high"
+        fr: "Part du revenu au-delà de laquelle une facture est trop lourde"
+      unit: "% of income"
+      value: 8
+    - name: too_much
+      label: {en: "What the bill takes above this share", fr: "Ce que la facture prend au-delà de cette part"}
+      unit: EUR a year
+      value: bill
+      minus: {column: income, times: reasonable_share}
+    - name: claims
+      label:
+        en: "Share of those entitled who claim the aid"
+        fr: "Part de ceux qui y ont droit et demandent l'aide"
+      unit: "% of those entitled"
+      value: 75
+  who: {income_decile: {at_most: 3}, too_much: {above: 0}}
+  amount: {value: 0.5, times: too_much, at_most: 500}
+  take_up: claims
+  variants:
+    - name: few_claim
+      label:
+        en: "Half of those entitled claim the aid"
+        fr: "La moitié de ceux qui y ont droit demandent l'aide"
+      source: {en: "assumption", fr: "hypothèse"}
+      set: {claims: 50}
+    - name: all_claim
+      label: {en: "All those entitled claim the aid", fr: "Tous ceux qui y ont droit demandent l'aide"}
+      source: {en: "assumption", fr: "hypothèse"}
+      set: {claims: 100}

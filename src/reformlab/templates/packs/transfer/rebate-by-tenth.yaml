@@ -1,0 +1,20 @@
+name:
+  en: "Rebate by tenth of households"
+  fr: "Chèque par dixième de ménages"
+description:
+  en: >
+    A different amount for each tenth of households, whatever they burn: 200 EUR for the first one, then 20 EUR
+    less for each next one. Put it with a carbon tax to give back a part of it.
+  fr: >
+    Un montant différent pour chaque dixième de ménages, quelle que soit l'énergie qu'ils consomment : 200 €
+    pour le premier, puis 20 € de moins pour chacun des suivants. Ajoutez-le à une taxe carbone pour en rendre
+    une partie.
+policy_type: transfer
+
+year_schedule:
+  start_year: 2026
+  end_year: 2036
+
+# An illustration: no official text gives these amounts
+policy:
+  amount: [200, 180, 160, 140, 120, 100, 80, 60, 40, 20]

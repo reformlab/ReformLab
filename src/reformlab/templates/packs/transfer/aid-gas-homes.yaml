@@ -1,0 +1,21 @@
+name:
+  en: "Aid for modest homes heated with gas"
+  fr: "Aide aux ménages modestes chauffés au gaz"
+description:
+  en: >
+    The shortest example of a targeted aid: 200 EUR a year for the first three tenths of households, if they
+    heat with gas. It needs a population that says how each home is heated, such as fr-types-2019.
+  fr: >
+    L'exemple le plus court d'une aide ciblée : 200 € par an pour les trois premiers dixièmes de ménages, s'ils
+    se chauffent au gaz. Il demande une population qui dit comment chaque logement est chauffé, comme
+    fr-types-2019.
+policy_type: transfer
+
+year_schedule:
+  start_year: 2026
+  end_year: 2036
+
+# An illustration: no official text gives this amount
+policy:
+  who: {income_decile: {at_most: 3}, heating: [gas]}
+  amount: 200

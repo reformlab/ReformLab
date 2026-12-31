@@ -1,0 +1,31 @@
+name:
+  en: "Aid that falls as income rises"
+  fr: "Aide qui baisse quand le revenu monte"
+description:
+  en: >
+    A targeted aid, that households receive each year: 300 EUR up to 10,000 EUR of income by consumption unit,
+    then 10 cents less for each euro above, so nothing from 13,000 EUR. No household loses 300 EUR because it
+    earns one euro more. Choose who receives an aid, from any column of the population, and how much.
+  fr: >
+    Une aide ciblée, reçue chaque année par des ménages : 300 € jusqu'à 10 000 € de revenu par unité de
+    consommation, puis 10 centimes de moins par euro au-delà, donc rien à partir de 13 000 €. Aucun ménage ne
+    perd 300 € parce qu'il gagne un euro de plus. Choisissez qui reçoit une aide, avec toute colonne de la
+    population, et combien.
+policy_type: transfer
+
+year_schedule:
+  start_year: 2026
+  end_year: 2036
+
+# An illustration: no official text gives these amounts
+policy:
+  values:
+    - name: income_by_unit
+      label: {en: "Income by consumption unit", fr: "Revenu par unité de consommation"}
+      column: income
+      of: {column: consumption_units}
+  who: {income_by_unit: {below: 13000}}
+  amount:
+    value: 300
+    minus: {value: 0.1, times: {value: income_by_unit, minus: 10000}}
+    at_most: 300

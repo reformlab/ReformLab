@@ -27,3 +27,15 @@ The formula is in `templates/carbon_tax/compute.py`, and the emission factors wi
 ## Energy voucher: simulated
 
 `energy-voucher-france` is the energy voucher (chèque énergie) in force: the scale of 2025, read on [service-public.gouv.fr](https://www.service-public.gouv.fr/particuliers/vosdroits/F33667), page checked by its authors on 17 October 2025. The rate of a year multiplies the amounts. It needs a population that says the tax income and the size of each household, such as `fr-types-2019`. The formula is in `templates/energy_voucher.py`: every household entitled to the voucher gets it.
+
+## Targeted aid or levy: simulated
+
+An amount that households receive or pay each year, for whom and how much you want: conditions and calculations on any column of the population. `reformlab/rules/reader.py` says how they are written. Each file is an illustration: no official text gives these aids.
+
+| File | Who | How much |
+|---|---|---|
+| `aid-gas-homes` | The first three tenths, heated with gas | 200 EUR |
+| `rebate-by-tenth` | Everyone | One amount for each tenth |
+| `aid-falling-with-income` | Below 13,000 EUR of income by consumption unit | 300 EUR, less as income rises |
+| `aid-high-energy-bills` | The first three tenths, with a high energy bill | Half of what is too high, 500 EUR at most. Some do not claim it |
+| `levy-second-car` | Households with several cars, less the first two tenths | Paid by them: 50 EUR for each car after the first, 100 EUR from 2030 |

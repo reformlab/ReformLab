@@ -325,6 +325,11 @@ def once(word: str, names: Iterable[str]) -> None:
 
 
 def one_of(word: str, given: Any, possible: Collection[str]) -> None:
+    if not possible:
+        raise wrong(
+            f"'{word}' is {given!r}, which is not a number, and 'values' names none",
+            f"« {word} » vaut {given!r}, qui n'est pas un nombre, et « values » n'en nomme aucun",
+        )
     if given not in possible:
         names = listed(list(possible))
         raise wrong(

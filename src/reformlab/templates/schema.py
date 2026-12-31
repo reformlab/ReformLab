@@ -309,23 +309,15 @@ class TransferParameters(PolicyParameters, policy_type="transfer"):
     def with_variants(self) -> Sequence[tuple[Mapping[str, Any], PolicyParameters]]:
         """Each of the variants, with the same policy once its values are changed."""
         changed = []
-        for variant in self.variants:
-            new = variant.get("set", {})
-            known = [entry["name"] for entry in self.values]
-            missing = [key for key in ("name", "label", "source", "set") if not variant.get(key)]
-            if missing or not set(new) <= set(known):
-                names, wrong = listed(known), listed(missing or sorted(set(new) - set(known)))
+        for i, variant in enumerate(self.variants):
+            if missing := [key for key in ("name", "label", "source", "set") if not variant.get(key)]:
+                names = listed(missing)
                 raise _wrong_field(
-                    "variants",
-                    Text(f"A variant lacks {wrong.en}", f"Il manque {wrong.fr} dans une variante")
-                    if missing
-                    else Text(f"No value is named {wrong.en}", f"Aucune valeur ne s'appelle {wrong.fr}"),
-                    Text(
-                        f"In 'set', give another number to some of the values: {names.en or 'none yet'}",
-                        f"Dans « set », donnez un autre nombre à des valeurs : {names.fr or 'aucune'}",
-                    ),
+                    f"variants.{i}",
+                    Text(f"It has no {names.en}", f"Il lui manque {names.fr}"),
+                    Text("Complete it", "Complétez-la"),
                 )
-            values = tuple(with_value(entry, new) for entry in self.values)
+            values = with_values(self.values, variant["set"], f"variants.{i}.set")
             changed.append((variant, replace(self, values=values, variants=())))
         return changed
 
@@ -339,14 +331,36 @@ class TransferParameters(PolicyParameters, policy_type="transfer"):
         return any(column.startswith(start) for column in self.rules.columns)
 
 
-def with_value(entry: dict[str, Any], new: Mapping[str, Any]) -> dict[str, Any]:
-    """Give one of the values of a policy the number that ``new`` has for its name, if there is one."""
-    if entry["name"] not in new:
-        return entry
-    # Its source was the one of the other number, and so was the calculation
-    kept = {key: entry[key] for key in ("name", "label", "unit", "percent_of", "by") if key in entry}
-    given = new[entry["name"]]
-    return kept | (dict(given) if isinstance(given, Mapping) else {"value": given})
+def with_values(
+    values: Iterable[Mapping[str, Any]], new: Mapping[str, Any], where: str = "values"
+) -> tuple[dict[str, Any], ...]:
+    """Give other numbers to some of the ``values`` of a policy, by name. They lose the source of the others.
+
+    Raises:
+        PolicyError: If one has a name that no value has.
+    """
+    entries = [dict(entry) for entry in values]
+    known = [str(entry.get("name")) for entry in entries]
+    if unknown := [name for name in new if name not in known]:
+        names, possible = listed(unknown), listed(known)
+        raise _wrong_field(
+            f"{where}.{unknown[0]}",
+            Text(f"No value is named {names.en}", f"Aucune valeur ne s'appelle {names.fr}"),
+            Text(f"There are {possible.en}", f"Il y a {possible.fr}")
+            if known
+            else Text("Give names to the numbers in 'values'", "Nommez les nombres dans « values »"),
+        )
+    kept = ("name", "label", "unit", "percent_of", "by")
+    return tuple(
+        entry
+        if entry["name"] not in new
+        else {key: entry[key] for key in kept if key in entry} | _as_number(new[entry["name"]])
+        for entry in entries
+    )
+
+
+def _as_number(given: Any) -> dict[str, Any]:
+    return dict(given) if isinstance(given, Mapping) else {"value": given}
 
 
 def _wrong_field(name: str, why: Text, fix: Text) -> PolicyError:

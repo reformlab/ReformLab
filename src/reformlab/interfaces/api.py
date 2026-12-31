@@ -685,11 +685,13 @@ def _check_before_run(scenario: ScenarioConfig, skip_memory_check: bool) -> list
 def resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
     """Build the typed policy: the template's parameters, then the scenario's.
 
-    ``changes.first_rate`` gives one value inside ``changes``, and the others stay. A single number as
-    ``rate_schedule`` is the rate of every year simulated.
+    ``changes.first_rate`` gives one value inside ``changes``, and the others stay. So does ``values.claims``
+    for the number named "claims" of a targeted aid. A single number as ``rate_schedule`` is the rate of every
+    year simulated.
     """
     from reformlab.templates.packs import find_template
     from reformlab.templates.policy_format import policy_from_dict, policy_to_dict
+    from reformlab.templates.schema import with_values
 
     template = find_template(scenario.template_name)
     usual = policy_to_dict(template.policy) if template else {}
@@ -702,8 +704,10 @@ def resolve_policy(scenario: ScenarioConfig) -> PolicyParameters:
         others = given.get(inside, usual.get(inside, {}))
         if isinstance(others, Mapping):
             given[inside] = {**others, name: given.pop(key)}
+        elif inside == "values":
+            given[inside] = with_values(others, {name: given.pop(key)})
     # Two values of a template are only about the others: they go when these change
-    if "changes" in given:
+    if given:
         usual.pop("source", None)
     if given.get("redistribution_type", "progressive_dividend") != "progressive_dividend":
         usual.pop("income_weights", None)
