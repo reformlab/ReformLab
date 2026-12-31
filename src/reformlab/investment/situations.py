@@ -109,14 +109,16 @@ class Situations:
         """Add up the rows of a household that hold the same things, so that they stay few over the years.
 
         The columns named here tell the rows apart. The amounts of rows put together, such as the energy
-        burnt, become their mean.
+        burnt, become their mean: exactly the same amount if they had the same, whatever the rounding.
         """
         first, group = alike([self.household, *(self.columns[name] for name in columns)])
         chance = np.bincount(group, self.chance)
 
         def together(column: np.ndarray) -> np.ndarray:
-            is_an_amount = column.dtype.kind == "f"
-            return np.bincount(group, self.chance * column) / chance if is_an_amount else column[first]
+            one: np.ndarray = column[first]
+            if column.dtype.kind != "f":
+                return one
+            return np.asarray(one + np.bincount(group, self.chance * (column - one[group])) / chance)
 
         merged = {name: together(column) for name, column in self.columns.items()}
         return Situations(self.household[first], chance, self.weight[first], merged, self.words)

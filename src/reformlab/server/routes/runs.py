@@ -106,6 +106,7 @@ def simulate_and_save(body: RunRequest, cache: ResultCache, store: ResultStore) 
             adapter,
             start_year=body.start_year,
             end_year=body.end_year,
+            step_years=body.step_years,
             seed=body.seed,
             population_path=population_path,
             population_id=body.population_id,
@@ -232,6 +233,7 @@ def _scenario_config(
         policy=body.policy,
         start_year=body.start_year,
         end_year=body.end_year,
+        step_years=body.step_years,
         population_path=population_path,
         seed=body.seed,
         population_id=body.population_id,
@@ -311,6 +313,7 @@ def _persist_run_outputs(
                 portfolio_name=body.portfolio_name,
                 start_year=body.start_year,
                 end_year=body.end_year,
+                step_years=body.step_years,
                 population_id=body.population_id,
                 seed=body.seed,
                 row_count=row_count,
@@ -341,6 +344,11 @@ def _persist_run_outputs(
             store.save_groups(run_id, result.groups)
         except Exception:
             logger.exception("event=groups_save_failed run_id=%s", run_id)
+    if result is not None and result.left_out is not None:
+        try:
+            store.save_left_out(run_id, result.left_out)
+        except Exception:
+            logger.exception("event=left_out_save_failed run_id=%s", run_id)
     if result is not None:
         try:
             store.save_manifest(run_id, result.manifest.with_integrity_hash().to_json())
@@ -446,8 +454,8 @@ def _prepare(body: RunRequest, population_path: Path | None, with_range: bool = 
     if not body.decisions and not changes:
         return _Prepared(policies, policy_set)
 
+    every_year = range(body.start_year, body.end_year + 1)
     computed = [config for config in policies if not isinstance(config.policy, PurchaseAidParameters)]
-    years = range(body.start_year, body.end_year + 1)
     if not any(isinstance(config.policy, CarbonTaxParameters) for config in computed):
         if body.compare_with == "none":
             raise Refusal(
@@ -460,16 +468,16 @@ def _prepare(body: RunRequest, population_path: Path | None, with_range: bool = 
                 ),
                 Text("Compare with the law in force", "Comparez avec la loi actuelle"),
             )
-        computed.append(PolicyConfig(current_law(years), _TAX_IN_FORCE))
+        computed.append(PolicyConfig(current_law(every_year), _TAX_IN_FORCE))
     if policy_set is None and tuple(computed) != policies:
         policy_set = PolicyPortfolio(_name_of(policies), tuple(computed))
     elif policy_set:
         policy_set = replace(policy_set, policies=tuple(computed))
     simulated = [config.policy for config in computed]
-    laws = law_in_force([policy.policy_type for policy in simulated], years)
+    laws = law_in_force([policy.policy_type for policy in simulated], every_year)
     reference = laws if body.compare_with == "current_law" else ()
     investment = investment_run(
-        body.decisions, changes, simulated, population_path, years, reference, with_range
+        body.decisions, changes, simulated, population_path, body.years, reference, with_range
     )
     return _Prepared(policies, policy_set, investment)
 
@@ -543,6 +551,7 @@ async def memory_check(body: RunRequest) -> MemoryCheckResponse:
         policy={},
         start_year=body.start_year,
         end_year=body.end_year,
+        step_years=body.step_years,
         population_path=population_path,
     )
 

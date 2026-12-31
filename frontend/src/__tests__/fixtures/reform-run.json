@@ -30,6 +30,7 @@
   ],
   "start_year": 2019,
   "end_year": 2019,
+  "step_years": 1,
   "population_id": "fr-foyers-2019",
   "compare_with": "current_law",
   "decisions": [],

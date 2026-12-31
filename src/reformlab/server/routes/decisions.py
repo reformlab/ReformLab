@@ -199,7 +199,7 @@ def investment_run(
     changes: Mapping[str, Mapping[str, Any]],
     policies: Sequence[PolicyParameters],
     population_path: Path | None,
-    years: range,
+    years: Sequence[int],
     reference: Sequence[PolicyParameters],
     with_range: bool = True,
 ) -> InvestmentRun:
