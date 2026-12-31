@@ -170,7 +170,8 @@ function DecisionLine({ decision, own, on, taken, last, aid, follower, onTurn, o
 }
 
 /** Every value behind a decision, with its source and its range, then what no value says. */
-function Values({ decision: { parameters, words, assumptions } }: { decision: Decision }) {
+function Values({ decision }: { decision: Decision }) {
+  const { parameters, assumptions } = decision;
   const roles = [...new Set(parameters.map(({ role }) => say(role)))];
   return (
     <details>
@@ -179,7 +180,7 @@ function Values({ decision: { parameters, words, assumptions } }: { decision: De
         <section key={role} className="mt-2">
           <h3 className="font-semibold text-slate-900">{role}</h3>
           <ul>
-            {parameters.filter((parameter) => say(parameter.role) === role).map((parameter) => <Parameter key={parameter.name} parameter={parameter} words={words} />)}
+            {parameters.filter((parameter) => say(parameter.role) === role).map((parameter) => <Parameter key={parameter.name} parameter={parameter} decision={decision} />)}
           </ul>
         </section>
       ))}

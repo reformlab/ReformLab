@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** What households can decide, and the aid that a policy gives for it: who can take part, and each value in words. */
 
-import type { Amount, Decision, InvestmentParameter, Numbers, Payer, Policy, PopulationLibraryItem, Template } from "@/api/types";
+import type { Amount, Decision, GroupColumnsResponse, InvestmentParameter, Numbers, Payer, Policy, PopulationLibraryItem, Template } from "@/api/types";
 import { both, say, t, type Written } from "@/language";
 import { formatExact, formatRate } from "@/utils/formatters";
 import { type Draft, takenBefore } from "@/utils/written-decision";
@@ -129,6 +129,13 @@ export function withAmount(changes: AidChanges, parameter: InvestmentParameter, 
   return { ...others, [parameter.name]: plain ? amount.value : amount };
 }
 
+/** The same groups, each with another number. */
+export const mapped = (value: Numbers, change: (number: number | null, key: string) => number | null): Numbers => {
+  if (value === null || typeof value === "number") return change(value, "");
+  if (Array.isArray(value)) return value.map((number, i) => change(number, String(i)));
+  return Object.fromEntries(Object.entries(value).map(([key, number]) => [key, change(number, key)]));
+};
+
 const numbersIn = (value: Numbers): (number | null)[] =>
   (value !== null && typeof value === "object" ? Object.values(value) : [value]);
 
@@ -152,14 +159,26 @@ function numberText(number: number | null, parameter: InvestmentParameter, perce
 }
 
 /** An amount in words: for all, by tenth, or for each group. */
-export function amountText(parameter: InvestmentParameter, { value, percent_of = null }: Amount, { parameters, words }: Pick<Decision, "parameters" | "words">): string {
+export function amountText(parameter: InvestmentParameter, { value, by, percent_of = null }: Amount, decision: Decision): string {
+  const { parameters } = decision;
   const whole = parameters.find(({ name }) => name === percent_of);
   const text = (number: number | null) => numberText(number, parameter, percent_of);
   const written = Array.isArray(value) ? t.investment.byTenth(value.map(text).join(" · "))
     : value !== null && typeof value === "object"
-      ? Object.entries(value).map(([group, number]) => `${wordOf(group, words)}${t.colon}${text(number)}`).join(" · ")
+      ? Object.entries(value).map(([group, number]) => `${wordOf(group, wordsBy(by, decision))}${t.colon}${text(number)}`).join(" · ")
       : text(value);
   return whole ? t.decisions.shareOf(written, say(whole.label)) : written;
+}
+
+/** The words for the groups of an amount: those of a column of the populations, or of the decision. */
+export const wordsBy = (by: string | undefined, decision: Decision | undefined): Decision["words"] =>
+  decision?.columns[by ?? ""] ?? decision?.words ?? {};
+
+/** Whether an amount is given by groups that this population does not have. Those that the decision makes are its own. */
+export function hasOtherGroups({ value, by }: Amount, { classes }: Decision, { columns }: GroupColumnsResponse): boolean {
+  if (!by || by in classes || value === null || typeof value !== "object") return false;
+  const found = columns.find(({ name }) => name === by);
+  return !found || found.values.some((one) => !(String(one) in value));
 }
 
 export const wordOf = (name: string, words: Decision["words"]): string => (name in words ? say(words[name]) : name);

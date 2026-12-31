@@ -246,7 +246,8 @@ def test_every_group_of_a_value_is_said_in_words(api: TestClient) -> None:
     values = [(one, value) for one in decisions for value in one["parameters"] if value["by"]]
     assert {value["by"] for _, value in values} >= {"aid_income", "dwelling"}
     for decision, value in values:
-        assert {value["by"], *value["value"]} <= {*decision["words"]}, value["name"]
+        words = decision["columns"].get(value["by"], decision["words"])
+        assert {value["by"], *value["value"]} <= {*words}, value["name"]
 
 
 def test_a_decision_is_checked_while_it_is_written(api: TestClient) -> None:

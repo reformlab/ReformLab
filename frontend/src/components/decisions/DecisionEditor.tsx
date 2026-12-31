@@ -10,9 +10,9 @@ import { Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { checkDecision } from "@/api/decisions";
+import { getGroupColumns } from "@/api/runs";
 import type { Decision, InvestmentParameter, Problem } from "@/api/types";
 import { Conditions } from "@/components/decisions/Conditions";
-import { useConditionColumns } from "@/components/decisions/useConditionColumns";
 import { ValueInput } from "@/components/decisions/ValueInput";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import { Button } from "@/components/ui/button";
@@ -22,8 +22,10 @@ import { NumberInput } from "@/components/ui/number-input";
 import { Question } from "@/components/ui/question";
 import { Select } from "@/components/ui/select";
 import { useAppState } from "@/contexts/AppContext";
+import { useAboutPopulation } from "@/hooks/useAboutPopulation";
 import { both, say, t } from "@/language";
 import { cn } from "@/lib/utils";
+import { type Column, columnsOf, filledBy } from "@/utils/columns";
 import { askedFirst, eachDecision } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
 import { loadForm, storeForm } from "@/utils/storage";
@@ -120,15 +122,16 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
     const value = draft.values.find((one) => one.name === name);
     return value ? (
       <>
-        <ValueFields draft={draft} value={value} label={label} opened={opened.values.find((one) => one.name === name)} onChange={setDraft} {...more} />
+        <ValueFields draft={draft} value={value} columns={ofPopulation} label={label} opened={opened.values.find((one) => one.name === name)} onChange={setDraft} {...more} />
         <Refusal of={at(valueAt(name))} />
       </>
     ) : null;
   };
 
-  // The conditions are those of the population chosen, or else of the first one that can take the decision copied
+  // The columns are those of the population chosen, or else of the first one that can take the decision copied
   const possibleWith = known.find(({ id }) => id === from)?.populations ?? (scenario.populationId ? [] : known.flatMap((one) => one.populations));
-  const columns = useConditionColumns(others, possibleWith.includes(scenario.populationId) ? scenario.populationId : possibleWith[0] ?? scenario.populationId);
+  const ofPopulation = columnsOf(useAboutPopulation(possibleWith.includes(scenario.populationId) ? scenario.populationId : possibleWith[0] ?? scenario.populationId, getGroupColumns));
+  const columns = [...filledBy(others), ...ofPopulation];
   const own = ownColumns(draft);
   const options = draft.options ?? [];
   const inOptions = new Set(options.flatMap((option) => FIELDS.flatMap((field) => behind(option[field]) ?? [])));
@@ -264,8 +267,9 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 );
 
 /** One value: its number or numbers, where it comes from, and its lowest and highest when it is the same for all. */
-function ValueFields({ draft, value, opened, label, signed, onChange }: {
+function ValueFields({ draft, value, columns, opened, label, signed, onChange }: {
   draft: Draft;
+  columns: Column[];
   value: WrittenValue;
   opened: WrittenValue | undefined;
   label: string;
@@ -285,11 +289,11 @@ function ValueFields({ draft, value, opened, label, signed, onChange }: {
       <p className="pt-1 font-medium text-slate-900">{label}</p>
       <div className="space-y-1">
         <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
-          <ValueInput label={label} parameter={parameter} amount={{ value: value.value, by, percent_of }} decision={{ classes: {}, words: draft.words as Decision["words"] ?? {} }} signed={signed}
+          <ValueInput label={label} parameter={parameter} amount={{ value: value.value, by, percent_of }} decision={{ classes: {}, words: draft.words as Decision["words"] ?? {} }} columns={columns} signed={signed}
             onChange={(amount) => {
               // The source of the old number does not hold for the new one
               const source = value.source === opened?.source && say(value.source) !== t.editor.noSource ? "" : value.source;
-              onChange(withValue(draft, name, { value: amount.value, source, ...(amount.by ? { by: amount.by } : {}) }));
+              onChange(withValue(draft, name, { value: amount.value, source, by: amount.by || undefined }));
             }} />
           {single ? (
             <span className="flex flex-wrap items-center gap-1 text-slate-600">

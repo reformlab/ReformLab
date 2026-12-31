@@ -397,6 +397,7 @@ export const en = {
     noAid: (name: string) => `“${name}” changes nothing yet: give an aid or a price in step 1.`,
     turnOff: (why: string) => `${why} Turn it off here, or choose another population in step 2.`,
     aidFromLaw: "Without a carbon tax among the policies, compare with today's law: what households decide starts from it.",
+    otherGroups: (name: string) => `“${name}” depends on groups that this population does not have: choose again who gets it, in step 1.`,
     twice: (names: string) => `${names} are the same purchase: households would choose twice. Turn off one of them, or remove its aid.`,
     decidedFrom: (name: string, year: number) =>
       `“${name}” is simulated from ${year} on: change the first year, or turn it off.`,
@@ -444,6 +445,7 @@ export const en = {
     tenth: (number: number) => `Tenth ${number}`,
     valueFor: (label: string, group: string) => `${label}, ${group}`,
     unitOf: (label: string) => `Unit: ${label}`,
+    otherGroups: "The population does not have these groups of households: choose again who gets this amount.",
     whoGets: (label: string) => `The same for all or not: ${label}`,
     ofPrice: "% of the price",
     shareOf: (share: string, whole: string) => `${share} of “${whole}”`,

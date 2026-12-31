@@ -98,6 +98,32 @@ it("an aid is written in euros or as a part of the price, for all or by tenth", 
   });
 });
 
+it("an aid is for some households by any column of the population, said in its words", async () => {
+  const tenure = { name: "tenure", meaning: text("Owner or tenant"), values: ["owner", "private tenant"], labels: { owner: text("owner"), "private tenant": text("private tenant") } };
+  answer({ "GET /api/runs/group-columns?population_id=fr-types-2019": { rows: 1680, columns: [tenure] } });
+  await openApp("#population");
+  await chooseTypes();
+  await click(/^Step 1/);
+  await click("Aid for a purchase");
+  await click(`Add ${PANELS}`);
+  const amount = "Small installation, 3 kWp, Aid of the State";
+  await userEvent.selectOptions(screen.getByLabelText(`The same for all or not: ${amount}`), "by owner or tenant");
+  type(`${amount}, owner`, "0");
+  await click(/^Step 3/);
+  expect(main()).toHaveTextContent(/Aid for 3 kWp: owner: €0 · private tenant: €1,000 instead of €0/);
+  answer({ "POST /api/runs": aidAnswers["GET /api/results/run-1"] });
+  await click("Run the simulation");
+  expect(run().policies[0].extra_params.changes).toMatchObject({ small_aid: { value: { owner: 0, "private tenant": 1000 }, by: "tenure" } });
+
+  // Another population can say it otherwise: some households would have no amount
+  answer({ "GET /api/runs/group-columns?population_id=fr-types-2019": { rows: 1680, columns: [{ ...tenure, values: ["owner", "tenant"] }] } });
+  await click(/^Step 1/);
+  await waitFor(() => { expect(main()).toHaveTextContent("The population does not have these groups of households"); });
+  await click(/^Step 3/);
+  await waitFor(() => { expect(main()).toHaveTextContent("“Aid: solar panels” depends on groups that this population does not have"); });
+  expect(button("Run the simulation")).toBeDisabled();
+});
+
 it("a decision that the population cannot take is shown with its reason, and with those that can", async () => {
   await add();
   await click(/^Step 2/);
