@@ -5,9 +5,11 @@
  * checks it. The form changes one piece at a time, and keeps what it does not show.
  */
 
-import type { Numbers, Policy } from "@/api/types";
+import type { GroupColumnsResponse, Numbers, Policy } from "@/api/types";
 import { say, t, type Written } from "@/language";
 import { formatExact, formatRate, toPercent } from "@/utils/formatters";
+import { labelOf } from "@/utils/population";
+import { columnLabel } from "@/utils/results-kept";
 import type { Condition, Ranged, WrittenValue } from "@/utils/written-decision";
 
 export const TRANSFER = "transfer";
@@ -22,6 +24,7 @@ export const [COLUMN, NAMED] = ["column:", "named:"];
 /** What is done to a number, in this order. */
 export const OPS = ["times", "of", "plus", "minus", "at_least", "at_most"] as const;
 export type Op = (typeof OPS)[number];
+const SIGNS: Partial<Record<Op, string>> = { times: "×", of: "÷", plus: "+", minus: "−" };
 const REPEATED: readonly Op[] = ["times", "plus", "minus"];
 
 /** A number as it is, the name of one of the `values`, or something computed. Null: still to be typed. */
@@ -147,41 +150,49 @@ export function withNamed(rules: Rules, field: "amount" | "take_up", label: stri
   return { ...rules, [field]: name, values: [...(rules.values ?? []), withNumber({ name, label, unit }, value)] };
 }
 
-/** "300 − 0.1 × (income − 10,000), at most 300", for a person who knows the columns. */
-export function numberText(number: RuleNumber, { values = [] }: Rules, write: (number: number) => string = formatExact): string {
+/** What the columns and their values are called, when the population says it. */
+export type About = Pick<GroupColumnsResponse, "columns" | "numbers"> | null;
+
+/** "300 − 0.1 × (income − 10,000), at most 300". */
+export function numberText(number: RuleNumber, { values = [] }: Rules, about: About, write: (number: number) => string = formatExact): string {
+  const written = computed(number);
   const text = (one: number | null) => (one === null ? "?" : write(one));
   const start = ({ value, column }: Computed): string => {
-    if (column !== undefined) return columnText(column);
+    if (column !== undefined) return columnText(column, about);
     if (typeof value === "string") return nameText(value, values);
     if (Array.isArray(value)) return t.investment.byTenth(value.map(text).join(" · "));
     if (value === null || typeof value !== "object") return text(value ?? null);
-    return Object.entries(value).map(([group, one]) => `${group}${t.colon}${isComputed(one) ? "…" : text(one as number | null)}`).join(" · ");
+    return Object.entries(value).map(([group, one]) => `${valueText(group, written.by ?? "", about)}${t.colon}${isComputed(one) ? "…" : text(one as number | null)}`).join(" · ");
   };
-  const written = computed(number);
   const steps = stepsOf(written);
-  const [of, limits] = [steps.filter(({ op }) => !op.startsWith("at_")), steps.filter(({ op }) => op.startsWith("at_"))];
+  const [of, limits] = [steps.filter(({ op }) => op in SIGNS), steps.filter(({ op }) => !(op in SIGNS))];
   const formula = of.reduce((before, { op, operand }) => {
-    const other = numberText(operand, { values });
-    return `${before} ${t.rules.signs[op as keyof typeof t.rules.signs]} ${stepsOf(computed(operand)).length > 0 ? `(${other})` : other}`;
+    const other = numberText(operand, { values }, about);
+    return `${before} ${SIGNS[op]} ${stepsOf(computed(operand)).length > 0 ? `(${other})` : other}`;
   }, start(written));
-  return [formula, ...limits.map(({ op, operand }) => `${t.rules.ops[op]} ${numberText(operand, { values }, write)}`)].join(", ");
+  return [formula, ...limits.map(({ op, operand }) => `${t.rules.ops[op]} ${numberText(operand, { values }, about, write)}`)].join(", ");
 }
 
 const nameText = (name: string, values: NamedNumber[]): string => say(values.find((value) => value.name === name)?.label ?? name);
-const columnText = (name: string): string => (name === TENTH ? t.rules.tenth : name === YEAR ? t.rules.year : name);
+function columnText(name: string, about: About): string {
+  if (name === TENTH || name === YEAR) return name === TENTH ? t.rules.tenth : t.rules.year;
+  return columnLabel([...(about?.columns ?? []), ...(about?.numbers ?? [])].find((column) => column.name === name) ?? { name, meaning: null });
+}
+const valueText = (value: unknown, column: string, about: About): string =>
+  labelOf(about?.columns.find(({ name }) => name === column)?.labels, value);
 
 /** Who, how much and how many of them, in one line each. */
-export function rulesText(policy: Policy): string[] {
+export function rulesText(policy: Policy, about: About = null): string[] {
   const rules = rulesOf(policy);
   const { who = {}, amount = null, take_up = 1, values = [] } = rules;
   const conditions = Object.entries(who).map(([column, given]) => {
-    const name = values.some((value) => value.name === column) ? nameText(column, values) : columnText(column);
-    return Array.isArray(given) ? `${name}${t.colon}${given.join(", ")}`
-      : `${name}${t.colon}${Object.entries(given as Condition).map(([limit, number]) => `${t.rules.limits[limit as keyof typeof t.rules.limits]} ${numberText(number as RuleNumber, rules)}`).join(", ")}`;
+    const name = values.some((value) => value.name === column) ? nameText(column, values) : columnText(column, about);
+    return Array.isArray(given) ? `${name}${t.colon}${given.map((value) => valueText(value, column, about)).join(", ")}`
+      : `${name}${t.colon}${Object.entries(given as Condition).map(([limit, number]) => `${t.rules.limits[limit as keyof typeof t.rules.limits]} ${numberText(number as RuleNumber, rules, about)}`).join(", ")}`;
   });
   return [
     `${t.rules.who}${t.colon}${conditions.join(" ; ") || t.rules.everybody}`,
-    `${t.rules.howMuch[rules.paid_by ?? "state"]}${t.colon}${numberText(amount, rules, formatRate)}`,
-    ...(take_up === 1 ? [] : [`${t.rules.takeUp[rules.paid_by ?? "state"]}${t.colon}${numberText(take_up, rules, (share) => t.percent(formatExact(toPercent(share))))}`]),
+    `${t.rules.howMuch[rules.paid_by ?? "state"]}${t.colon}${numberText(amount, rules, about, formatRate)}`,
+    ...(take_up === 1 ? [] : [`${t.rules.takeUp[rules.paid_by ?? "state"]}${t.colon}${numberText(take_up, rules, about, (share) => t.percent(formatExact(toPercent(share))))}`]),
   ];
 }

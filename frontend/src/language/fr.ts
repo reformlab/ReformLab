@@ -181,6 +181,7 @@ export const fr: Texts = {
     kind: "Ce que c'est",
     kinds: { state: "Une aide : des ménages la reçoivent chaque année", households: "Un prélèvement : des ménages le paient chaque année" },
     who: "Qui",
+    households: "Ménages",
     everybody: "Tous les ménages",
     unless: "Tous les ménages, sauf si vous ajoutez une condition.",
     amount: "Combien par an pour chaque ménage",
@@ -192,20 +193,19 @@ export const fr: Texts = {
     toFill: "Remplissez les cases vides.",
 
     someValues: "Certaines valeurs",
-    someLimits: "Une limite basse ou haute",
+    someLimits: "Un minimum ou un maximum",
     limits: { at_least: "au moins", above: "plus de", at_most: "au plus", below: "moins de" },
-    ends: ["limite basse", "limite haute"],
-    noLimit: ["pas de limite basse", "pas de limite haute"],
+    ends: ["minimum", "maximum"],
+    noLimit: ["sans minimum", "sans maximum"],
     oneLimit: "Donnez une limite.",
 
     aNumber: "un nombre",
     columns: "Dans la population",
     named: "Nombres qui ont un nom",
-    tenth: "Dixième de ménages, selon le revenu",
+    tenth: "Dixième, selon le revenu",
     year: "Année",
     calculate: "Calculer",
     ops: { times: "multiplié par", of: "divisé par", plus: "plus", minus: "moins", at_least: "au moins", at_most: "au plus" },
-    signs: { times: "×", of: "÷", plus: "+", minus: "−" },
     removeStep: (step) => `Retirer : ${step}`,
     asInFile: "Comme dans le fichier :",
 
@@ -981,12 +981,13 @@ export const fr: Texts = {
       words: [],
     },
     policies: {
-      summary: "Choisissez ce qu'il faut simuler : des taxes carbone, un chèque énergie, une aide à un achat ou à des travaux, ou une réforme de l'impôt sur le revenu.",
+      summary: "Choisissez ce qu'il faut simuler : des taxes carbone, un chèque énergie, toute aide ou tout prélèvement ciblé, une aide ou une taxe à l'achat ou sur des travaux, ou une réforme de l'impôt sur le revenu.",
       tips: [
         "Plusieurs taxes s'additionnent : l'écran le dit quand elles portent sur les mêmes énergies",
         "Les taxes que vous choisissez remplacent celle qui est en vigueur. Pour l'augmenter, choisissez une taxe au nouveau taux total, ou ajoutez une seconde taxe à une taxe de 44,6 €",
         "Le chèque énergie que vous choisissez remplace celui qui est en vigueur. Il se simule seul, ou avec des taxes carbone : multipliez ses montants, ou changez un à un ses plafonds et ses montants",
         "Une aide rend un achat plus probable, comme des panneaux solaires : les résultats disent ce qu'elle coûte, combien d'achats elle ajoute et qui la reçoit",
+        "Une aide ou un prélèvement ciblé s'écrit comme vous voulez : qui, combien, et combien d'entre eux la demandent. L'écran compte les ménages qui remplissent les conditions pendant que vous écrivez",
         "Une réforme de l'impôt sur le revenu part de la baisse de 2020, ou de la loi : changez les valeurs que vous voulez, un clic les rétablit",
         "Il n'est pas nécessaire d'enregistrer pour simuler. Enregistrez pour retrouver les politiques, ou pour les partager",
       ],
@@ -1016,7 +1017,7 @@ export const fr: Texts = {
       words: [],
     },
     results: {
-      summary: "Sur un graphique des revenus, au-dessus de zéro est un gain et au-dessous une perte. Une aide ne change pas les revenus : lisez ce qu'elle coûte, combien d'achats elle ajoute et qui la reçoit.",
+      summary: "Sur un graphique des revenus, au-dessus de zéro est un gain et au-dessous une perte. Une aide à l'achat ne change pas les revenus : lisez ce qu'elle coûte, combien d'achats elle ajoute et qui la reçoit.",
       tips: [
         "Choisissez au-dessus du graphique ce qu'il montre, et par quels groupes : par dixième, par année, ou selon ce que la population dit de ses ménages, comme leur chauffage",
         "Sous chaque graphique : ses chiffres dans un tableau, et le téléchargement en image ou en CSV",

@@ -148,7 +148,7 @@ function NamedNumbers({ rules, terms, onChange }: { rules: Rules; terms: Terms; 
           const later = values.slice(i).map((other) => NAMED + other.name);
           const sign = measure.startsWith("%") ? "%" : measure === "EUR" ? "€" : undefined;
           return (
-            <fieldset key={name} className="space-y-1.5 rounded border border-slate-200 p-2">
+            <fieldset key={name} className="min-w-0 space-y-1.5 rounded border border-slate-200 p-2">
               <legend className="sr-only">{title}</legend>
               <div className="flex items-center gap-2">
                 <Input aria-label={`${t.rules.name}${t.colon}${name}`} className="h-7 text-xs font-medium" value={title} onChange={(event) => { put(i, { ...entry, label: event.target.value }); }} />
@@ -186,7 +186,7 @@ function GroupsOfHouseholds({ rules, terms, columns, onChange }: { rules: Rules;
         {Object.entries(classes).map(([name, groups]) => {
           const put = (next: typeof groups, after = rules) => { onChange({ ...after, classes: { ...after.classes, [name]: next } }); };
           return (
-            <fieldset key={name} className="space-y-2 rounded border border-slate-200 p-2">
+            <fieldset key={name} className="min-w-0 space-y-2 rounded border border-slate-200 p-2">
               <legend className="flex items-center gap-1 px-1 font-medium">
                 {name} <Remove name={name} onClick={() => { onChange({ ...rules, classes: Object.fromEntries(Object.entries(classes).filter(([other]) => other !== name)) }); }} />
               </legend>

@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** Step 1: choose one or several policies and their rates. A run simulates them as shown here, saved or not. */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FolderOpen, Plus, Save } from "lucide-react";
 
 import { findOverlaps, getPortfolio } from "@/api/portfolios";
@@ -63,7 +63,9 @@ export function PoliciesStageScreen() {
   const [dialog, setDialog] = useState<"save" | "open" | null>(null);
   const [opening, setOpening] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
-  const overlaps = useOverlaps(policies);
+  /** The others are still being written: the server would refuse them. */
+  const written = useMemo(() => policies.filter((policy) => whatValuesLack(policy, templates).length === 0), [policies, templates]);
+  const overlaps = useOverlaps(written);
 
   // On a phone, what is added goes far under the list: bring it on screen
   const chosen = useRef<HTMLElement>(null);

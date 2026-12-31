@@ -130,6 +130,8 @@ export interface EffectsResponse {
   } & Record<PaidColumn, number[]>;
   metadata: AboutRun & {
     payments: Payments;
+    /** The columns of `data` that count households, such as those who meet the conditions of an aid. */
+    counts: { column: string; name: Written }[];
     /** Who gets the vouchers here and in real life, and what this population is known to get wrong. */
     energy_voucher: {
       take_up: { text: Text; source: string };

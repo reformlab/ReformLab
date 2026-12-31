@@ -69,7 +69,9 @@ export function ValueInput({ label, parameter, amount, decision, price, signed, 
     </Select>
   ) : null;
 
-  const forWhom = <Choices label={t.decisions.whoGets(label)} value={form} choices={[...forms, ...more]} narrow={narrow && form === ALL} onChange={changeForm} />;
+  const forWhom = <Choices label={t.decisions.whoGets(label)} value={form} choices={[...forms, ...more]} narrow={narrow && form === ALL}
+    // The longest of the other choices would make it too wide to stay beside the number
+    className={more.length > 0 ? "max-w-44" : undefined} onChange={changeForm} />;
 
   return (
     <div className="space-y-1">

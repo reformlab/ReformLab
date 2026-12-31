@@ -11,18 +11,19 @@ export interface Choice {
   group?: string;
 }
 
-export function Choices({ label, value, choices, narrow, onChange }: {
+export function Choices({ label, value, choices, narrow, className, onChange }: {
   label: string;
   value: string;
   choices: Choice[];
   /** Only its arrow is shown. */
   narrow?: boolean;
+  className?: string;
   onChange: (key: string) => void;
 }) {
   const option = ({ key, name }: Choice) => <option key={key} value={key}>{name}</option>;
   const groups = [...new Set(choices.flatMap(({ group }) => group ?? []))];
   return (
-    <Select className={cn("h-7 min-w-0 max-w-full px-1 text-xs", narrow ? "w-6" : "w-auto")} aria-label={label} value={value} onChange={(event) => { onChange(event.target.value); }}>
+    <Select className={cn("h-7 min-w-0 max-w-full px-1 text-xs", narrow ? "w-6" : "w-auto", className)} aria-label={label} value={value} onChange={(event) => { onChange(event.target.value); }}>
       {choices.filter(({ group }) => group === undefined).map(option)}
       {groups.map((group) => <optgroup key={group} label={group}>{choices.filter((choice) => choice.group === group).map(option)}</optgroup>)}
     </Select>

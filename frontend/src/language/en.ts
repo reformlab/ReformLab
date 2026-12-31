@@ -200,6 +200,7 @@ export const en = {
     kind: "What it is",
     kinds: { state: "An aid: households receive it each year", households: "A levy: households pay it each year" },
     who: "Who",
+    households: "Households", // then "who meet the conditions"
     everybody: "All households",
     unless: "All households, unless you add a condition.",
     amount: "How much a year for each household",
@@ -211,20 +212,19 @@ export const en = {
     toFill: "Fill in the empty boxes.",
 
     someValues: "Some values",
-    someLimits: "A lowest or a highest limit",
+    someLimits: "A minimum or a maximum",
     limits: { at_least: "at least", above: "more than", at_most: "at most", below: "less than" },
-    ends: ["lowest limit", "highest limit"],
-    noLimit: ["no lowest limit", "no highest limit"],
+    ends: ["minimum", "maximum"],
+    noLimit: ["no minimum", "no maximum"],
     oneLimit: "Give a limit.",
 
     aNumber: "a number",
     columns: "From the population",
     named: "Numbers with a name",
-    tenth: "Tenth of households, by income",
+    tenth: "Tenth, by income",
     year: "Year",
     calculate: "Calculate",
     ops: { times: "multiplied by", of: "divided by", plus: "plus", minus: "minus", at_least: "at least", at_most: "at most" },
-    signs: { times: "×", of: "÷", plus: "+", minus: "−" },
     removeStep: (step: string) => `Remove: ${step}`,
     asInFile: "As in the file:",
 
@@ -1018,12 +1018,13 @@ export const en = {
       words: [],
     } as HelpEntry,
     policies: {
-      summary: "Choose what to simulate: carbon taxes, an energy voucher, an aid for a purchase or for works, or a reform of the income tax.",
+      summary: "Choose what to simulate: carbon taxes, an energy voucher, any targeted aid or levy, an aid or a tax on a purchase or on works, or a reform of the income tax.",
       tips: [
         "Several taxes add up: the screen says so when they apply to the same fuels",
         "The taxes you choose replace the one in force today. To raise it, choose a tax with the new total rate, or add a second tax to one of €44.6",
         "The energy voucher you choose replaces the one in force. It is simulated alone, or with carbon taxes: multiply its amounts, or change its ceilings and amounts one by one",
         "An aid makes a purchase more likely, such as solar panels: the results say what it costs, how many more people buy, and who receives it",
+        "A targeted aid or levy is yours to write: who, how much, and how many of them claim it. The screen counts the households that meet the conditions while you type",
         "A reform of the income tax starts from the cut of 2020, or from the law: change the values you want, one click puts them back",
         "You do not need to save to run. Save to find the policies again, or to share them",
       ],
@@ -1053,7 +1054,7 @@ export const en = {
       words: [],
     } as HelpEntry,
     results: {
-      summary: "On a chart of incomes, above zero is a gain and below zero a loss. An aid does not change incomes: read what it costs, how many more purchases it brings and who receives it.",
+      summary: "On a chart of incomes, above zero is a gain and below zero a loss. An aid for a purchase does not change incomes: read what it costs, how many more purchases it brings and who receives it.",
       tips: [
         "Choose above the chart what it shows, and by which groups: by tenth, by year, or by what the population says of its households, such as their heating",
         "Under each chart: its figures in a table, and the chart as an image or its figures as a CSV file",

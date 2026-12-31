@@ -80,7 +80,7 @@ export function Conditions({ condition = {}, columns, own, label, empty, terms, 
         const title = known?.title ?? limited.find(({ key }) => key === column)?.name ?? column;
         const values = known?.values ?? accepted?.map((value) => ({ value, title: String(value) })) ?? [];
         return (
-          <fieldset key={column} className="rounded border border-slate-200 px-3 pb-2">
+          <fieldset key={column} className="min-w-0 rounded border border-slate-200 px-3 pb-2">
             <legend className="flex items-center gap-1 px-1 font-medium">
               {title}
               <button type="button" aria-label={t.editor.removeCondition(title)} onClick={() => { change(column, null); }}><Trash2 className="h-3 w-3 text-red-600" /></button>
