@@ -206,6 +206,30 @@ def test_words_that_look_like_numbers_are_words(api: TestClient) -> None:
     assert "never '13': it can be 2A, 75 and 974" in refused.json()["why"]["en"]
 
 
+def test_a_food_voucher_needs_no_energy(api: TestClient) -> None:
+    """The table only says who lives there and what they earn. A carbon tax is the only thing refused."""
+    table = _sent(
+        api,
+        """
+        household_id household_weight income persons children
+        1            1000             9000   1       0
+        2            2000             18000  4       2
+        3            500              60000  3       1
+        """,
+    )
+    (said,) = api.get(f"/api/populations/{table}").json()["warnings"]
+    assert "nothing about energy" in said["en"] and "ne dit rien de l'énergie" in said["fr"]
+
+    amount = {"value": 150, "times": {"column": "persons"}}
+    food = _policy("Food", amount=amount, who={"income": {"below": 20000}}, take_up=0.8)
+    data = _effects(api, _run(api, table, food))["data"]
+    assert data["budget"][0] == pytest.approx(-0.8 * 150 * (1000 * 1 + 2000 * 4))
+    refused = api.post(
+        "/api/runs", json={"population_id": table, "start_year": 2026, "end_year": 2026, "policies": [_TAX]}
+    )
+    assert refused.status_code == 422 and "no carbon_emissions" in refused.json()["why"]["en"]
+
+
 def test_a_levy_replaces_the_carbon_tax_while_households_decide(api: TestClient) -> None:
     """The same as a tax brought to 0 beside the levy: nobody pays the tax in force any more."""
     litres = {"column": "energy_transport_fuel", "plus": {"column": "energy_transport_diesel"}}

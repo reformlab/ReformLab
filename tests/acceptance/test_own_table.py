@@ -22,7 +22,6 @@ household_id,household_weight,income,energy_transport_fuel,energy_transport_dies
 2,2000,30000,0,800,1200,0,South
 3,500,52000,900,700,0,1500,South
 """
-_FUELS = ("energy_transport_fuel", "energy_transport_diesel", "energy_heating_fuel", "energy_natural_gas")
 
 
 def _send(api: TestClient, content: str | bytes, name: str = "my table.csv") -> Any:
@@ -73,13 +72,6 @@ def _run(api: TestClient, population_id: str, rate: float = 100.0) -> Any:
             "before the policy, in EUR per year",
             "exactly",
             id="no income",
-        ),
-        pytest.param(
-            _without(*_FUELS),
-            "nothing about energy",
-            "no column gives it",
-            "litres per year",
-            id="no energy",
         ),
         pytest.param(
             _GOOD.replace("30000", ""),
