@@ -160,6 +160,24 @@ def test_households_can_decide_what_they_buy_at_the_same_time(api: TestClient) -
     assert ranges["revenue"][0] == pytest.approx(_effects(api, levy)["data"]["revenue"][0])
 
 
+def test_an_aid_replaces_rules_that_the_user_writes(api: TestClient) -> None:
+    """100 EUR for the first three tenths become 150 EUR for the first two."""
+    before = {"amount": 100, "who": {"income_decile": {"at_most": 3}}}
+    after = _policy("Fewer", amount=150, who={"income_decile": {"at_most": 2}}, replaces=before)
+    run = _run(api, _DECILES, after)
+    data = _effects(api, run)["data"]
+    assert data["budget"][0] == pytest.approx(0, abs=1)
+    assert data["mean_effect"] == pytest.approx([0, 50, 50, -100, *[0] * 7], abs=1e-9)
+    assert (data["winners"][0], data["losers"][0]) == (pytest.approx(2 * _TENTH), pytest.approx(_TENTH))
+    asked = {"run_id": run, "year": 2026, "view": "budget", "by": []}
+    budget = api.post("/api/views", json=asked).json()["data"]
+    assert budget["paid_transfer"] == [pytest.approx(-300 * _TENTH)]
+    assert budget["replaced_transfer"] == [pytest.approx(300 * _TENTH)]
+    # Nothing that this population documents changes the amounts: a refusal in words, not a failure
+    refused = api.post("/api/indicators/sensitivity", json={"run_id": run})
+    assert refused.status_code == 422 and "no other value" in refused.json()["why"]["en"]
+
+
 def test_words_that_look_like_numbers_are_words(api: TestClient) -> None:
     """Departments 75 and 2A, and a size of 1, 2 or 3+: written as the table has them, or as a number."""
     table = _sent(

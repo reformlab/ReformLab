@@ -241,7 +241,8 @@ def types_asked(policies: Iterable[Mapping[str, Any]]) -> set[str]:
     """Return the types of policy that a run is about: those of its policies, and of what they replace."""
     asked = set()
     for policy in policies:
-        asked |= {policy["policy_type"], policy["parameters"].get("replaces")} & POLICIES.keys()
+        replaced = policy["parameters"].get("replaces")  # a law in force, or rules of the same type
+        asked |= {policy["policy_type"], replaced if isinstance(replaced, str) else ""} & POLICIES.keys()
     return asked
 
 
