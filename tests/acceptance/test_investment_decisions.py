@@ -251,8 +251,8 @@ def test_houses_on_gas_choose_between_four_heating_systems(api: TestClient, tmp_
     listed = api.get("/api/decisions").json()["decisions"]
     (shown,) = [one for one in listed if one["population"] == "made-up-homes"]
     assert shown["first_year"] == 2023
-    # The reader sees words for each group, and for the column that makes the groups: those of the decision, or
-    # those of the population when the column is one of its own
+    # The reader sees words for each group, and for the column that makes the groups: those of the decision,
+    # or those of the population when the column is one of its own
     grouped = [p for p in shown["parameters"] if isinstance(p["value"], dict)]
     groups = {word for p in grouped for word in p["value"] if not word.isdigit()}
     by = {p["by"] for p in grouped if p["by"]}
