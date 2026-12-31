@@ -4,19 +4,23 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+import math
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import MISSING, dataclass, field, fields
+from datetime import date
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, TypeVar, get_args
 
 import yaml
 
 from reformlab.population.pipeline.add import Add, Link
+from reformlab.population.pipeline.compare import Check
 from reformlab.population.pipeline.conditions import Condition, Rule
+from reformlab.population.pipeline.fitting import Shape
 from reformlab.population.pipeline.steps import Amount, Band, Match, Mix, Rank, Start, Word
 from reformlab.population.synthesis import Assumption, Source
 from reformlab.population.table import COLUMNS, PopulationError
-from reformlab.text import Text, Written, in_both, listed, read_written, said
+from reformlab.text import Text, Written, in_both, listed, number, read_written, said
 
 WORDS: dict[str, type[Any]] = {
     "add": Add,
@@ -25,10 +29,50 @@ WORDS: dict[str, type[Any]] = {
     "rank": Rank,
     "band": Band,
     "mix": Mix,
+    "check": Check,
 }
 _TEXTS = ("label", "unit", "range", "source", "assumption", "why", "description")
 _NAMES = ("name", "title", "published", "downloaded", "licence")
 _Made = TypeVar("_Made")
+
+
+def _all(kind: type) -> Callable[[Any], bool]:
+    return lambda value: isinstance(value, list) and all(type(one) is kind for one in value)
+
+
+# What each kind of word holds, by its type in the classes of the steps
+_HELD: dict[str, tuple[Callable[[Any], bool], Text]] = {
+    "int": (
+        lambda value: type(value) is int and value > 0,
+        Text("a whole number above 0", "un nombre entier au-dessus de 0"),
+    ),
+    "str": (lambda value: isinstance(value, str), Text("one name", "un seul nom")),
+    "tuple[str, ...]": (
+        _all(str),
+        Text("a list of names, between [ and ]", "une liste de noms, entre [ et ]"),
+    ),
+    "tuple[int, ...]": (
+        _all(int),
+        Text("a list of whole numbers, between [ and ]", "une liste de nombres entiers, entre [ et ]"),
+    ),
+    "list": (
+        lambda value: isinstance(value, list) and all(isinstance(one, dict) for one in value),
+        Text(
+            "a list, one line starting with - for each", "une liste, une ligne commençant par - pour chacun"
+        ),
+    ),
+    "Condition": (
+        lambda value: isinstance(value, dict),
+        Text("columns with their values, between { and }", "des colonnes avec leurs valeurs, entre { et }"),
+    ),
+    "Mapping": (
+        lambda value: isinstance(value, dict),
+        Text(
+            "names with what they hold, between { and }", "des noms avec ce qu'ils contiennent, entre { et }"
+        ),
+    ),
+    "Shape": (lambda value: value in get_args(Shape), Text("even, or logistic", "even, ou logistic")),
+}
 
 
 @dataclass(frozen=True)
@@ -49,11 +93,16 @@ class Description:
     values: Mapping[str, Mapping[str, Text]] = field(default_factory=dict)
     warnings: tuple[Text, ...] = ()
     columns: tuple[str, ...] = ()
+    ends: Mapping[str, tuple[float, float]] = field(
+        default_factory=dict
+    )  # of the ranges given as two numbers
 
-    def number(self, name: str) -> float:
-        """Return the number of an assumption. One in % is read as a share."""
+    def number(self, name: str, value: float | None = None) -> float:
+        """Return the number of an assumption, or another value for it. One in % is read as a share."""
         one = next(one for one in self.assumptions if one.name == name)
-        return float(one.value) / (100 if one.unit and one.unit.en.startswith("%") else 1)
+        return float(one.value if value is None else value) / (
+            100 if one.unit and one.unit.en.startswith("%") else 1
+        )
 
 
 def read_description(path: Path) -> Description:
@@ -84,6 +133,12 @@ def read_description(path: Path) -> Description:
 
 
 def _read(data: dict[str, Any], path: Path) -> Description:
+    for kind, names in {
+        "list": ("sources", "assumptions", "steps", "rules"),
+        "Mapping": ("names", "values"),
+    }.items():
+        for name in names:
+            _held(name, data.get(name), kind, path, "")
     made_from: dict[str, str] = {}  # each table with its source
     sources = []
     for entry in data.get("sources", ()):
@@ -93,6 +148,15 @@ def _read(data: dict[str, Any], path: Path) -> Description:
     steps = [_step(step, path) for step in data.get("steps", ())]
     start = _made(Start, data.get("start", {}), path, "start")
     for table in _files(start, [step for _, step in steps]):
+        if Path(table).name != table or "\\" in table:
+            raise _refusal(
+                path.name,
+                Text(f"'{table}' is the path of a file", f"« {table} » est le chemin d'un fichier"),
+                Text(
+                    "Put the file next to the description, and write its name alone",
+                    "Mettez le fichier à côté de la description, et écrivez seulement son nom",
+                ),
+            )
         if table not in made_from:
             raise _refusal(
                 path.name,
@@ -118,8 +182,25 @@ def _read(data: dict[str, Any], path: Path) -> Description:
             for column, some in data.get("values", {}).items()
         },
         "warnings": tuple(_words(words, "warnings") for words in data.get("warnings", ())),
+        "ends": {
+            one["name"]: tuple(one["range"])
+            for one in data.get("assumptions", ())
+            if _is_range(one.get("range"))
+        },
     }
-    return _made(Description, data | ready, path, "", given=ready)
+    description = _made(Description, data | ready, path, "", given=ready)
+    for one in description.assumptions:
+        low, high = description.ends.get(one.name, (-math.inf, math.inf))
+        if isinstance(one.value, (int, float)) and not low <= one.value <= high:
+            raise _refusal(
+                path.name,
+                Text(
+                    f"'{one.name}' is {one.value:.10g}, outside its range: {one.range.en}",
+                    f"« {one.name} » vaut {one.value:.10g}, hors de sa fourchette : {one.range.fr}",
+                ),
+                Text("Correct the value or the range", "Corrigez la valeur ou la fourchette"),
+            )
+    return description
 
 
 def _step(data: Mapping[str, Any], path: Path) -> tuple[str, Word]:
@@ -165,8 +246,36 @@ def _made(
             ),
             Text(f"The words here are {known.en}", f"Les mots possibles ici sont {known.fr}"),
         )
-    read = {name: _value(name, value, path) for name, value in data.items() if name in expected}
+    read = {}
+    for name, value in data.items():
+        if name in given and name in expected:
+            read[name] = value  # already read
+        elif name in expected:
+            read[name] = _value(name, _held(name, value, str(expected[name].type), path, where), path)
     return kind(**read)
+
+
+def _held(name: str, value: Any, kind: str, path: Path, where: str) -> Any:
+    """Return a value of the kind that its word needs, or refuse it. A year or a date can be a name."""
+    if (
+        isinstance(value, (int, float, date))
+        and not isinstance(value, bool)
+        and kind.startswith(("str", "Written"))
+    ):
+        value = str(value)
+    kind = "Mapping" if kind.startswith("Mapping") else kind.removesuffix(" | None")
+    right, needed = _HELD.get(kind, (lambda _: True, Text.same("")))
+    if name == "value":
+        right = lambda value: not isinstance(value, float) or math.isfinite(value)  # noqa: E731
+        needed = Text("a number", "un nombre")
+    if value is not None and not right(value):
+        place = f"{where}: {name}" if where else name
+        raise _refusal(
+            path.name,
+            Text(f"'{place}' holds {value!r:.60}", f"« {place} » contient {value!r:.60}"),
+            Text(f"Write {needed.en}", f"Écrivez {needed.fr}"),
+        )
+    return value
 
 
 def _words(value: Any, name: str) -> Text:
@@ -180,11 +289,23 @@ def _value(name: str, value: Any, path: Path) -> Any:
         return Condition(value)
     if name == "link" and isinstance(value, dict):
         return _made(Link, value, path, "link")
+    if name == "range" and _is_range(value):
+        low, high = (number(one, ",.10g") for one in value)
+        return Text(f"{low.en} to {high.en}", f"{low.fr} à {high.fr}")
     if name in _TEXTS and value is not None:
         return _words(value, name)
     if isinstance(value, dict) and value.keys() == {"en", "fr"}:
         return read_written(value, name)
     return tuple(value) if isinstance(value, list) else value
+
+
+def _is_range(value: Any) -> bool:
+    """Say whether a range is given as its lowest and its highest number."""
+    return (
+        isinstance(value, list)
+        and len(value) == 2
+        and all(type(one) in (int, float) and math.isfinite(one) for one in value)
+    )
 
 
 def _files(start: Start, steps: Collection[Word]) -> list[str]:

@@ -151,6 +151,19 @@ class PopulationLibrary:
             raise
         return self.find(population_id)
 
+    def keep(self, made: Path) -> Population:
+        """Keep a population made from tables: the folder that ``population/pipeline`` wrote."""
+        name = "".join(re.findall(r"[A-Za-z0-9_-]", str(read_recipe(made)["id"])))[:40].lstrip("_-")
+        population_id = f"{name or 'made'}-{uuid.uuid4().hex[:8]}"
+        hidden = self._uploaded / f".{population_id}"  # until it is complete
+        try:
+            shutil.copytree(made, hidden)
+            hidden.rename(self._uploaded / population_id)
+        except BaseException:
+            shutil.rmtree(hidden, ignore_errors=True)
+            raise
+        return self.find(population_id)
+
     def delete(self, population_id: str) -> None:
         """Delete a population that a user sent.
 

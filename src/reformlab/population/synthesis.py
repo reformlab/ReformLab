@@ -133,6 +133,9 @@ class Recipe:
     who is entitled to it by one of the columns ``not_by``. ``precision`` says what a small move of a ceiling
     is worth. ``averages``: each row is the average of many households, not one of them or households all
     alike, so that few rows can stand for a group.
+
+    ``tables``: each line of the tables next to what the households give, ``closeness``: how many are close
+    (``pipeline/compare.py``), and ``pairs``: how it is known that two columns go together.
     """
 
     id: str
@@ -147,6 +150,9 @@ class Recipe:
     values: Mapping[str, Mapping[str, Text]] = field(default_factory=dict)
     energy_voucher: Mapping[str, Any] = field(default_factory=dict)
     averages: bool = False
+    tables: Sequence[Any] = ()
+    closeness: Sequence[Any] = ()
+    pairs: Sequence[Any] = ()
 
 
 def split_by_shares(
@@ -281,8 +287,9 @@ def write_recipe(folder: Path, recipe: Recipe, data_file: str) -> None:
         for name in ("policy", "ours"):
             if not shown[name]:
                 del shown[name]
-    if not recipe.energy_voucher:
-        del content["energy_voucher"]
+    for name in ("energy_voucher", "tables", "closeness", "pairs"):
+        if not content[name]:
+            del content[name]
     content["output"] = output_of(path, table)
     text = json.dumps(content, indent=2, ensure_ascii=False)
     (folder / RECIPE_FILE).write_text(text + "\n", encoding="utf-8")

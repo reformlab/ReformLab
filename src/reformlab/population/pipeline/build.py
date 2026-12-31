@@ -14,6 +14,7 @@ import numpy as np
 import pyarrow as pa
 
 from reformlab.data.weights import WEIGHT_COLUMN
+from reformlab.population.pipeline.compare import Compared, closeness, compare
 from reformlab.population.pipeline.conditions import ALWAYS, Rule
 from reformlab.population.pipeline.description import Description
 from reformlab.population.pipeline.households import IDENTIFIER, Households
@@ -59,6 +60,7 @@ class Built:
     steps: tuple[Step, ...]
     assumptions: tuple[Assumption, ...]
     pairs: tuple[Pair, ...]
+    tables: tuple[Compared, ...] = ()  # only if asked, see ``build``
 
     def write(
         self,
@@ -86,18 +88,25 @@ class Built:
             warnings=about.warnings,
             values=about.values,
             energy_voucher=energy_voucher or {},
+            tables=self.tables,
+            closeness=closeness(self.tables),
+            pairs=self.pairs if self.tables else (),
         )
         folder.mkdir(parents=True, exist_ok=True)
         write_numbered(folder / DATA_FILE, self.table)
         write_recipe(folder, recipe, DATA_FILE)
 
 
-def build(description: Description, change: Mapping[str, float] | None = None) -> Built:
+def build(
+    description: Description, change: Mapping[str, float] | None = None, *, each_line: bool = False
+) -> Built:
     """Make the households of a description.
 
     Args:
         description: What to make, from ``read_description``.
         change: Other values for some assumptions, by name: the ends of their range, for example.
+        each_line: Also put each line of each table next to what the households give. It takes up to a half
+            more time.
 
     Raises:
         PopulationError: If a table or a step cannot be used, or if households break a rule.
@@ -134,7 +143,8 @@ def build(description: Description, change: Mapping[str, float] | None = None) -
     written = {one.name for one in description.assumptions}  # what a step supposes, with a better range
     supposed = [one for one in homes.assumed.values() if one.name not in written]
     assumptions = (*description.assumptions, *supposed)
-    return Built(description, table, tuple(steps), assumptions, tuple(pairs))
+    tables = compare(homes, description) if each_line else ()
+    return Built(description, table, tuple(steps), assumptions, tuple(pairs), tables)
 
 
 def _rounded(column: np.ndarray) -> np.ndarray:
