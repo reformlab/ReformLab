@@ -157,7 +157,7 @@ describe("a run", () => {
     const details = await openDetails();
     expect(await details.findByText("1,000, one per row of the population and year")).toBeInTheDocument();
     const value = (label: string) => details.getByText(label).nextElementSibling;
-    expect(value("Cars and heating systems bought")).toHaveTextContent("Simulated");
+    expect(value("Decisions of households")).toHaveTextContent("Simulated");
     expect(value("Identifier of its record")).toHaveTextContent("record-1");
     expect(value("Columns")).toHaveTextContent("income, carbon_tax");
     expect(screen.getAllByText("run-1")).toHaveLength(1);

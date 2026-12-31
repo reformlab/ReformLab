@@ -4,12 +4,14 @@
 
 from __future__ import annotations
 
+from functools import reduce
+from operator import getitem
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-from reformlab.investment import load_example
+from reformlab.investment import InvestmentRun, load_example
 
 _HOMES, _TYPES = "made-up-homes", "fr-types-2019"
 _AID = {"small_aid": 1000, "large_aid": 1000}
@@ -29,6 +31,12 @@ def _request(population: str, *policies: dict[str, Any], **more: Any) -> dict[st
     return {"population_id": population, **years, "policies": [*policies], **more}
 
 
+def _range(api: TestClient, run_id: str) -> dict[str, dict[str, Any]]:
+    """The totals of 2026 with each documented value changed, by variant."""
+    data = api.post("/api/indicators/sensitivity", json={"run_id": run_id}).json()["data"]
+    return {name: {key: data[key][i] for key in data} for i, name in enumerate(data["variant"])}
+
+
 def _effects(api: TestClient, population: str, *policies: dict[str, Any], **more: Any) -> dict[str, Any]:
     """The effects of 2026 on all households, and what the answer says of the run."""
     run = api.post("/api/runs", json=_request(population, *policies, **more))
@@ -41,12 +49,22 @@ def _effects(api: TestClient, population: str, *policies: dict[str, Any], **more
 def test_an_aid_and_a_voucher_are_added(api: TestClient) -> None:
     """The voucher changes no choice, and the aid changes no income: the budget is the sum."""
     aid, voucher = _aid(**_AID), _voucher(2)
-    alone = [_effects(api, _TYPES, one)["budget"] for one in (aid, voucher)]
+    of_aid, of_voucher = (_effects(api, _TYPES, one) for one in (aid, voucher))
+    alone = [of_aid["budget"], of_voucher["budget"]]
     both = _effects(api, _TYPES, aid, voucher)
     assert both["budget"] == pytest.approx(sum(alone)) and max(alone) < -100e6
     assert both["aid_cost"] == pytest.approx(-alone[0])
     assert both["about"]["policy_types"] == ["energy_voucher", "purchase_aid"]
     assert both["revenue"] is None  # neither is a tax
+    # The range has what other incomes change in the vouchers, and what other buyers change in the aid
+    by_aid, by_voucher, ranges = (_range(api, one["run_id"]) for one in (of_aid, of_voucher, both))
+    incomes = [name for name in by_voucher if name.startswith("voucher_")]
+    assert incomes and {*incomes, *by_aid} == {*ranges}
+    for name in incomes:
+        for amount in ("paid_energy_voucher", "entitled_households", "mean_effect_d0", "mean_effect_d1"):
+            assert ranges[name][amount] == pytest.approx(by_voucher[name][amount])
+        assert ranges[name]["budget"] == pytest.approx(by_voucher[name]["budget"] + alone[0])
+    assert ranges["panels_high"]["budget"] == pytest.approx(by_aid["panels_high"]["budget"] + alone[1])
 
     # With a tax that gives everything back as well, each has its bar in the chart of the State
     tax: dict[str, Any] = {"name": "Tax", "policy_type": "carbon_tax", "rate_schedule": {"2026": 80}}
@@ -63,14 +81,6 @@ def test_an_aid_and_a_voucher_are_added(api: TestClient) -> None:
     bars = [state[one] for one in ("received", *paid, *replaced)]
     assert sum(bars) == pytest.approx(state["change"]) == pytest.approx(of_all["budget"])
     assert -state["paid_purchase_aid"] == pytest.approx(of_all["aid_cost"]) == of_all["paid_purchase_aid"]
-
-    # The range of the aid is there. The other incomes, which decide who has a voucher, are left out
-    ranges = api.post("/api/indicators/sensitivity", json={"run_id": both["run_id"]}).json()
-    budgets = ranges["data"]["budget"]
-    assert min(budgets) < both["budget"] < max(budgets)
-    paid = ranges["data"]["paid_purchase_aid"]
-    assert paid[0] == pytest.approx(both["aid_cost"]) and min(paid) < paid[0] < max(paid)
-    assert "who receives the energy voucher" in ranges["warnings"][0]["en"]
 
 
 def test_an_aid_that_the_law_already_gives_is_replaced(api: TestClient) -> None:
@@ -232,6 +242,16 @@ def test_the_decisions_and_who_can_take_them(api: TestClient) -> None:
     assert car["populations"] == ["fr-deciles-2017"] and car["options"][0]["way"]["en"] == "New car"
 
 
+def test_every_group_of_a_value_is_said_in_words(api: TestClient) -> None:
+    """A value can depend on a class of the decision, or on a column of the population: both have a name."""
+    decisions = api.get("/api/decisions").json()["decisions"]
+    values = [(one, value) for one in decisions for value in one["parameters"] if value["by"]]
+    assert {value["by"] for _, value in values} >= {"aid_income", "dwelling"}
+    for decision, value in values:
+        words = decision["columns"].get(value["by"], decision["words"])
+        assert {value["by"], *value["value"]} <= {*words}, value["name"]
+
+
 def test_a_decision_is_checked_while_it_is_written(api: TestClient) -> None:
     mine = load_example("solar_panels") | {"id": "mine", "who": {"panels": ["large"], "roof": ["flat"]}}
     checked = api.post("/api/decisions", json={"written": mine}).json()
@@ -244,15 +264,96 @@ def test_a_decision_is_checked_while_it_is_written(api: TestClient) -> None:
         for before in ([], ["solar_panels"])
     )
     assert "has no panels" in alone["problems"][_TYPES]["en"] and _TYPES in following["populations"]
+    assert following["who"]["en"] == "Households with “Solar panels” = 6 kWp"
 
-    # What is wrong says where
-    mine["options"][1]["price"] = 9000
+    # The format can go without ids and without values, not the form of the screen
+    options = [{"name": "Nothing"}, {"name": "Insulation", "share": 1, "price": 1000}]
+    short = {"name": "Works", "options": options, "sensitivity": 0}
+    written = api.post("/api/decisions", json={"written": short}).json()["written"]
+    assert [one["id"] for one in (written, *written["options"])] == ["Works", "Nothing", "Insulation"]
+    assert written["values"] == []
+
+
+def _end(name: str, end: str, value: float) -> dict[str, Any]:
+    return {"name": f"{name}_{end}", "label": "Another value", "source": "A quote", "set": {name: value}}
+
+
+@pytest.mark.parametrize(
+    ("place", "wrong", "where", "why"),
+    [
+        (("options", 1, "price"), 9000, "options.1.price", "has no source"),
+        (("options", 1, "name"), None, "options.1", "It does not say 'name'"),
+        (("values", 2, "source"), None, "values.2", "'small_price' has no 'source'"),
+        (("values", 2, "unit"), None, "values.2", "'small_price' has no 'unit'"),
+        (("values", 2, "value"), None, "values.2.value", "It does not say 'value'"),
+        (("values", 2, "source"), {"en": "A quote"}, "values.2", "source is not given in both languages"),
+        (("variants", 0, "set"), None, "variants.0", "It does not say 'set'"),
+        (("options", 1), "small", "options.1", "What is here must be an object, between { }"),
+        (("variants",), {}, "", "'variants' must be a list, between [ ]"),
+        # What a user can type
+        (("name",), "", "name", "The name is empty"),
+        (("options", 1, "name"), {"en": "", "fr": ""}, "options.1.name", "The name is empty"),
+        (("options", 1, "name"), "Nothing", "options.1.name", "Two options are called 'Nothing'"),
+        (("values", 0, "value"), 150, "values.0.value", "is 150%, and must be between 0 and 100%"),
+        (
+            ("values", 0, "value"),
+            99.6,
+            "values.1.value",
+            "add up to 100.033%, and must",
+        ),
+        (("values", 2, "value"), -9000, "values.2.value", "is -9000, and must be 0 or more"),
+        (("variants",), [_end("small_price", "low", 9500)], "values.2", "9500, is above 9000"),
+        (("variants",), [_end("small_price", "high", 8000)], "values.2", "8000, is below 9000"),
+        (("variants",), [_end("small_price", "low", -1)], "values.2.value", "must be 0 or more"),
+    ],
+)
+def test_a_mistake_in_a_decision_says_where_it_is(
+    api: TestClient, place: tuple[str | int, ...], wrong: Any, where: str, why: str
+) -> None:
+    """``None``: it is missing. The screen shows these words, for what is typed as for a file."""
+    mine: Any = load_example("solar_panels")
+    *path, key = place
+    part = reduce(getitem, path, mine)
+    if wrong is None:
+        del part[key]
+    else:
+        part[key] = wrong
     refused = api.post("/api/decisions", json={"written": mine})
     assert refused.status_code == 422
-    assert refused.json()["where"] == "options.1.price" and "has no source" in refused.json()["why"]["en"]
+    assert refused.json().get("where", "") == where and why in refused.json()["why"]["en"]
 
 
-def test_what_each_option_costs_today_and_with_the_policy(api: TestClient) -> None:
+def test_the_words_of_a_decision_stay_its_own(api: TestClient) -> None:
+    """Every decision written on screen calls its first option ``option_1``: none renames another."""
+
+    def written(name: str, option: str, **more: Any) -> dict[str, Any]:
+        column = f"{name}_taken"
+        value = {"unit": "EUR", "source": "Made up", "label": "Price", "role": "cost"}
+        return {
+            "id": name,
+            "name": name.capitalize(),
+            "who": {column: ["none"]} | more,
+            "start": {column: "none"},
+            "options": [
+                {"id": "none", "name": "Nothing"},
+                {"id": "option_1", "name": option, "share": 1, "price": "cost", "sets": {column: "option_1"}},
+            ],
+            "sales_if_10_percent_cheaper": 0.1,
+            "values": [{"name": "cost", "value": 5000, **value}],
+            "words": {column: name.capitalize(), "option_1": option, "none": "not yet"},
+        }
+
+    battery = written("battery", "Battery of 5 kWh")
+    control = written("control", "Box", battery_taken=["option_1"])
+    said = api.post("/api/decisions", json={"written": control, "before": [battery]}).json()
+    assert said["who"]["en"] == "Households with “Control” = not yet and “Battery” = Battery of 5 kWh"
+
+
+def test_what_each_option_costs_today_and_with_the_policy(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The screen asks while the user types: the range, one calculation for each documented value, is not made
+    monkeypatch.delattr(InvestmentRun, "_variants")
     request = _request(_HOMES, _aid(small_aid={"value": 10, "percent_of": "small_price"}))
     nothing, small, large = api.post("/api/runs/options", json=request).json()
     assert small["deciders"] == 2000  # those who live in one of the 20 kinds of houses, of 100 households
