@@ -21,6 +21,7 @@ import runpy
 import sys
 from importlib.metadata import version
 from pathlib import Path
+from statistics import NormalDist
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -28,7 +29,6 @@ import pyarrow as pa
 import pyarrow.csv as pa_csv
 from french_figures import INSEE_LICENCE, POPULATIONS, write_variants
 from openfisca_france import CountryTaxBenefitSystem
-from tax_income_of_homes import share_below
 
 from reformlab.computation.tax_households import REFERENCE_INCOME, TAX_HOUSEHOLD
 from reformlab.computation.types import PopulationData
@@ -115,6 +115,20 @@ def income_cells() -> tuple[np.ndarray, np.ndarray]:
     limits = np.r_[np.arange(0, 50_000, STEP), np.arange(50_000, 100_001, 2_500)]
     means = 1000 * BY_INCOME["income_thousand_eur"][RICH] / BY_INCOME["tax_households"][RICH]
     return limits, np.r_[(limits[1:] + limits[:-1]) / 2, means]
+
+
+_SCORES = np.array([NormalDist().inv_cdf(tenth / 10) for tenth in range(1, 10)])
+
+
+def share_below(amounts: np.ndarray, deciles: np.ndarray) -> np.ndarray:
+    """Return the share of the households below each amount, from the nine deciles.
+
+    From one decile to the next, the logarithm of income is a straight line of the normal score.
+    """
+    known, wanted = np.log(deciles), np.log(np.maximum(amounts, 1))
+    line = np.clip(np.searchsorted(known, wanted) - 1, 0, 7)
+    slope = np.diff(_SCORES) / np.diff(known)
+    return np.array([NormalDist().cdf(z) for z in _SCORES[line] + (wanted - known[line]) * slope[line]])
 
 
 def types_by_income(choices: Choices) -> tuple[Columns, np.ndarray]:

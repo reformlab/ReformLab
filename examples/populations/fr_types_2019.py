@@ -14,7 +14,6 @@ Run: ``uv run python examples/populations/fr_types_2019.py``
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -39,7 +38,6 @@ from french_figures import (
 )
 
 from reformlab.data.weights import household_weights
-from reformlab.population.library import RECIPE_FILE
 from reformlab.population.pipeline import Built, build, read_description
 from reformlab.population.synthesis import Check, write_numbered
 from reformlab.templates.current_law import CURRENT_LAW_RATE
@@ -143,10 +141,13 @@ def write_tables(folder: Path = INPUTS) -> None:
 # --- What the result is worth -----------------------------------------------------------------------------
 
 
+ENERGY_AT_HOME = "Tax paid on energy at home"
+
+
 def known_gaps() -> dict[str, Text]:
     """Give the published amounts that the households do not find again, and what is known of the reason."""
     return {
-        "Tax paid on energy at home": Text(
+        ENERGY_AT_HOME: Text(
             "Not explained. Homes burn here what D measured in 2019. S9 was written in March 2019, so its "
             "amount is a forecast, and its table on homes could not be read.",
             "Écart non expliqué. Les logements consomment ici ce que D a mesuré en 2019. S9 date de mars "
@@ -306,20 +307,22 @@ def carbon_ranges(table: pa.Table, checks: Sequence[Check]) -> list[dict[str, An
     ]
 
 
-def made_again_up_to(column: str, change: Mapping[str, float], rows: int | None = None) -> pa.Table:
+def made_again_up_to(
+    column: str, change: Mapping[str, float], rows: int | None = None, inputs: Path = INPUTS
+) -> pa.Table:
     """Make the households again with other assumptions, without the steps that come after this amount."""
-    description = read_description(INPUTS / "description.yaml")
+    description = read_description(inputs / "description.yaml")
     last = [title for title, _ in description.steps].index(f"amount {column}")
     start = replace(description.start, rows=rows or description.start.rows)
     short = replace(description, start=start, steps=description.steps[: last + 1], rules=(), columns=())
     return build(short, change).table
 
 
-def heating_ranges(table: pa.Table) -> list[dict[str, Any]]:
+def heating_ranges(table: pa.Table, inputs: Path = INPUTS) -> list[dict[str, Any]]:
     """Say what each tenth burns at home at both ends of the range of the link between income and heating."""
     ranges = []
     for name, (strength, label) in HEATING_RANGE.items():
-        other = made_again_up_to(HEATING["oil"], {"income_and_heating": strength})
+        other = made_again_up_to(HEATING["oil"], {"income_and_heating": strength}, inputs=inputs)
         scale = {}
         for fuel in HEATING.values():
             burnt, now = (by_tenth(homes, homes[fuel].to_numpy()) for homes in (other, table))
@@ -328,28 +331,40 @@ def heating_ranges(table: pa.Table) -> list[dict[str, Any]]:
     return ranges
 
 
-def main(folder: Path = FOLDER) -> None:
-    built = build(read_description(INPUTS / "description.yaml"))
-    folder.mkdir(parents=True, exist_ok=True)
+def voucher_ranges(folder: Path, inputs: Path = INPUTS) -> list[dict[str, Any]]:
+    """Write the tax incomes that each household could have, and say why."""
     ranges = []
     for name, (change, label) in RANGE.items():
         # The file only holds the tax income: the other columns stay those of the main table
-        write_numbered(
-            folder / f"{name}.parquet", made_again_up_to("tax_income", change).select(["tax_income"])
-        )
+        other = made_again_up_to("tax_income", change, inputs=inputs).select(["tax_income"])
+        write_numbered(folder / f"{name}.parquet", other)
         ranges.append({"name": name, "label": label, "source": NO_FILE, "data": f"{name}.parquet"})
-    checks = checks_of(built.table)
-    write_variants(folder, [*carbon_ranges(built.table, checks), *heating_ranges(built.table), *ranges])
+    return ranges
+
+
+def write_all(
+    folder: Path, inputs: Path, built: Built, checks: Sequence[Check], says_little: Sequence[str], others: str
+) -> None:
+    """Write the households with their recipe, their checks and their range, then print the checks.
+
+    The last warning of the description says what a move of a ceiling of the voucher is worth: the results
+    show it when a run moves one. ``others`` are the sources of the checks that the description does not name.
+    """
+    ranges = [*carbon_ranges(built.table, checks), *heating_ranges(built.table, inputs)]
+    write_variants(folder, [*ranges, *voucher_ranges(folder, inputs)])
     complete: Built = replace(built, steps=(*built.steps, made_again(folder)))
-    shared = [SOURCES[name] for name in ("E", "F", "S5", "S6", "S7", "S9", "S10", "S12")]
-    asked = [source for source in VOUCHER_SOURCES if source.id in ("K", "L", "M", "N", "P")]
-    # The last warning says what a move of a ceiling is worth: the results show it when a run moves one
-    voucher = {"not_by": SAYS_LITTLE, "precision": complete.description.warnings[-1]}
-    complete.write(folder, checks, [*shared, *asked], voucher)
+    voucher = {"not_by": says_little, "precision": complete.description.warnings[-1]}
+    complete.write(folder, checks, [*(SOURCES[name] for name in others.split()), *VOUCHER_SOURCES], voucher)
     print(f"{built.table.num_rows} households written to {folder}")
-    for check in json.loads((folder / RECIPE_FILE).read_text(encoding="utf-8"))["checks"]:
-        name, gap = check["name"]["en"], check["obtained"] / check["published"] - 1
-        print(f"{name:<80} {check['obtained']:9.2f} {check['published']:9.2f} {gap:+.0%} {check['passed']}")
+    for check in checks:
+        gap = check.obtained / check.published - 1
+        print(f"{check.name.en:<96} {check.obtained:10.2f} {check.published:10.2f} {gap:+.0%} {check.passed}")
+
+
+def main(folder: Path = FOLDER) -> None:
+    built = build(read_description(INPUTS / "description.yaml"))
+    folder.mkdir(parents=True, exist_ok=True)
+    write_all(folder, INPUTS, built, checks_of(built.table), SAYS_LITTLE, "E F S5 S6 S7 S9 S10 S12")
 
 
 if __name__ == "__main__":

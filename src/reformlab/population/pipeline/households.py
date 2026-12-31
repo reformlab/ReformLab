@@ -38,9 +38,11 @@ _CORRECT_THE_FILE = Text(
 )
 
 
-def misplaced(table: str, percent: float) -> Figure:
-    """Say in the recipe how far the households are from a published table."""
+def misplaced(table: str, percent: float, worst: Text | None = None) -> Figure:
+    """Say in the recipe how far the households are from a table: all of them, or those of the worst group."""
     label = Text(f"% of households misplaced in {table}", f"% de ménages mal placés dans {table}")
+    if worst:
+        label = Text(f"{label.en}, largest by {worst.en}", f"{label.fr}, maximum par {worst.fr}")
     return Figure(label, round(float(percent), 3))
 
 

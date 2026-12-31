@@ -1,0 +1,543 @@
+# The households of France one by one, from the census. The words of this file are explained in
+# src/reformlab/population/pipeline/__init__.py, and examples/populations/fr_households_2019.py builds it.
+# The result, and the tables made from the files, are never put in this repository.
+id: fr-households-2019
+title: {en: "French households, 2019", fr: "Ménages français, 2019"}
+description:
+  en: >-
+    300,000 homes of the census of 2020, with all that it says of each one together: the persons, their age and
+    occupation, the department, the home, its heating and its cars. The rest comes from published tables, and the
+    fuel of the cars from a similar household of a survey: incomes, energy, energy label, rent, spending and
+    wealth.
+  fr: >-
+    300 000 logements du recensement de 2020, avec tout ce qu'il dit de chacun ensemble : les personnes, leur âge
+    et leur métier, le département, le logement, son chauffage et ses voitures. Le reste vient de tableaux
+    publiés, et le carburant des voitures d'un ménage semblable d'une enquête : revenus, énergie, étiquette
+    énergie, loyer, dépenses et patrimoine.
+years: [2019]
+
+# Written once, in data/populations/fr-types-2019/inputs/description.yaml, and copied by the script. Each source
+# has here the tables that this population takes from it
+from_types:
+  sources:
+    G: [homes.parquet, year_all.csv, year_period.csv, surface.csv]
+    H: [living_all.csv, living_age_band.csv, living_size.csv, living_tenure.csv, living_family.csv,
+      declared_2019_all.csv, declared_2019_family.csv, declared_2019_age.csv, declared_2019_tenure.csv,
+      declared_2019_size.csv]
+    I: [declared_2023_all.csv, declared_2023_family.csv, declared_2023_age.csv, declared_2023_tenure.csv,
+      declared_2023_size.csv]
+    J: []
+    R: []
+    A: [donors.parquet]
+    B: []
+    D: [heating_2019.csv]
+  assumptions: [households_in_2019, same_rank, same_rank_in_2023, taxed, others_counted, gas_burnt, oil_burnt,
+    surfaces, voucher_received]
+
+sources:
+- id: T
+  title: SDES et ONRE, Le parc de logements par classe de performance énergétique au 1er janvier 2024
+  url: "https://www.statistiques.developpement-durable.gouv.fr/\
+    le-parc-de-logements-par-classe-de-performance-energetique-au-1er-janvier-2024"
+  published: "2024-12-20"
+  downloaded: "2026-12-30"
+  licence: Licence Ouverte (https://www.statistiques.developpement-durable.gouv.fr/mentions-legales)
+  file: https://www.statistiques.developpement-durable.gouv.fr/media/7941/download?inline
+  sha256: c4a7d269905558159fcdaa0a4644246e1e1143d0c14e720638c4183ee82bc77c
+  tables: [label_dwelling.csv, label_surface_of_label.csv, label_built.csv, label_energy_of_label.csv,
+    label_region.csv, label_tenure_of_label_dwelling.csv, label_income_fifth_tenure_of_label.csv]
+- id: Q
+  title: INSEE, enquête Budget de famille 2017, tableaux TM102 à TM107, France métropolitaine
+  url: https://www.insee.fr/fr/statistiques/4648319
+  published: "2020-09-15"
+  downloaded: "2026-12-30"
+  licence: Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)
+  file: https://www.insee.fr/fr/statistiques/fichier/4648319/bdf2017fm_csv.zip
+  sha256: 31683080abc029659b516cab8d49a7156f0176fa5bc9de1cd1cd869524fe63b7
+  tables: [spending_family_of_budget.csv, spending_age_of_budget.csv, spending_owns.csv,
+    spending_income_decile.csv]
+- id: W
+  title: INSEE, Revenus et patrimoine des ménages, édition 2024, fiche 2.6, patrimoine brut au début de 2021
+  url: https://www.insee.fr/fr/statistiques/7941421?sommaire=7941491
+  published: "2024-10-17"
+  downloaded: "2026-12-30"
+  licence: Licence Ouverte 2.0 (https://www.insee.fr/fr/information/2008466)
+  file: https://www.insee.fr/fr/statistiques/fichier/7941421/RPM2024-F26.xlsx
+  sha256: bc77c713b75c37b7a0649010e373a5f4d4e5d6549de2b27e6e363af46ba0e44a
+  tables: [wealth_all.csv, wealth_occupation.csv, wealth_age_of_wealth.csv, wealth_income_quarter.csv]
+- id: V
+  title: "Carte des loyers, loyers d'annonce des appartements par commune en 2018. Estimations UMR 1041 CESAER
+    (AgroSup Dijon-INRAE) à partir des données SeLoger, leboncoin, PAP"
+  url: "https://www.data.gouv.fr/datasets/\
+    carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2018"
+  published: "2020-12-03"
+  downloaded: "2026-12-30"
+  licence: Licence Ouverte 2.0 (https://www.etalab.gouv.fr/licence-ouverte-open-licence)
+  file: "https://static.data.gouv.fr/resources/\
+    carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2018/20201203-114600/\
+    indicateurs-loyers-appartements.csv"
+  sha256: c4b74690d29ff920d1dcdeeb4b4fd71af1bc8e0a7a755b4c62f28f1e90261a3a
+  tables: [rent_asked.csv]
+- id: V2
+  title: "Carte des loyers, loyers d'annonce des maisons par commune en 2018. Estimations UMR 1041 CESAER
+    (AgroSup Dijon-INRAE) à partir des données SeLoger, leboncoin, PAP"
+  url: "https://www.data.gouv.fr/datasets/\
+    carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2018"
+  published: "2020-12-03"
+  downloaded: "2026-12-30"
+  licence: Licence Ouverte 2.0 (https://www.etalab.gouv.fr/licence-ouverte-open-licence)
+  file: "https://static.data.gouv.fr/resources/\
+    carte-des-loyers-indicateurs-de-loyers-dannonce-par-commune-en-2018/20201203-114457/\
+    indicateurs-loyers-maisons.csv"
+  sha256: df3fe805b447adce8f9d8b657ec4f7ed852191ad8a5d823616b5f8e2046f22a6
+- id: U
+  title: Observatoires locaux des loyers, niveau des loyers en 2025 pour l'agglomération de Lille
+  url: https://www.data.gouv.fr/datasets/resultats-des-observatoires-locaux-des-loyers-par-agglomeration
+  published: "2026-12-28"
+  downloaded: "2026-12-30"
+  licence: Licence Ouverte 2.0 (https://www.etalab.gouv.fr/licence-ouverte-open-licence)
+  file: https://www.observatoires-des-loyers.org/datagouv/2025/Base_OP_2025_L5900.zip
+  sha256: b2253d39c31b57863aeac48b5372b93913711021a0b4ef99b9ee0c8cfe21f668
+  tables: [rent_by_surface.csv]
+- id: X
+  title: SDES, Répertoire des logements locatifs des bailleurs sociaux au 1er janvier 2025, loyers de 2016 à 2025
+  url: "https://www.statistiques.developpement-durable.gouv.fr/\
+    54-millions-de-logements-locatifs-sociaux-en-france-au-1er-janvier-2025"
+  published: "2026-01-20"
+  downloaded: "2026-12-30"
+  licence: {en: not read, fr: non lue}
+  file: https://www.statistiques.developpement-durable.gouv.fr/media/8938/download?inline
+  sha256: 5228df69be12461a687ef7a318d768845ea94c05ebb68580f311e2f2102cde87
+  tables: [rent_of_social_housing.csv]
+
+assumptions:
+- name: income_and_cars
+  label: {en: Strength of the link between living standard and cars, fr: Force du lien entre niveau de vie et voitures}
+  value: 0.3
+  unit: {en: "from -1 to 1", fr: "de -1 à 1"}
+  range:
+    en: "0.2 to 0.4: the gap to table 1 of B hardly changes between them. Not tested here"
+    fr: "de 0,2 à 0,4 : l'écart avec le tableau 1 de B y change à peine. Non testée ici"
+  source:
+    en: "B, table 1: among 0, 0.1, 0.2 and so on to 0.6, the strength that comes closest to the cars of each tenth"
+    fr: "B, tableau 1 : parmi 0, 0,1, 0,2 et ainsi de suite jusqu'à 0,6, la force qui approche le mieux les voitures de chaque dixième"
+  assumption:
+    en: No file gives the income of a household with its cars and its department.
+    fr: Aucun fichier ne donne le revenu d'un ménage avec ses voitures et son département.
+- name: income_and_heating
+  label: {en: Strength of the link between living standard and heating, fr: Force du lien entre niveau de vie et chauffage}
+  value: 0.2
+  unit: {en: "from -1 to 1", fr: "de -1 à 1"}
+  range: {en: "0 to 0.4", fr: "de 0 à 0,4"}
+  assumption:
+    en: >-
+      As in fr-types-2019: no open file gives both for one household. The order is ours: wood or other, district
+      heating, electricity, oil, then gas. The strength was chosen there with the spending on gas by tenth in
+      view (Q).
+    fr: >-
+      Comme dans fr-types-2019 : aucun fichier ouvert ne donne les deux pour un même ménage. L'ordre est le nôtre :
+      bois ou autre, chauffage urbain, électricité, fioul, puis gaz. La force y a été choisie en regardant la
+      dépense de gaz par dixième (Q).
+- name: logistic_between_limits
+  label: {en: Incomes and wealth between two published limits, fr: Revenus et patrimoine entre deux limites publiées}
+  value: {en: "a smooth curve, the log-logistic one", fr: "une courbe lisse, la log-logistique"}
+  unit: null
+  range:
+    en: "Tested in fr-types-2019 for incomes, where it changes little. Not tested here"
+    fr: "Testée dans fr-types-2019 pour les revenus, où elle change peu de chose. Non testée ici"
+  assumption:
+    en: >-
+      The sources give deciles, and not how the households are spread between them. The curve also goes under the
+      first one and above the last one, so the highest incomes and wealth are not known here.
+    fr: >-
+      Les sources donnent les déciles, pas la répartition des ménages entre eux. La courbe va aussi sous le premier
+      et au-dessus du dernier : les plus hauts revenus et patrimoines ne sont donc pas connus ici.
+- name: last_table_exact
+  label: {en: When two tables do not agree, fr: Quand deux tableaux ne sont pas d'accord}
+  value: {en: the last one given is respected exactly, fr: le dernier donné est respecté exactement}
+  unit: null
+  range: &not_tested {en: Not tested, fr: Non testée}
+  assumption:
+    en: The sources do not count quite the same households, nor in the same years.
+    fr: Les sources ne comptent pas tout à fait les mêmes ménages, ni les mêmes années.
+- name: same_cars
+  label: {en: Energy of the cars of a household, fr: Énergie des voitures d'un ménage}
+  value: {en: that of a similar household of the survey (A), fr: celle d'un ménage semblable de l'enquête (A)}
+  unit: null
+  range: *not_tested
+  assumption:
+    en: >-
+      Similar by the number of cars, the tenth, the age, the persons, and living or not in the Paris region. The
+      department, the occupation and the kind of family are not used: who drives most among them is not known here.
+    fr: >-
+      Semblable par le nombre de voitures, le dixième, l'âge, les personnes, et le fait d'habiter ou non en
+      Île-de-France. Le département, le métier et le type de famille ne servent pas : on ne sait pas ici qui roule
+      le plus selon eux.
+- name: litres_not_known
+  label:
+    en: "Fuel used by a car whose household does not know it"
+    fr: "Consommation d'une voiture quand son ménage ne la connaît pas"
+  value: {en: the mean of the cars with the same energy, fr: la moyenne des voitures de même énergie}
+  unit: null
+  range:
+    en: "Not tested. All the cars registered in France use 5% less to 3% more (E)"
+    fr: "Non testée. Toutes les voitures immatriculées en France consomment de 5 % de moins à 3 % de plus (E)"
+  source: {en: "A: mean of the answers", fr: "A : moyenne des réponses"}
+  assumption:
+    en: "An answer below 3 or above 15 litres per 100 km counts as none."
+    fr: "Une réponse inférieure à 3 ou supérieure à 15 litres aux 100 km compte comme une absence de réponse."
+- name: labels_of_2024
+  label: {en: Energy labels given to the homes of the census, fr: Étiquettes énergie données aux logements du recensement}
+  value: {en: "the shares of 2024, in each group of homes", fr: "les parts de 2024, dans chaque groupe de logements"}
+  unit: null
+  range: *not_tested
+  source: {en: "T: only the shares of each group are used, not its size", fr: "T : seules les parts de chaque groupe servent, pas sa taille"}
+  assumption:
+    en: >-
+      T counts the homes in another way and four years later: 1 to 4% of them are in another region, surface or
+      heating than in the census, and 9% in another period of construction. The homes renovated or built since then
+      are not told apart.
+    fr: >-
+      T compte les logements autrement et quatre ans plus tard : 1 à 4 % d'entre eux ont une autre région, surface ou
+      chauffage que dans le recensement, et 9 % une autre période de construction. Les logements rénovés ou
+      construits depuis ne sont pas distingués.
+- name: years_of_building
+  label: {en: Year when a building was finished, fr: Année d'achèvement d'un immeuble}
+  value: {en: spread evenly in each period of the census, fr: répartie également dans chaque période du recensement}
+  unit: null
+  range: *not_tested
+  source: {en: G for the periods, fr: G pour les périodes}
+  assumption:
+    en: The energy labels use other periods. The oldest buildings are taken to be of 1850 to 1918.
+    fr: Les étiquettes énergie utilisent d'autres périodes. Les plus vieux immeubles sont supposés de 1850 à 1918.
+- name: rent_paid
+  label:
+    en: "Rent paid by private tenants, without charges, over the rent asked in advertisements, with charges"
+    fr: "Loyer payé par les locataires du privé, sans les charges, rapporté au loyer des annonces, charges comprises"
+  value: 0.84
+  unit: null
+  range:
+    en: "0.7 to 1, our choice: it is measured in one city only"
+    fr: "de 0,7 à 1, notre choix : il n'est mesuré que dans une ville"
+  source:
+    en: >-
+      U: about 12.5 EUR by m² and by month for the flats of Lille in 2025, over 14.9 in the advertisements of the
+      same year and municipalities, and 0.83 for houses. The file does not say that charges are left out: it is
+      our understanding
+    fr: >-
+      U : environ 12,5 € par m² et par mois pour les appartements de Lille en 2025, sur 14,9 dans les annonces de
+      la même année et des mêmes communes, et 0,83 pour les maisons. Le fichier ne dit pas que les charges sont
+      exclues : c'est notre compréhension
+  assumption:
+    en: The same in the whole country, and for furnished homes.
+    fr: Le même dans tout le pays, et pour les logements meublés.
+- name: rent_and_surface
+  label: {en: How the rent by m² changes with the surface, fr: Évolution du loyer par m² avec la surface}
+  value: -0.41
+  unit: {en: power of the surface, fr: puissance de la surface}
+  range: *not_tested
+  source:
+    en: "U: 17.2 EUR by m² for flats of 27 m² and 10.4 for those of 92 m²"
+    fr: "U : 17,2 € par m² pour les appartements de 27 m² et 10,4 pour ceux de 92 m²"
+  assumption:
+    en: The same in the whole country. In social housing, the rent by m² is taken to be the same for all surfaces.
+    fr: La même dans tout le pays. Dans le parc social, le loyer par m² est supposé le même quelle que soit la surface.
+- name: least_wealth_of_an_owner
+  label: {en: Least wealth of an owner, fr: Patrimoine minimal d'un propriétaire}
+  value: 30000
+  unit: {en: EUR, fr: €}
+  range: *not_tested
+  assumption:
+    en: No open table that we found gives the wealth by tenure. An owner has at least the home. The figure is ours.
+    fr: Nous n'avons trouvé aucun tableau ouvert du patrimoine par statut d'occupation. Un propriétaire a au moins son logement. Le chiffre est le nôtre.
+- name: spending_by_group
+  label: {en: Spending of a household, fr: Dépenses d'un ménage}
+  value: {en: the mean of its group, fr: la moyenne de son groupe}
+  unit: null
+  range: *not_tested
+  source: {en: "Q, tables TM102, 105, 106 and 107, in EUR of 2017", fr: "Q, tableaux TM102, 105, 106 et 107, en euros de 2017"}
+  assumption:
+    en: Households alike by age, family, tenth and tenure spend the same.
+    fr: Des ménages semblables par l'âge, la famille, le dixième et le statut d'occupation dépensent autant.
+- name: price_of_petrol
+  label: {en: Price of petrol in 2019, fr: Prix de l'essence en 2019}
+  value: 1.507
+  unit: &by_litre {en: EUR by litre with taxes, fr: € par litre toutes taxes comprises}
+  range: &published {en: "None: it is the published price", fr: "Aucune : c'est le prix publié"}
+  source: {en: "F, line N178", fr: "F, ligne N178"}
+- name: price_of_diesel
+  label: {en: Price of diesel in 2019, fr: Prix du gazole en 2019}
+  value: 1.44
+  unit: *by_litre
+  range: *published
+  source: {en: "F, line N175", fr: "F, ligne N175"}
+- name: price_of_heating_oil
+  label: {en: Price of heating oil in 2019, fr: Prix du fioul domestique en 2019}
+  value: 0.931
+  unit: *by_litre
+  range: *published
+  source: {en: "F, line N179", fr: "F, ligne N179"}
+- name: price_of_gas
+  label: {en: Price of natural gas in 2019, fr: Prix du gaz naturel en 2019}
+  value: 0.8981
+  unit: {en: EUR by m³ with taxes, fr: € par m³ toutes taxes comprises}
+  range: *published
+  source:
+    en: "F, line CO061: 77.98 EUR by MWh gross, that is 3.24 GJ net (S3, annex 3), at 37.3164 MJ net by m³ (S5, table 2)"
+    fr: "F, ligne CO061 : 77,98 € par MWh PCS, soit 3,24 GJ PCI (S3, annexe 3), à 37,3164 MJ PCI par m³ (S5, tableau 2)"
+
+warnings:
+- en: >-
+    The years are mixed: homes of the census of 2020, incomes and energy of 2019, cars of 2018-2019, energy labels
+    of 2024, wealth of 2021, spending of 2017, rents asked in 2018, tax incomes of 2023.
+  fr: >-
+    Les années sont mêlées : logements du recensement de 2020, revenus et énergie de 2019, voitures de 2018-2019,
+    étiquettes énergie de 2024, patrimoine de 2021, dépenses de 2017, loyers d'annonce de 2018, revenus fiscaux de
+    2023.
+- en: Mainland France only. Homes where only students live are left out. Motorcycles are not counted.
+  fr: >-
+    France métropolitaine seulement. Les logements où ne vivent que des étudiants sont laissés de côté. Les
+    deux-roues motorisés ne sont pas comptés.
+- en: >-
+    No source used here shows the income of a household with its occupation, its heating or its rent. Do not
+    conclude on one by the other. The step 'What goes with what' says how each pair is known.
+  fr: >-
+    Aucune source utilisée ici ne montre le revenu d'un ménage avec son métier, son chauffage ou son loyer. Ne
+    concluez pas sur l'un selon l'autre. L'étape « Ce qui va avec quoi » dit comment chaque couple est connu.
+- en: >-
+    All the households of a group spend the same: read the spending by group, never its spread between households.
+  fr: >-
+    Tous les ménages d'un groupe dépensent autant : lisez les dépenses par groupe, jamais leur dispersion entre
+    ménages.
+- en: >-
+    Energy voucher: a ceiling moved by less than 50 EUR by tax unit means nothing here. As in fr-types-2019, the
+    effect of a move of 50 to 250 EUR is right to within 3,000 households and 0.3 million EUR, compared here with a
+    table three times larger. That is the calculation alone. Another reasonable way to spread incomes between the
+    published deciles was tried on fr-types-2019 only: from 1% more to 6% fewer households. This is on top of the
+    range.
+  fr: >-
+    Chèque énergie : déplacer un plafond de moins de 50 € par unité ne veut rien dire ici. Comme dans fr-types-2019,
+    l'effet d'un déplacement de 50 à 250 € est juste à 3 000 ménages et 0,3 million d'euros près, comparé ici à une
+    table trois fois plus grande. C'est la précision du calcul seul. Une autre façon raisonnable de répartir les
+    revenus entre les déciles publiés n'a été essayée que sur fr-types-2019 : de 1 % de ménages en plus à 6 % en
+    moins. Cette erreur s'ajoute à la fourchette.
+
+names:
+  age_of_budget: {en: Age of the reference person, fr: Âge de la personne de référence}
+  age_of_driver: {en: Age of the reference person, fr: Âge de la personne de référence}
+  age_of_wealth: {en: Age of the reference person, fr: Âge de la personne de référence}
+  building_year: {en: Year of construction, fr: Année de construction}
+  built: {en: Period of construction, fr: Période de construction}
+  declared_income: {en: Declared income of 2019, fr: Revenu déclaré de 2019}
+  department: {en: Department, fr: Département}
+  dependent_children: {en: "Children of 20 or less who live with their parents, 6 for 6 or more", fr: "Enfants de 20 ans ou moins vivant chez leurs parents, 6 pour 6 ou plus"}
+  energy_label: {en: Energy label, fr: Étiquette énergie}
+  energy_of_label: {en: Heating, fr: Chauffage}
+  energy_part: {en: "Part of the income spent on gas, oil and motor fuels", fr: "Part du revenu dépensée en gaz, fioul et carburants"}
+  family_of_budget: {en: Family, fr: Famille}
+  for_its_size: {en: Rent by m² for this surface over that of the map, fr: Loyer par m² pour cette surface rapporté à celui de la carte}
+  heating_rank: {en: Heating, fr: Chauffage}
+  income_fifth: {en: Fifth of living standard, fr: Cinquième de niveau de vie}
+  income_quarter: {en: Quarter of income, fr: Quart de revenu}
+  main_car_acquired: {en: Year when the main car was bought, fr: Année d'achat de la voiture principale}
+  main_car_energy: {en: Energy of the main car, fr: Énergie de la voiture principale}
+  occupation: {en: Occupation of the reference person, fr: Métier de la personne de référence}
+  owns: {en: Owner of the home, fr: Propriétaire du logement}
+  paris_region: {en: Lives in the Paris region, fr: Habite en Île-de-France}
+  parking: {en: Home with a parking place, fr: Logement avec une place de stationnement}
+  period: {en: Period of construction in the census, fr: Période de construction du recensement}
+  region: {en: Region, fr: Région}
+  rent: {en: Rent of the year without charges, fr: Loyer de l'année sans les charges}
+  rent_asked: {en: Rent asked by m² and by year, fr: Loyer demandé par m² et par an}
+  rent_private: {en: Rent of a private tenant, fr: Loyer d'un locataire du privé}
+  rent_social: {en: Rent of a tenant of social housing, fr: Loyer d'un locataire du parc social}
+  social_rent: {en: Rent of social housing by m² and by year, fr: Loyer du parc social par m² et par an}
+  spending: {en: Spending of the year, fr: Dépenses de l'année}
+  spending_gas_and_oil: {en: Spending on gas and oil at home, fr: Dépense de gaz et de fioul au logement}
+  spending_motor_fuels: {en: Spending on motor fuels, fr: Dépense en carburants}
+  surface_of_label: {en: Surface, fr: Surface}
+  tenure_in_detail: {en: Tenure in detail, fr: Statut d'occupation détaillé}
+  tenure_of_label: {en: Tenure, fr: Statut d'occupation}
+  wealth: {en: Gross wealth, fr: Patrimoine brut}
+values:
+  tenure_in_detail:
+    owner: {en: owner, fr: propriétaire}
+    social tenant: {en: tenant of social housing, fr: locataire du parc social}
+    private unfurnished: {en: private tenant of an unfurnished home, fr: locataire du privé en logement vide}
+    private furnished: {en: private tenant of a furnished home, fr: locataire du privé en logement meublé}
+    free of charge: {en: free of charge, fr: logé gratuitement}
+  occupation:
+    farmer: {en: farmer, fr: agriculteur}
+    shopkeeper or craftsman: {en: "craftsman, shopkeeper or head of a firm", fr: "artisan, commerçant ou chef d'entreprise"}
+    manager: {en: manager or professional, fr: cadre}
+    intermediate: {en: intermediate occupation, fr: profession intermédiaire}
+    employee: {en: employee, fr: employé}
+    worker: {en: worker, fr: ouvrier}
+    retired: {en: retired, fr: retraité}
+    other: {en: without occupation, fr: sans activité professionnelle}
+  parking:
+    "yes": {en: "yes", fr: oui}
+    "no": {en: "no", fr: non}
+  built:
+    before 1948: {en: before 1948, fr: avant 1948}
+    1948 to 1974: {en: 1948 to 1974, fr: de 1948 à 1974}
+    1975 to 1988: {en: 1975 to 1988, fr: de 1975 à 1988}
+    1989 to 2000: {en: 1989 to 2000, fr: de 1989 à 2000}
+    2001 to 2005: {en: 2001 to 2005, fr: de 2001 à 2005}
+    2006 to 2012: {en: 2006 to 2012, fr: de 2006 à 2012}
+    2013 or after: {en: 2013 or after, fr: 2013 ou après}
+  region:
+    "11": {en: Île-de-France, fr: Île-de-France}
+    "24": {en: Centre-Val de Loire, fr: Centre-Val de Loire}
+    "27": {en: Bourgogne-Franche-Comté, fr: Bourgogne-Franche-Comté}
+    "28": {en: Normandy, fr: Normandie}
+    "32": {en: Hauts-de-France, fr: Hauts-de-France}
+    "44": {en: Grand Est, fr: Grand Est}
+    "52": {en: Pays de la Loire, fr: Pays de la Loire}
+    "53": {en: Brittany, fr: Bretagne}
+    "75": {en: Nouvelle-Aquitaine, fr: Nouvelle-Aquitaine}
+    "76": {en: Occitania, fr: Occitanie}
+    "84": {en: Auvergne-Rhône-Alpes, fr: Auvergne-Rhône-Alpes}
+    "93": {en: Provence-Alpes-Côte d'Azur, fr: Provence-Alpes-Côte d'Azur}
+    "94": {en: Corsica, fr: Corse}
+
+start:
+  file: homes.parquet
+  weight: weight
+  rows: 300000
+  households: households_in_2019
+  # The statistics on energy count the homes by heating better than the persons who answer the census
+  margins: {heating: [heating_2019.csv]}
+  sorted_by: [department, tenure_in_detail, dwelling, family, persons, age, heating]
+steps:
+- {band: size, of: persons, classes: {1: 1, 2: 2, 3: 3, 4: 4, 5: 5}}
+- {band: age_band, of: age, classes: {under 30: 0, 30 to 39: 30, 40 to 49: 40, 50 to 59: 50, 60 to 74: 60, 75 or more: 75}}
+- {band: heating_rank, of: heating, classes: {1: [wood or other], 2: [district], 3: [electricity], 4: [oil], 5: [gas]}}
+# The deciles of INSEE count persons, in each department. They leave out the homes free of charge, 2% of all
+- add: living
+  separately_by: department
+  tables: [living_all.csv, living_age_band.csv, living_size.csv, living_tenure.csv, living_family.csv]
+  partial: [living_tenure.csv]
+  counted: persons
+  shape: logistic
+  link:
+  - {to: cars, strength: income_and_cars}
+  - {to: heating_rank, strength: income_and_heating}
+- add: declared
+  tables: [declared_2019_all.csv, declared_2019_family.csv, declared_2019_age.csv, declared_2019_tenure.csv, declared_2019_size.csv]
+  partial: [declared_2019_tenure.csv]
+  counted: persons
+  shape: logistic
+  link: {to: living, strength: same_rank}
+- add: declared_2023
+  tables: [declared_2023_all.csv, declared_2023_family.csv, declared_2023_age.csv, declared_2023_tenure.csv, declared_2023_size.csv]
+  partial: [declared_2023_tenure.csv]
+  counted: persons
+  shape: logistic
+  link: {to: declared, strength: same_rank_in_2023}
+- {rank: income_decile, of: living, into: 10}
+- {amount: income, multiply: [living, consumption_units]}
+- {amount: declared_income, multiply: [declared, consumption_units]}
+# The tax incomes, as in fr-types-2019
+- {amount: whole}
+- {amount: others, multiply: [others_part], by: others_counted}
+- {mix: holder_part, of: {whole: 1, others: -1}}
+- {amount: tax_income, multiply: [declared_2023, consumption_units, holder_part], by: taxed, threshold_by: tax_units}
+- {amount: tax_income_of_others, multiply: [declared_2023, consumption_units, others], by: taxed}
+- {mix: tax_income_of_home, of: {tax_income: 1, tax_income_of_others: 1}}
+- {mix: tax_income_per_part, of: {tax_income_of_home: 1}, per: home_parts}
+# The energy burnt at home
+- {amount: surface, means: [surface.csv]}
+- {amount: energy_natural_gas, when: {heating: gas}, multiply: [surface], total: gas_burnt}
+- {amount: energy_heating_fuel, when: {heating: oil}, multiply: [surface], total: oil_burnt}
+# The energy label of the home
+- {add: building_year, tables: [year_all.csv, year_period.csv]}
+- {band: built, of: building_year, classes: {before 1948: 0, 1948 to 1974: 1948, 1975 to 1988: 1975, 1989 to 2000: 1989, 2001 to 2005: 2001, 2006 to 2012: 2006, 2013 or after: 2013}}
+- band: surface_of_label
+  of: surface_band
+  classes: {under 30: [under 30 m2], 30 to 59: [30 to 39 m2, 40 to 59 m2], 60 to 99: [60 to 79 m2, 80 to 99 m2],
+    100 or more: [100 to 119 m2, 120 m2 or more]}
+- {band: energy_of_label, of: heating, classes: {electricity: [electricity], gas: [gas], oil: [oil], wood or district: [wood or other, district]}}
+- {band: tenure_of_label, of: tenure, classes: {owner: [owner], social tenant: [social tenant], private tenant: [private tenant, free of charge]}}
+- {rank: income_fifth, of: living, into: 5}
+- add: energy_label
+  tables: [label_dwelling.csv, label_surface_of_label.csv, label_built.csv, label_energy_of_label.csv, label_region.csv,
+    label_income_fifth_tenure_of_label.csv, label_tenure_of_label_dwelling.csv]
+# The energy of the cars, from a similar household
+- {band: age_of_driver, of: age, classes: {under 40: 0, 40 to 64: 40, 65 or more: 65}}
+- band: paris_region
+  of: region
+  classes: {"yes": ["11"], "no": ["24", "27", "28", "32", "44", "52", "53", "75", "76", "84", "93", "94"]}
+- match: donors.parquet
+  when: {cars: {min: 1}}
+  keys: [cars, income_decile, age_of_driver, size, paris_region]
+  copy: [energy_transport_fuel, energy_transport_diesel, main_car_energy, main_car_acquired]
+# The rent of the tenants
+- {amount: rent_asked, when: {tenure: private tenant}, means: [rent_asked.csv]}
+- {amount: for_its_size, when: {tenure: private tenant}, means: [rent_by_surface.csv]}
+- {amount: rent_private, when: {tenure: private tenant}, multiply: [surface, rent_asked, for_its_size], by: rent_paid}
+- {amount: social_rent, when: {tenure: social tenant}, means: [rent_of_social_housing.csv]}
+- {amount: rent_social, when: {tenure: social tenant}, multiply: [surface, social_rent]}
+- {mix: rent, of: {rent_private: 1, rent_social: 1}}
+# What the household spends and owns
+- {band: family_of_budget, of: family, classes: {alone: [man alone, woman alone], one parent: [one parent], couple: [couple], couple with children: [couple with children], other: [other]}}
+- {band: age_of_budget, of: age, classes: {under 25: 0, 25 to 34: 25, 35 to 44: 35, 45 to 54: 45, 55 to 64: 55, 65 to 74: 65, 75 or more: 75}}
+- {band: owns, of: tenure, classes: {"yes": [owner], "no": [social tenant, private tenant, free of charge]}}
+- {amount: spending, means: [spending_family_of_budget.csv, spending_age_of_budget.csv, spending_owns.csv, spending_income_decile.csv]}
+- {mix: spending_motor_fuels, of: {energy_transport_fuel: price_of_petrol, energy_transport_diesel: price_of_diesel}}
+- {mix: spending_gas_and_oil, of: {energy_natural_gas: price_of_gas, energy_heating_fuel: price_of_heating_oil}}
+- {mix: energy_part, of: {spending_motor_fuels: 1, spending_gas_and_oil: 1}, per: income}
+- {band: age_of_wealth, of: age, classes: {under 30: 0, 30 to 39: 30, 40 to 49: 40, 50 to 59: 50, 60 to 69: 60, 70 or more: 70}}
+- {rank: income_quarter, of: income, into: 4}
+- add: wealth
+  tables: [wealth_all.csv, wealth_occupation.csv, wealth_age_of_wealth.csv, wealth_income_quarter.csv]
+  partial: [wealth_occupation.csv]
+  shape: logistic
+
+rules:
+- name: {en: "A living standard above 1,000 EUR a year", fr: "Un niveau de vie supérieur à 1 000 € par an"}
+  must: {living: {min: 1000}}
+  tolerated: 0.5
+  why: {en: "INSEE counts incomes near zero, or below", fr: "l'INSEE compte des revenus proches de zéro, ou négatifs"}
+- name: {en: Gas burnt only in homes heated with gas, fr: Du gaz seulement dans les logements chauffés au gaz}
+  when: {heating: [oil, electricity, district, wood or other]}
+  must: {energy_natural_gas: 0}
+- name: {en: Oil burnt only in homes heated with oil, fr: Du fioul seulement dans les logements chauffés au fioul}
+  when: {heating: [gas, electricity, district, wood or other]}
+  must: {energy_heating_fuel: 0}
+- name: {en: No motor fuel without a car, fr: Pas de carburant sans voiture}
+  when: {cars: 0}
+  must: {energy_transport_fuel: 0, energy_transport_diesel: 0}
+- name: {en: "A person alone is one person, without a child", fr: "Une personne seule est une personne, sans enfant"}
+  when: {family: [man alone, woman alone]}
+  must: {persons: 1, dependent_children: 0}
+- name: {en: "A couple, or a parent with children, is two persons or more", fr: "Un couple, ou un parent avec enfants, fait deux personnes ou plus"}
+  when: {family: [couple, couple with children, one parent]}
+  must: {persons: {min: 2}}
+- name: {en: Fewer children than persons, fr: Moins d'enfants que de personnes}
+  must: {dependent_children: {max: persons}}
+- name: {en: Only tenants pay a rent, fr: Seuls les locataires paient un loyer}
+  when: {tenure: [owner, free of charge]}
+  must: {rent: 0}
+- name: {en: "An owner has a wealth of 30,000 EUR or more", fr: "Un propriétaire a un patrimoine de 30 000 € ou plus"}
+  when: {tenure: owner}
+  must: {wealth: {min: 30000}}
+- name: {en: A home built since 2013 is not labelled F or G, fr: Un logement construit depuis 2013 n'est pas classé F ou G}
+  when: {built: 2013 or after}
+  must: {energy_label: [A, B, C, D, E]}
+  tolerated: 0.1
+  why: {en: the source T counts a few of them, fr: la source T en compte quelques-uns}
+- name: {en: "Gas, oil and motor fuels cost less than half of the income", fr: "Gaz, fioul et carburants coûtent moins de la moitié du revenu"}
+  must: {energy_part: {max: 0.5}}
+  tolerated: 0.5
+  why: {en: very low incomes of one year are common in tax data, fr: des revenus très bas une année sont fréquents dans les données fiscales}
+- name: {en: The rent is less than the income, fr: Le loyer est inférieur au revenu}
+  must: {rent: {max: income}}
+  tolerated: 1
+  why: {en: very low incomes of one year are common in tax data, fr: des revenus très bas une année sont fréquents dans les données fiscales}
+
+columns: [income, consumption_units, energy_transport_fuel, energy_transport_diesel, energy_heating_fuel,
+  energy_natural_gas, declared_income, tax_income, tax_units, tax_income_per_part, tax_income_of_home,
+  income_decile, persons, dependent_children, family, age, age_band, occupation, department, region, tenure,
+  tenure_in_detail, rent, dwelling, surface_band, heating, built, energy_label, parking, cars, main_car_energy,
+  main_car_acquired, spending, spending_motor_fuels, spending_gas_and_oil, wealth]

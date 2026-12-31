@@ -1,18 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""Build a population from public statistics, and write down how it was built.
+"""Correct a population on published totals, and write down how it was built.
 
-Start from a table with one row per household, or per type of household, and its weight:
+- ``scale_to_total`` multiplies a column by one factor, so that its total is the published one;
+- ``calibrate`` changes the weights as little as possible to give several totals at once;
+- ``write_population`` writes the table with its ``recipe.json``: sources, steps, assumptions, comparison with
+  published figures.
 
-1. ``split_by_shares`` divides each row between the cases observed among similar
-   households, for example "36 % of them heat with gas";
-2. ``scale_to_total`` multiplies a column by one factor, so that its total is the
-   published one;
-3. ``calibrate`` changes the weights as little as possible to give several totals at once;
-4. ``write_population`` writes the table with its ``recipe.json``: sources, steps,
-   assumptions, comparison with published figures.
-
-Nothing is drawn at random: the same inputs give the same file.
+``pipeline/`` makes the households one by one and writes the same recipe. Nothing is drawn at random: the same
+inputs give the same file.
 """
 
 from __future__ import annotations
@@ -29,7 +25,6 @@ import pyarrow as pa
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 
-from reformlab.data.weights import WEIGHT_COLUMN, household_weights
 from reformlab.population.library import RECIPE_FILE, output_of
 from reformlab.text import Text, Written
 
@@ -149,57 +144,6 @@ class Recipe:
     averages: bool = False
 
 
-def split_by_shares(
-    households: pa.Table, observed: pa.Table, keys: Sequence[str], *, at_least: int
-) -> tuple[pa.Table, dict[int, int]]:
-    """Split each household between the cases observed among those like it.
-
-    Args:
-        households: One row per household, with ``household_weight`` and the ``keys``.
-        observed: One row per group and case: the ``keys``, the columns to add, ``count``
-            (households observed, weighted) and ``rows`` (lines of the source behind it).
-        keys: What makes two households alike, the most important first. When fewer than
-            ``at_least`` lines stand behind a group, the last key is dropped, then the one
-            before, down to all the households observed.
-        at_least: Lines of the source needed to trust the shares of a group.
-
-    Returns:
-        One row per household and case, in the order of ``households``, whose weights add up
-        to those of the households; and how many households used 0, 1, 2... keys.
-    """
-    if not observed.num_rows:
-        raise ValueError("no share to split the households by: the observed table is empty")
-    added = [name for name in observed.column_names if name not in (*keys, "count", "rows")]
-    if twice := sorted(set(added) & set(households.column_names)):
-        raise ValueError(f"the households already have the columns {twice}")
-    left = households.append_column("_row", pa.array(np.arange(households.num_rows)))
-    left = left.append_column("_all", pa.array(np.zeros(households.num_rows, dtype=np.int8)))
-    observed = observed.append_column("_all", pa.array(np.zeros(observed.num_rows, dtype=np.int8)))
-
-    parts, keys_used = [], {}
-    for size in range(len(keys), -1, -1):
-        group = ["_all", *keys[:size]]
-        # One thread and a sort: the order of the rows decides the last digit of a sum.
-        cases = observed.group_by([*group, *added], use_threads=False).aggregate(
-            [("count", "sum"), ("rows", "sum")]
-        )
-        pairs = left.join(cases, group, join_type="inner", use_threads=False)
-        pairs = pairs.sort_by([(name, "ascending") for name in ("_row", *added)])
-        row = pairs["_row"].to_numpy()
-        lines = np.bincount(row, pairs["rows_sum"].to_numpy(), households.num_rows)
-        enough = lines >= (at_least if size else 1)
-        part = pairs.filter(pa.array(enough[row]))
-        parts.append(part)
-        keys_used[size] = int(enough[left["_row"].to_numpy()].sum())
-        left = left.filter(pa.array(~enough[left["_row"].to_numpy()]))
-
-    split = pa.concat_tables(parts).sort_by([(name, "ascending") for name in ("_row", *added)])
-    row, count = split["_row"].to_numpy(), split["count_sum"].to_numpy()
-    weights = household_weights(split) * count / np.bincount(row, count)[row]
-    split = split.set_column(split.column_names.index(WEIGHT_COLUMN), WEIGHT_COLUMN, pa.array(weights))
-    return split.drop_columns(["_row", "_all", "count_sum", "rows_sum"]), keys_used
-
-
 def scale_to_total(amounts: np.ndarray, weights: np.ndarray, total: float) -> tuple[np.ndarray, float]:
     """Multiply the amounts by one factor, so that their weighted total is ``total``.
 
@@ -241,20 +185,6 @@ def calibrate(weights: np.ndarray, amounts: np.ndarray, totals: np.ndarray) -> n
             move = move / 2
         multipliers = at
     raise ValueError(f"no weights give all the totals: the worst gap is {np.abs(gaps).max():.1%}")
-
-
-def even_tenths(weights: np.ndarray, tenths: np.ndarray) -> tuple[np.ndarray, dict[int, float]]:
-    """Scale the weights so that each tenth holds a tenth of the households.
-
-    A survey that sorts households by a declared income seldom does. Returns the new weights
-    and the factor of each tenth.
-    """
-    tenth_of_all = math.fsum(weights) / 10
-    scaled, factors = np.array(weights, dtype=float), {}
-    for tenth in range(1, 11):
-        rows = tenths == tenth
-        scaled[rows], factors[tenth] = scale_to_total(scaled[rows], np.ones(rows.sum()), tenth_of_all)
-    return scaled, factors
 
 
 def write_population(folder: Path, table: pa.Table, recipe: Recipe) -> None:

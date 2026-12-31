@@ -6,7 +6,7 @@
 - Refaire : `uv run python examples/populations/fr_types_2019.py`, une minute et demie, au même octet près avec les versions fixées par `uv.lock`. Seul le recensement demande un fichier de plus (532 Mo), lu une fois par `census_2020_tax_households.py`.
 - `recipe.json` donne chaque source, étape, hypothèse et contrôle, et dit **quels couples de caractéristiques aucun tableau ne montre**.
 
-`fr-households-2019`, hors du dépôt, part des 13 825 ménages de l'enquête mobilité et de leurs vraies voitures (485 602 lignes). Construire : `uv run python examples/populations/fr_households_2019.py DOSSIER`. Elle suit une enquête ligne à ligne et l'historique git ne s'efface pas : elle n'est donc pas publiée.
+`fr-households-2019`, hors du dépôt, donne 300 000 logements du recensement un par un, avec en plus le métier, le département, la période de construction, l'étiquette énergie, le loyer, les dépenses et le patrimoine. Ses sources, hypothèses et étapes sont dans [`description.yaml`](../../../examples/populations/fr-households-2019/description.yaml). Construire : `uv run python examples/populations/fr_households_2019.py DOSSIER FICHIERS`. Le script ne télécharge rien : il dit quels fichiers publics mettre dans FICHIERS, et de quelle page ils viennent. Elle suit le recensement et une enquête ligne à ligne, et l'historique git ne s'efface pas : elle n'est donc pas publiée.
 
 Données consultées le 30 décembre 2026.
 
@@ -14,12 +14,12 @@ Données consultées le 30 décembre 2026.
 
 Composante carbone à 44,6 €/tCO2, consommation inchangée, hors TVA. Tolérance fixée d'avance : 10 % pour le pays, 15 % pour un dixième. **En gras, les écarts hors tolérance.**
 
-| Payé par les ménages | Publié | fr-types-2019 | Écart | fr-households-2019 | Écart |
-| --- | --- | --- | --- | --- | --- |
-| Carburants (S9, année 2019) | 3,13 Md€ | 2,91 Md€ | -7,0 % | 2,88 Md€ | -8,1 % |
-| Logement (S9, année 2019) | 2,1 Md€ | 1,88 Md€ | **-10,2 %** | 1,88 Md€ | **-10,2 %** |
-| Total (S9, année 2019) | 5,2 Md€ | 4,80 Md€ | -7,8 % | 4,76 Md€ | -8,4 % |
-| Moyenne par ménage (S12, enquête de 2011) | 176 € | 164 € | -6,9 % | 163 € | -7,5 % |
+| Payé par les ménages | Publié | fr-types-2019 | Écart |
+| --- | --- | --- | --- |
+| Carburants (S9, année 2019) | 3,13 Md€ | 2,91 Md€ | -7,0 % |
+| Logement (S9, année 2019) | 2,1 Md€ | 1,88 Md€ | **-10,2 %** |
+| Total (S9, année 2019) | 5,2 Md€ | 4,80 Md€ | -7,8 % |
+| Moyenne par ménage (S12, enquête de 2011) | 176 € | 164 € | -6,9 % |
 
 Par dixième de niveau de vie (euros par ménage) :
 
@@ -30,8 +30,6 @@ Par dixième de niveau de vie (euros par ménage) :
 | Écart | -6 % | -9 % | -2 % | 0 % | -1 % | -9 % | 0 % | -3 % | -13 % | **-17 %** |
 | Sans lien entre revenu et chauffage | 101 | 120 | 142 | 156 | 168 | 174 | 191 | 193 | 200 | 194 |
 | Avec un lien deux fois plus fort | 73 | 100 | 125 | 144 | 161 | 173 | 199 | 209 | 226 | 231 |
-| fr-households-2019 | 103 | 123 | 143 | 157 | 165 | 172 | 188 | 188 | 197 | 193 |
-| Écart | +7 % | 0 % | +3 % | +3 % | -2 % | -10 % | -4 % | -8 % | **-18 %** | **-23 %** |
 
 - **Logement : non expliqué.** Les logements brûlent ici ce que le pays a brûlé en 2019 (D). S9 date de mars 2019 : son montant est donc une prévision, et son tableau sur le logement n'a pas pu être lu.
 - **Dixième 10 : pas entièrement expliqué.** La consommation par mètre carré ne dépend pas du revenu ici. S12 décrit l'enquête de 2011, et ses montants par dixième ont été mesurés sur un graphique.
@@ -89,11 +87,10 @@ Ce que l'outil compte, ce sont les **ménages qui ont droit au chèque**, pas ce
 
 **Métropole : comment.** On retire l'outre-mer : 35,3 % de ses 769 000 ménages, la part qui avait un chèque en 2021 (L, page 281 ; G). Cela fait 271 000 ménages, supposés les mêmes en 2025.
 
-**Trois écarts connus, non corrigés.** Aucune valeur n'a été choisie pour les réduire.
+**Deux écarts connus, non corrigés.** Aucune valeur n'a été choisie pour les réduire.
 
 1. **2e dixième, trop de chèques (75 % au lieu de 60 %) ; 3e, pas assez (7 % au lieu de 20 %).** Parmi les ménages semblables, le revenu déclaré et le niveau de vie donnent ici le même ordre. En réalité, les prestations le changent. Avec une corrélation de 0,9 entre les deux ordres, on aurait 59 % et 30 %, et presque le même total. Les chiffres publiés par dixième sont eux-mêmes le résultat d'un modèle, pour le chèque de 2019.
 2. **Plus de ménages ayant droit au chèque que de chèques envoyés : 5,11 contre environ 3,93 millions en métropole**, soit 1,2 million. Depuis 2025, une partie des ménages doit demander le chèque. D'après le repère ci-dessus, la plus grande part de l'écart viendrait d'eux, et non de notre erreur ; mais ce repère vaut pour l'ancienne règle. L'outil donne le chèque à tous ceux qui y ont droit : aucun taux de recours n'est inventé.
-3. **Perdants du 1er dixième avec une taxe à 100 €/tCO2 et un chèque doublé : 21,8 %, contre 24,6 % dans `fr-households-2019`.** La tolérance est de 3 points, donc la limite est à 21,6 %. Mais ce chiffre n'est juste qu'à 0,6 point près : des tables de 600 000 et 800 000 lignes donnent 21,5 et 21,4 %. À cette précision, ce contrôle ne décide de rien. Cette autre population n'a pas de lien entre le revenu et le chauffage : sans ce lien, on aurait ici 24,2 %, et 16,8 % avec un lien deux fois plus fort. Aucun chiffre publié ne dit lequel est juste.
 
 **Changer un plafond : la précision du calcul.** Comparé à une table quatre fois plus grande, l'effet d'un plafond déplacé de 50 € ou plus est juste à 5 % près : au plus 3 000 ménages et 0,3 million d'euros pour un déplacement de 50 à 250 €. **En dessous de 50 € par unité, le résultat ne veut rien dire.** Les ménages d'un même type sont peu nombreux près d'un plafond. Sans précaution, il y en a par hasard un peu trop, ou trop peu, juste au-dessus. Chaque ménage reçoit donc le montant que les tableaux attendent à son rang, parmi ceux qui ont le même plafond (`threshold_by`). Le changement est de moins de 9 € pour la moitié des ménages.
 
@@ -158,9 +155,8 @@ Rien n'est tiré au hasard. L'écart à chaque tableau est dans la recette. Le p
 
 | | Référence | Données utilisées |
 | --- | --- | --- |
-| A | [SDES, Enquête mobilité des personnes 2018-2019](https://www.statistiques.developpement-durable.gouv.fr/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019), données individuelles anonymisées, fichier du 16 décembre 2024 | Moyenne des litres aux 100 km (`q_voitvul_public_V3.csv`). `fr-households-2019` : ses ménages et ses voitures |
+| A | [SDES, Enquête mobilité des personnes 2018-2019](https://www.statistiques.developpement-durable.gouv.fr/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019), données individuelles anonymisées, fichier du 16 décembre 2024 | Moyenne des litres aux 100 km (`q_voitvul_public_V3.csv`). `fr-households-2019` : l'énergie des voitures d'un ménage semblable |
 | B | [SDES, Équipement des ménages en véhicules - EMP 2019](https://www.statistiques.developpement-durable.gouv.fr/resultats-detailles-de-lenquete-mobilite-des-personnes-de-2019), 22 décembre 2021 | Tableaux 1, 2, 4.1, 4.2 et 4.3 : ménages par nombre de voitures, énergie, kilomètres |
-| C | [INSEE, Logements ordinaires en 2023](https://www.insee.fr/fr/statistiques/9070285), recensement de la population, fichier détail, 15 octobre 2026 | `fr-households-2019` seulement : 21,1 millions de lignes de résidences principales, France métropolitaine |
 | D | [SDES (source Ceren), Consommation d'énergie par usage](https://www.statistiques.developpement-durable.gouv.fr/consommation-denergie-par-usage-et-parc-de-logements-par-energie-de-chauffage), 17 juillet 2026 | Résidentiel, 2019, climat réel : gaz 132,7 TWh, fioul 49,7, GPL 8,9 (PCI). Résidences principales par énergie de chauffage, 2019 et 2023 |
 | E | [SDES, Bilan de la circulation en 2022](https://www.statistiques.developpement-durable.gouv.fr/bilan-de-la-circulation-en-2022), 16 novembre 2023 | Tableau G3.b, 2019 : 6,9 et 6,0 litres aux 100 km, voitures de société comprises |
 | F | [SDES, Bilan énergétique de la France pour 2019](https://www.statistiques.developpement-durable.gouv.fr/bilan-energetique-de-la-france-pour-2019), séries longues, 27 janvier 2021 | Prix de 2019, TTC : lignes N178 (SP95), N175 (gazole), N179 (fioul, 2 à 5 m³) et CO061 (gaz, résidentiel) |
@@ -177,7 +173,7 @@ Rien n'est tiré au hasard. L'écart à chaque tableau est dans la recette. Le p
 | R | [INSEE, Niveaux de vie en 2019](https://www.insee.fr/fr/statistiques/5432467), France, portrait social, 25 novembre 2021, figure 1 | Comparaison : niveau de vie moyen, part du cinquième le plus aisé |
 | S5 | [OFEV, Facteurs d'émission de CO2](https://www.bafu.admin.ch/dam/fr/sd-web/NlGIhzJ8OW0t/Faktenblatt_CO2-Emissionsfaktoren_01-2026_FR.pdf), janvier 2026, tableaux 1 et 2 | Facteurs et pouvoirs calorifiques |
 | S6 | [INSEE, Revenu disponible des ménages](https://www.insee.fr/fr/statistiques/5371205?sommaire=5371304), figure 2 | 37 670 € par ménage en 2018 : comparaison |
-| S7 | [INSEE, Niveau de vie des personnes](https://www.insee.fr/fr/statistiques/5371207?sommaire=5371304), figure 1 | Niveau de vie moyen du dixième le plus aisé, 2018 : comparaison. `fr-households-2019` : niveau de vie moyen et limites des dixièmes de personnes, 2018 |
+| S7 | [INSEE, Niveau de vie des personnes](https://www.insee.fr/fr/statistiques/5371207?sommaire=5371304), figure 1 | Niveau de vie moyen du dixième le plus aisé, 2018 : comparaison |
 | S9 | [Callonnec, Gouëdard, Jolivet, Contribution climat-solidarité](https://portail.documentation.developpement-durable.gouv.fr/pub/ITMOUV00253925-fiche-technique-sur-contribution-climat-solidarite.html), mars 2019, partie 2 et tableau 3 | Montants payés en 2019 |
 | S10 | [Douenne, document de travail FAERE 2018.10](http://faere.fr/pub/WorkingPapers/Douenne_FAERE_WP2018.10.pdf), partie 3 | Élasticités-prix de -0,45 (transport) et -0,2 (logement) |
 | S12 | [Malliet, OFCE Policy brief 62](https://ife.eco/ofce/pdf/pbrief/2020/OFCEpbrief62.pdf), janvier 2020 | 176 € en moyenne (page 8) ; montants par dixième mesurés sur le graphique 6 |

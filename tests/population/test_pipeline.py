@@ -292,6 +292,24 @@ def test_an_amount_can_be_linked_with_two_others_at_once(tmp_path: Path) -> None
     }
 
 
+def test_a_survey_shows_what_it_gives_with_its_keys_but_not_two_keys_together(tmp_path: Path) -> None:
+    """Every household had its persons and its heating before: the survey does not link them."""
+
+    def change(description: dict[str, Any], tables: dict[str, str]) -> None:
+        lines = [f"{persons},{heating},{persons}" for persons in (1, 2) for heating in ("gas", "electricity")]
+        tables["survey.csv"] = "persons,heating,cars,weight\n" + "".join(f"{line},1\n" for line in lines * 5)
+        description["sources"][0]["tables"] = list(tables)
+        copied = {"match": "survey.csv", "keys": ["persons", "heating"], "copy": ["cars"]}
+        description["steps"].append(copied)
+
+    built = build(read_description(_region(tmp_path, change)))
+    homes = _columns(built)
+    assert (homes["cars"] == homes["persons"]).all()
+    known = {frozenset(pair.columns): pair.known for pair in built.pairs}
+    assert known[frozenset(("cars", "persons"))] == known[frozenset(("cars", "heating"))] == "seen"
+    assert known[frozenset(("persons", "heating"))] == "apart"
+
+
 @pytest.mark.parametrize("strength", [-1, -0.4, 0, 0.7])
 def test_a_table_of_persons_holds_by_person_even_when_large_households_are_poorer(
     strength: float, tmp_path: Path
@@ -334,6 +352,10 @@ def test_each_region_has_its_own_limits(tmp_path: Path) -> None:
         assert (homes["income"][there] < median).mean() == pytest.approx(0.5, abs=0.001)
         owners = there & (homes["tenure"] == "owner")
         assert (homes["income"][owners] < median).mean() == pytest.approx(owners_below, abs=0.002)
+    # The recipe says how precise the whole is, then the worst region
+    said = {count.label.en: count.value for step in built.steps for count in step.counts}
+    whole = said["% of households misplaced in income_tenure.csv"]
+    assert whole < said["% of households misplaced in income_tenure.csv, largest by 'region'"] < 0.2
 
 
 def test_a_rule_limits_an_amount_before_it_is_given(tmp_path: Path) -> None:
