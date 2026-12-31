@@ -2,7 +2,7 @@
 // Copyright 2026 Lucas Vivier
 /** A population of the library, with what is known of it before it is used. */
 
-import { BarChart3, CheckCircle2, FileText } from "lucide-react";
+import { BarChart3, CheckCircle2, FileText, Pencil } from "lucide-react";
 
 import type { PopulationLibraryItem } from "@/api/types";
 import type { ExplorerTab } from "@/components/population/PopulationExplorer";
@@ -21,11 +21,13 @@ interface PopulationCardProps {
   whyNot: string | null;
   onChoose: () => void;
   onOpen: (tab: ExplorerTab) => void;
+  /** For one made here: open what made it. */
+  onChange: () => void;
   onDelete: () => void;
 }
 
-export function PopulationCard({ population, chosen, whyNot, onChoose, onOpen, onDelete }: PopulationCardProps) {
-  const { origin, description, years, warnings, checks_passed: passed, checks_total: total, problem } = population;
+export function PopulationCard({ population, chosen, whyNot, onChoose, onOpen, onChange, onDelete }: PopulationCardProps) {
+  const { origin, description, years, warnings, checks_passed: passed, checks_total: total, can_be_changed: isMade, problem } = population;
   const name = say(population.name);
 
   return (
@@ -36,7 +38,7 @@ export function PopulationCard({ population, chosen, whyNot, onChoose, onOpen, o
       <div className="flex flex-col gap-1">
         <h2 className="break-words text-sm font-semibold leading-tight text-slate-900">{name}</h2>
         <div className="flex flex-wrap gap-1">
-          <Badge variant="outline">{origin === "uploaded" ? t.populations.uploaded : t.populations.builtIn}</Badge>
+          <Badge variant="outline">{isMade ? t.populations.made : origin === "uploaded" ? t.populations.uploaded : t.populations.builtIn}</Badge>
           {total > 0 ? (
             <Badge variant={passed === total ? "success" : "warning"}>{t.populations.checks(passed, total)}</Badge>
           ) : null}
@@ -57,7 +59,7 @@ export function PopulationCard({ population, chosen, whyNot, onChoose, onOpen, o
             <Button size="sm" variant="ghost" onClick={() => { onOpen("table"); }} title={t.populations.exploreText}>
               <BarChart3 className="h-3.5 w-3.5" /> {t.populations.explore}
             </Button>
-            {origin === "bundled" ? (
+            {origin === "bundled" || isMade ? (
               <Button
                 size="sm"
                 variant="ghost"
@@ -67,6 +69,7 @@ export function PopulationCard({ population, chosen, whyNot, onChoose, onOpen, o
                 <FileText className="h-3.5 w-3.5" /> {t.sourcesAndChecks}
               </Button>
             ) : null}
+            {isMade ? <Button size="sm" variant="ghost" onClick={onChange}><Pencil className="h-3.5 w-3.5" /> {t.populations.change}</Button> : null}
           </>
         )}
         {origin === "uploaded" ? (

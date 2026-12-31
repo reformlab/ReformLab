@@ -44,7 +44,7 @@ def _files(inputs: Inputs) -> list[Any]:
     return [("files", ("description.json", description)), *tables]
 
 
-def _build(api: TestClient, inputs: Inputs, keep: bool = False) -> Any:
+def send_population(api: TestClient, inputs: Inputs, keep: bool = False) -> Any:
     return api.post("/api/populations/build", files=_files(inputs), data={"keep": str(keep).lower()})
 
 
@@ -66,7 +66,7 @@ def test_the_example_is_made_and_each_line_of_its_tables_is_compared(
     api: TestClient, example: Inputs
 ) -> None:
     before = api.get("/api/populations").json()
-    answer = _build(api, example)
+    answer = send_population(api, example)
     made = answer.json()
 
     assert answer.status_code == 200, made
@@ -93,6 +93,10 @@ def test_the_example_is_made_and_each_line_of_its_tables_is_compared(
     assert pairs["persons", "tenure"] == ("seen", None)
     assert pairs["income", "heating"] == ("assumed", 0.2)
     assert pairs["persons", "income"] == ("apart", None)
+    # In words: those of the file, and the usual ones for the columns that a policy reads
+    assert {name for pair in pairs for name in pair} <= made["names"].keys()
+    assert made["names"]["persons"]["fr"] == "Personnes du logement"
+    assert made["names"]["income"]["fr"] == "Revenu disponible avant la politique"
     # It was only tried
     assert api.get("/api/populations").json() == before
 
@@ -100,10 +104,13 @@ def test_the_example_is_made_and_each_line_of_its_tables_is_compared(
 def test_a_population_kept_answers_a_policy_with_the_range_of_its_own_numbers(
     api: TestClient, example: Inputs
 ) -> None:
-    made = _build(api, example, keep=True).json()
+    made = send_population(api, example, keep=True).json()
     listed = {one["id"]: one for one in api.get("/api/populations").json()["populations"]}[made["id"]]
     assert (listed["origin"], listed["can_be_changed"], listed["years"]) == ("uploaded", True, [2024])
     assert api.get(f"/api/populations/{made['id']}").json()["tables"] == made["tables"]
+    groups = api.get("/api/runs/group-columns", params={"population_id": made["id"]}).json()["columns"]
+    called = {one["name"]: one["meaning"]["en"] for one in groups}
+    assert called["heating"] == "Heating" and called["persons"] == "Persons in the home"
 
     policy = {"rate_schedule": {"2024": 100.0}, "covered_categories": ["transport_fuel"]}
     request = {"policy": policy, "template_name": "carbon-tax-flat-no-redistribution", "compare_with": "none"}
@@ -124,7 +131,7 @@ def test_a_population_kept_answers_a_policy_with_the_range_of_its_own_numbers(
 def test_what_made_a_population_can_be_changed_downloaded_and_sent_again(
     api: TestClient, example: Inputs
 ) -> None:
-    kept = _build(api, example, keep=True).json()["id"]
+    kept = send_population(api, example, keep=True).json()["id"]
     assert api.get(f"/api/populations/{kept}/inputs").json() == example
 
     archive = api.post("/api/populations/archive", files=_files(example)).content
@@ -212,7 +219,7 @@ def test_a_mistake_is_refused_with_its_place_and_how_to_correct_it(
 ) -> None:
     inputs = copy.deepcopy(example)
     change(inputs)
-    answer = _build(api, inputs)
+    answer = send_population(api, inputs)
     assert answer.status_code == 422, answer.json()
     words = _in_words(answer)
     assert not [one for one in expected if one not in words], words
@@ -226,7 +233,7 @@ def test_a_description_only_reads_the_tables_sent_with_it(
     inputs = copy.deepcopy(example)
     inputs["description"]["sources"][0]["tables"].append(place)
     inputs["description"]["steps"][0]["tables"] = [place]
-    answer = _build(api, inputs)
+    answer = send_population(api, inputs)
     assert answer.status_code == 422 and "is the path of a file" in _in_words(answer)
 
 
@@ -305,7 +312,7 @@ def test_a_population_too_large_for_the_server_is_refused_before_it_is_made(
     api: TestClient, example: Inputs
 ) -> None:
     start = {"households": "all_households", "rows": 100_001}
-    answer = _build(api, _with(example, start=start))
+    answer = send_population(api, _with(example, start=start))
     assert answer.status_code == 422 and "makes 100,000 at most" in _in_words(answer)
 
 
@@ -317,7 +324,7 @@ def test_the_process_that_makes_it_receives_no_setting_of_the_server(
 ) -> None:
     monkeypatch.setenv("A_SECRET_OF_THE_SERVER", "hidden")
     seen: list[dict[str, str]] = []
-    work = threading.Thread(target=_build, args=(api, _with(example)))
+    work = threading.Thread(target=send_population, args=(api, _with(example)))
     work.start()
     while work.is_alive() and not seen:
         for child in psutil.Process().children():
@@ -334,7 +341,7 @@ def test_a_population_too_long_to_make_is_stopped(
     api: TestClient, example: Inputs, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(making, "MOST_SECONDS", 0.05)
-    answer = _build(api, example)
+    answer = send_population(api, example)
     assert answer.status_code == 422 and "takes too long" in _in_words(answer)
     running = [child for child in psutil.Process().children() if child.status() != psutil.STATUS_ZOMBIE]
     assert not [child for child in running if "reformlab.population.pipeline" in child.cmdline()]
@@ -354,7 +361,7 @@ def test_a_population_that_needs_too_much_memory_is_refused(api: TestClient, exa
         {"rank": "each", "of": "income", "into": 10_000},
         {"add": "word", "tables": ["words.csv"]},
     ]
-    answer = _build(api, inputs)
+    answer = send_population(api, inputs)
     assert answer.status_code == 422 and "needs too much memory" in _in_words(answer)
 
 
@@ -363,6 +370,6 @@ def test_only_one_population_is_made_at_a_time(
 ) -> None:
     monkeypatch.setattr(making, "MOST_WAITING", 0.1)
     with making._one_at_a_time:
-        answer = _build(api, example)
+        answer = send_population(api, example)
     assert answer.status_code == 503 and "Try again in a few seconds" in _in_words(answer)
-    assert _build(api, example).status_code == 200
+    assert send_population(api, example).status_code == 200

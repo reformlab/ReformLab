@@ -153,6 +153,12 @@ def meaning(column: str) -> Text | None:
     return _MEANINGS.get(column)
 
 
+def called(column: str, recipe: Mapping[str, Any]) -> Text | None:
+    """Return the words for a column: those of the author of the population, or the usual ones."""
+    own = recipe.get("names", {}).get(column)
+    return Text(**own) if own else meaning(column)
+
+
 def values_of(column: pa.ChunkedArray) -> list[Any]:
     """Return the different values of a column, in order. The last one is None when some are empty."""
     values = pc.unique(_plain(column))

@@ -93,9 +93,7 @@ class Description:
     values: Mapping[str, Mapping[str, Text]] = field(default_factory=dict)
     warnings: tuple[Text, ...] = ()
     columns: tuple[str, ...] = ()
-    ends: Mapping[str, tuple[float, float]] = field(
-        default_factory=dict
-    )  # of the ranges given as two numbers
+    ends: Mapping[str, tuple[float, float]] = field(default_factory=dict)  # of ranges given as two numbers
 
     def number(self, name: str, value: float | None = None) -> float:
         """Return the number of an assumption, or another value for it. One in % is read as a share."""

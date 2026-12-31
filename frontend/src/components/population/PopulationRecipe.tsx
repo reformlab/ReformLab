@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { say, t } from "@/language";
 import { formatDate, formatExact, formatNumber, formatPercent } from "@/utils/formatters";
 import { figuresText, valueText } from "@/utils/population";
+import { Comparison, Pairs } from "./Comparison";
 import { PopulationWarnings } from "./PopulationWarnings";
 import { Source } from "./Source";
 
@@ -90,8 +91,8 @@ function SourceItem({ source: { id, title, url, file, sha256, published, downloa
 }
 
 export function PopulationRecipe({ population }: { population: PopulationDetail }) {
-  const { origin, description, warnings, checks, assumptions, steps, sources } = population;
-  if (origin === "uploaded") {
+  const { origin, description, warnings, checks, assumptions, steps, sources, tables, closeness, pairs, names } = population;
+  if (origin === "uploaded" && steps.length === 0) {
     return (
       <div className="space-y-4 p-6 text-xs">
         <p className="text-sm text-slate-700">
@@ -107,7 +108,15 @@ export function PopulationRecipe({ population }: { population: PopulationDetail 
       <p className="max-w-3xl text-sm text-slate-700">{description ? say(description) : null}</p>
       <PopulationWarnings warnings={warnings} />
 
-      <Section title={t.recipe.checks}>
+      {tables.length > 0 ? (
+        <>
+          <Section title={t.compared.title}><Comparison tables={tables} closeness={closeness} /></Section>
+          <Section title={t.compared.pairs}><Pairs pairs={pairs} name={(column) => say(names[column] ?? column)} /></Section>
+        </>
+      ) : null}
+
+      {/* The tables above are the published figures of a made population */}
+      {checks.length === 0 && tables.length > 0 ? null : <Section title={t.recipe.checks}>
         {checks.length === 0 ? <p>{t.recipe.noChecks}</p> : (
           <>
             <p className="text-slate-700">
@@ -133,7 +142,7 @@ export function PopulationRecipe({ population }: { population: PopulationDetail 
             </div>
           </>
         )}
-      </Section>
+      </Section>}
 
       <Section title={t.recipe.assumptions}>
         {assumptions.length === 0 ? <p>{t.recipe.noAssumptions}</p> : (

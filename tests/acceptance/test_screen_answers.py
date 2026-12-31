@@ -20,6 +20,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.acceptance.test_made_population import send_population
+
 FIXTURES = Path(__file__).resolve().parents[2] / "frontend/src/__tests__/fixtures"
 _RUN_ID = "run-1"  # what the file calls the run
 
@@ -37,21 +39,26 @@ def _form(answer: Any) -> Any:
 
 def check_recorded_answers(api: TestClient, name: str, run: str) -> None:
     """Ask the requests of a file again, about this run, and compare the form of the answers."""
-    file = FIXTURES / name
-    recorded = json.loads(file.read_text(encoding="utf-8"))
     answers = {}
-    for request in recorded:
+    for request in json.loads((FIXTURES / name).read_text(encoding="utf-8")):
         method, address, *asked = request.split(" ", 2)
         about_run = {"run_id": run, **(json.loads(asked[0]) if asked else {})}
         body = {"json": about_run} if method == "POST" else {}
         answer = api.request(method, address.replace(_RUN_ID, run), **body)
         assert answer.status_code == 200, (request, answer.text)
         answers[request] = json.loads(answer.text.replace(run, _RUN_ID))
+    _compare(name, answers)
 
+
+def _compare(name: str, answers: dict[str, Any]) -> None:
+    """Compare the form of these answers with those of a file, or record them."""
+    file = FIXTURES / name
+    recorded = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
     if os.environ.get("REFORMLAB_RECORD"):
         recorded = answers
         lines = [f"{json.dumps(name)}: {json.dumps(answers[name], ensure_ascii=False)}" for name in answers]
         file.write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf-8")
+    assert recorded.keys() == answers.keys()
     for request, answer in answers.items():
         assert _form(recorded[request]) == _form(answer), f"{request}: record it again, see above"
 
@@ -88,6 +95,20 @@ def test_the_screen_is_tested_on_what_the_server_answers_of(api: TestClient, pol
     answer = api.post("/api/runs", json=sent)
 
     check_recorded_answers(api, f"{policy}-answers.json", answer.json()["run_id"])
+
+
+def test_the_screen_makes_a_population_on_what_the_server_answers(api: TestClient) -> None:
+    """See ``make-a-population.test.tsx``."""
+    asked = ("/api/populations/example", "/api/populations/columns?unit=household")
+    example, columns = (api.get(address).json() for address in asked)
+
+    made = send_population(api, example).json()
+
+    answers = [f"GET {address}" for address in asked]
+    _compare(
+        "making-answers.json",
+        {**dict(zip(answers, (example, columns), strict=True)), "POST /api/populations/build": made},
+    )
 
 
 def test_the_screen_is_tested_on_a_tax_paid_back_with_and_without_an_energy_voucher(api: TestClient) -> None:

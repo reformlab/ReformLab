@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright 2026 Lucas Vivier
-/** What the browser remembers: the language, the scenario in progress, the last step open and the scenarios saved. */
+/** What the browser remembers: the language, the scenario and the population in progress, the last step open and the scenarios saved. */
 
 import type { Language } from "@/language";
+import type { Inputs } from "@/utils/written-population";
 import { isStage, type Scenario, type StageKey } from "@/types/workspace";
 
 export const SCENARIO_KEY = "reformlab-scenario";
 export const SAVED_SCENARIOS_KEY = "reformlab-scenarios";
 export const STAGE_KEY = "reformlab-stage";
 const LANGUAGE_KEY = "reformlab-language";
+const POPULATION_KEY = "reformlab-population";
 
 function read<T>(key: string): T | null {
   try {
@@ -46,6 +48,10 @@ export const storeScenario = (scenario: Scenario) => write(SCENARIO_KEY, scenari
 
 export const loadSavedScenarios = () => (read<Scenario[]>(SAVED_SCENARIOS_KEY) ?? []).filter((scenario) => !isOld(scenario));
 export const storeSavedScenarios = (scenarios: Scenario[]) => write(SAVED_SCENARIOS_KEY, scenarios);
+
+/** The population that the user is making. */
+export const loadPopulation = () => read<Inputs>(POPULATION_KEY);
+export const storePopulation = (inputs: Inputs | null) => write(POPULATION_KEY, inputs);
 
 export function loadStage(): StageKey | null {
   const stage = read<string>(STAGE_KEY);

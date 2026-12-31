@@ -472,14 +472,17 @@ def compare_options(body: RunRequest) -> list[OptionItem]:
 @router.get("/group-columns", response_model=GroupColumnsResponse)
 async def group_columns(population_id: str) -> GroupColumnsResponse:
     """List the columns of a population that can group the results of a run."""
-    from reformlab.orchestrator.panel import kinds_of_household, meaning, values_of
+    from reformlab.orchestrator.panel import called, kinds_of_household, values_of
 
     found = get_population_library().find(population_id)
     population, words = _households(found.data_path), found.recipe.get("values", {})
     assert population is not None
     columns = [
         GroupColumn(
-            name=shown, meaning=meaning(name), values=values_of(population[name]), labels=words.get(name, {})
+            name=shown,
+            meaning=called(name, found.recipe),
+            values=values_of(population[name]),
+            labels=words.get(name, {}),
         )
         for shown, name in kinds_of_household(population).items()
     ]

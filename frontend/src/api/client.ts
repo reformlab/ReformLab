@@ -86,8 +86,8 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
-export async function apiFetchBlob(path: string): Promise<{ blob: Blob; filename: string }> {
-  const response = await send(path, {});
+export async function apiFetchBlob(path: string, options: RequestInit = {}): Promise<{ blob: Blob; filename: string }> {
+  const response = await send(path, options);
   const filename = /filename="?([^"]+)"?/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
   return { blob: await response.blob(), filename: filename ?? "reformlab-export" };
 }
