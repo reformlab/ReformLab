@@ -270,6 +270,32 @@ def test_a_decision_is_checked_while_it_is_written(api: TestClient) -> None:
     assert refused.json()["where"] == "options.1.price" and "has no source" in refused.json()["why"]["en"]
 
 
+def test_the_words_of_a_decision_stay_its_own(api: TestClient) -> None:
+    """Every decision written on screen calls its first option ``option_1``: none renames another."""
+
+    def written(name: str, option: str, **more: Any) -> dict[str, Any]:
+        column = f"{name}_taken"
+        value = {"unit": "EUR", "source": "Made up", "label": "Price", "role": "cost"}
+        return {
+            "id": name,
+            "name": name.capitalize(),
+            "who": {column: ["none"]} | more,
+            "start": {column: "none"},
+            "options": [
+                {"id": "none", "name": "Nothing"},
+                {"id": "option_1", "name": option, "share": 1, "price": "cost", "sets": {column: "option_1"}},
+            ],
+            "sales_if_10_percent_cheaper": 0.1,
+            "values": [{"name": "cost", "value": 5000, **value}],
+            "words": {column: name.capitalize(), "option_1": option, "none": "not yet"},
+        }
+
+    battery = written("battery", "Battery of 5 kWh")
+    control = written("control", "Box", battery_taken=["option_1"])
+    said = api.post("/api/decisions", json={"written": control, "before": [battery]}).json()
+    assert said["who"]["en"] == "Households with “Control” = not yet and “Battery” = Battery of 5 kWh"
+
+
 def test_what_each_option_costs_today_and_with_the_policy(
     api: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

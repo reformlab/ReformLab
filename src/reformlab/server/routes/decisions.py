@@ -102,12 +102,12 @@ def _described(
 ) -> DecisionItem:
     """Describe a decision for the screen, and check it with each population, or with the one it is ``of``."""
     problems = {}
-    words: dict[str, Text] = {}  # of this decision, and of those before it: it can read their columns
+    words: dict[str, Mapping[str, Text]] = {}  # for each column, those of the decision that fills it
     checked = [one for one in populations if of in (None, one.id)]
     for one in checked:
         try:
             taken = decisions_taken(asked, one.decisions)
-            words |= {name: word for other in taken for name, word in other.words.items()}
+            words |= {column: other.words for other in taken for column in other.fills}
             check_together(taken, (), [*one.columns, TENTH])
         except Refusal as exc:
             problems[one.id] = exc.why
@@ -167,11 +167,11 @@ def _words(
     return words | dict(own)
 
 
-def _who(decision: Decision, words: Mapping[str, Text], populations: Sequence[_Known]) -> Text:
+def _who(decision: Decision, words: Mapping[str, Mapping[str, Text]], populations: Sequence[_Known]) -> Text:
     """Say which households decide: "Households with “Type of dwelling” = house and “Heating” = gas"."""
     said_so = []
     for column, accepted in decision.who.accepted.items():
-        labels = _words([column], words, populations)
+        labels = _words([column], words.get(column, decision.words), populations)
         name = labels.get(column, Text.same(column))
         if not isinstance(accepted, tuple):
             said_so.append(Text(f"“{name.en}” below a limit", f"« {name.fr} » sous une limite"))
