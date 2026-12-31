@@ -153,8 +153,7 @@ def _limits(manifest: RunManifest, recipe: Answer, types: set[str]) -> list[str]
         and isinstance(english(entry["value"]), str)  # a table of values is for ``explain_run`` alone
     ]
     compared = next(entry["value"] for entry in manifest.assumptions if entry["key"] == COMPARISON_POINT)
-    parts = [compared, *compared.values()]
-    limits += [part["assumption"] for part in parts if isinstance(part, Mapping) and "assumption" in part]
+    limits += [law["assumption"] for law in compared.get("laws", {}).values()]
     if bought := recorded_investment(manifest.assumptions):
         limits += assumptions_of([read_decision(written) for written in bought["decisions"]])
     limits += manifest.warnings

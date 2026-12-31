@@ -247,6 +247,8 @@ class TemplateItem(BaseModel):
     id: str
     name: Written
     type: str
+    type_name: Written
+    law_name: Written | None  # None for a policy that comes with its own comparison
     description: Written
     default_policy: dict[str, Any]
     parameters: list[ParameterItem]
@@ -355,6 +357,7 @@ class ResultListItem(BaseModel):
     policy_type: str | None = None  # scenario runs only
     portfolio_name: Written | None = None  # portfolio runs only
     policies: list[PortfolioPolicyItem]  # as they were computed, whatever the name says
+    policy_names: list[Written]  # of their types, such as "carbon tax", each one once
     population_name: Written | None
     # None when an older version saved the run without them
     investment_decisions: bool | None

@@ -165,7 +165,7 @@ def _run_again(
             population_path=population_path,
         )
         result = run_scenario(scenario, adapter, steps=steps, skip_memory_check=True)
-    laws = recorded_law(manifest.assumptions, years)
+    laws = recorded_law(manifest.assumptions)
     if not laws:
         return result
     return compare_with_current_law(
