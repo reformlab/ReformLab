@@ -101,7 +101,7 @@ def test_the_tax_on_diesel_in_spain_has_the_documented_gaps() -> None:
 
 @pytest.fixture(scope="module")
 def heating_in_france() -> dict[str, tuple[float, float]]:
-    """What was observed, then what the model gives."""
+    """What was observed, then what the model gives on the types of the old ``fr-households-2019``."""
     study = runpy.run_path(str(_STUDIES / "heating_france" / "study.py"))
     if not study["HOMES"].exists():
         pytest.skip("fr-households-2019 is not in the repository: see validation/heating_france/homes.py")

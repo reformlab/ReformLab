@@ -28,7 +28,7 @@ The model of `fr-households-2019` gives back the choices observed in 2022-2023, 
 - **Over time.** With the constants of 2019 and the prices, aid and energy prices of 2022-2023, heat pumps rise from 7.6 to 8.8 % of choices. They rose to 18.7 %: costs explain about one sixth of the move, in log-odds. The rest is not in the model: habits, installers, advertising, rules to come. So a simulation keeps the tastes of 2022-2023, and says so.
 - **By income.** Below 18,000 EUR a year, 10.8 % of owners chose a heat pump in 2019, and the model gives 7.0 %. It gives more to high incomes, whose interest rate is lower. This survey does not show that. In 2019 it has 113 answers below 18,000 EUR, so its own margin is several points. How a policy changes the choices of one income class is not reliable. The mean of all houses is less exposed.
 
-The study runs on `fr-households-2019`, put together in 444 types by `homes.py`. Neither is in the repository, so these figures are checked only on a machine where both scripts have run. With these types, a tax of 100 EUR/t takes 2.86 points from gas boilers, and 2.89 with the 485,602 lines.
+**These results come from the old `fr-households-2019`**, 485,602 lines from the mobility survey, put together in 444 types by `homes.py`. The population is now made from the census: on it, both checks fail in the same way, with figures not written here. Neither is in the repository, so these figures are checked only on a machine that kept the old types. With them, a tax of 100 EUR/t takes 2.86 points from gas boilers, and 2.89 with all the lines.
 
 ## Gaps of the tax on diesel in Spain
 
