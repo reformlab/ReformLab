@@ -135,7 +135,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
   const rest = draft.values.filter(({ name }) => !inOptions.has(name) && name !== reaction);
   const possible = read ? populations.filter(({ id }) => read.populations.includes(id)).map(({ name }) => say(name)) : [];
   const where = problem?.where ?? "";
-  const shownBeside = ["who", "values"].some((place) => where.startsWith(place)) || (where.startsWith("options") && options.length > 0);
+  const shownBeside = ["name", "who", "values"].some((place) => where.startsWith(place)) || (where.startsWith("options") && options.length > 0);
 
   return (
     <Dialog form title={t.editor.title} onClose={onClose} className="max-w-3xl">
@@ -169,6 +169,7 @@ export function DecisionEditor({ start, onKeep, onClose }: DecisionEditorProps) 
           {t.editor.name}
           <Input data-first value={say(draft.name)} onChange={(event) => { setDraft({ ...draft, name: event.target.value }); }} />
         </label>
+        <Refusal of={at("name")} />
 
         <Section title={t.editor.whoChooses}>
           <Conditions condition={draft.who} columns={columns} own={own} label={t.editor.whoChooses} empty={t.editor.everybody} onChange={(who = {}) => { setDraft({ ...draft, who }); }} />

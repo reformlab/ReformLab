@@ -230,6 +230,22 @@ it("an aid never applies to the decision of another scenario: the run waits, and
   expect(main()).not.toHaveTextContent("On because of an aid of step 1.");
 });
 
+it("a mistake is said beside what the user typed", async () => {
+  await openApp("#run/write");
+  await fill("");
+  const places = {
+    name: () => screen.getByLabelText("Name").closest("label")!.nextElementSibling,
+    "options.1.name": () => screen.getByRole("group", { name: "Option 1" }),
+  };
+  for (const [where, place] of Object.entries(places)) {
+    answer({ "POST /api/decisions": () => Response.json({ what: text("It cannot be used"), why: text(`Wrong ${where}`), fix: text("Correct it"), where }, { status: 422 }) });
+    type("Price", String(where.length));
+    await waitFor(() => { expect(place()).toHaveTextContent(`Wrong ${where}. Correct it.`); });
+    expect(screen.getAllByText(/^Wrong/)).toHaveLength(1);
+    expect(button("Keep this decision")).toBeDisabled();
+  }
+});
+
 describe("a file", () => {
   const send = async (content: string) => {
     await userEvent.selectOptions(screen.getByLabelText("Start from"), "A file (JSON)");
