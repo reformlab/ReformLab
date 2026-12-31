@@ -8,7 +8,7 @@
 import type { LinkedPair, PopulationInputs, TableColumn } from "@/api/types";
 import type { ConditionColumn } from "@/components/decisions/useConditionColumns";
 import { both, say, t, type Written } from "@/language";
-import { type Cells, columnLimits, figuresOf, headingsOf, limitsOf, numberOf, readCells, wholeNumbers, writeCsv } from "./read-table";
+import { type Cells, columnLimits, figuresOf, headingsOf, numberOf, readCells, wholeNumbers, writeCsv } from "./read-table";
 import type { Condition } from "./written-decision";
 
 /** A number of the description, with its source, or the reason why it is supposed. */
@@ -328,7 +328,7 @@ function inRanges({ cells, roles }: TableRead): Pick<TableRead, "cells" | "roles
   const range = (row: string[]) => (row[from] === "" ? `< ${row[to]}` : row[to] === "" ? `≥ ${row[from]}` : `${row[from]} – ${row[to]}`);
   return {
     cells: cells.map((row, i) => row.map((cell, place) => (place !== from ? cell : i === 0 ? t.maker.range : range(row)))),
-    roles: roles.map((role, i) => (i === from ? `limits:${roles[from].split(":")[1]}` : i === to ? "skip" : role)),
+    roles: roles.map((role, i): Role => (i === from ? `limits:${roles[from].split(":")[1]}` : i === to ? "skip" : role)),
   };
 }
 
@@ -360,7 +360,7 @@ export function withTable(inputs: Inputs, read: TableRead, columns: TableColumn[
   if (roles[figures].startsWith("mean:")) amountOf(figures);
   const isMean = roles[figures].startsWith("mean:");
   const limited = roles.findIndex((role) => role.startsWith("limits:"));
-  const split = isMean ? null : roles[figures] === "count" ? limited : splitIn(cells, roles, figures) ?? roles.findLastIndex((role, i) => i !== figures && role !== "skip");
+  const split = isMean ? null : roles[figures] === "count" ? limited : splitIn(cells, roles, figures) ?? roles.map((role, i) => i !== figures && role !== "skip").lastIndexOf(true);
   // Limits give the amount when the figures are spread over them. Else they are a class of it
   const byLimits = split !== null && split >= 0 && split === limited;
   if (byLimits) amountOf(limited);
@@ -390,7 +390,7 @@ export function withTable(inputs: Inputs, read: TableRead, columns: TableColumn[
     } else if (kind === "groups") {
       const [groups, of] = [[...new Set(column)], about[i]];
       const made = steps.find((step) => wordOf(step) === "rank" && step.of === of && step.into === groups.length);
-      const id = made ? givenBy(made) : (about[i] = newColumn(cells[0][i]));
+      const id = made ? givenBy(made) : newColumn(t.maker.groups(cells[0][i], groups.length));
       about[i] = id;
       if (!made) steps = [...steps, { rank: id, of, into: groups.length }];
       const order = groups.every((group) => numberOf(group) !== null) ? [...groups].sort((one, other) => numberOf(one)! - numberOf(other)!) : groups;
@@ -435,12 +435,22 @@ export function withTable(inputs: Inputs, read: TableRead, columns: TableColumn[
         : [...steps, { add: name, tables: [file], ...(name === gives && isOpen ? { shape: "logistic" } : {}) }];
     }
   }
-  const sources = description.sources.filter(({ id }) => id !== source.id);
-  const place = description.sources.findIndex(({ id }) => id === source.id);
-  sources.splice(place < 0 ? sources.length : place, 0, { ...source, tables: [...(source.tables ?? []).filter((name) => name !== file), file] });
+  const listed = description.sources.some(({ id }) => id === source.id) ? description.sources : [...description.sources, { ...source, tables: [] }];
+  const sources = listed.map((one) => (one.id === source.id ? { ...source, tables: [...(one.tables ?? []), file] } : one));
   const used = sources.filter(({ tables }) => tables === undefined || tables.length > 0);
   const next = { description: { ...description, sources: used, steps: steps.filter(isKept), names, values }, tables: { ...base.tables, [file]: table } };
-  return { inputs: inOrder(next), file, gives, by };
+  const total = roles[figures] === "count" ? rows.reduce((sum, row) => sum + (numberOf(row[figures] ?? "") ?? 0), 0) : 0;
+  return { inputs: withHouseholds(inOrder(next), total, both(() => t.maker.totalIn(say(source.title), file))), file, gives, by };
+}
+
+/** From here on, a table counts households: under it, it may count them in %. */
+const A_COUNT = 1000;
+
+/** How many households there are, as the first table that counts them says, until the user gives another number. */
+function withHouseholds(inputs: Inputs, total: number, source: Written): Inputs {
+  const name = inputs.description.start.households ?? HOUSEHOLDS;
+  const number = numberNamed(inputs.description, name);
+  return total > A_COUNT && number?.value === null ? withNumber(inputs, name, { value: total, source }) : inputs;
 }
 
 const lastOf = (steps: WrittenStep[], columns: string[]): string | undefined =>
@@ -513,9 +523,11 @@ export function withAmount(inputs: Inputs, column: string, how: { by: "total" | 
     return tidy(withDescription(inputs, { steps: description.steps.map((step) => (step === there ? { ...step, when: how.when } : step)) }));
   }
   const name = `${column}_${how.by}`;
-  const energy = nameOf(description, column, columns);
   const per = how.multiply;
-  const label = both(() => (how.by === "total" ? t.maker.totalOf(energy) : per ? t.maker.eachOf(energy, nameOf(description, per, columns)) : t.maker.eachHousehold(energy)));
+  const label = both(() => {
+    const energy = nameOf(description, column, columns);
+    return how.by === "total" ? t.maker.totalOf(energy) : per ? t.maker.eachOf(energy, nameOf(description, per, columns)) : t.maker.eachHousehold(energy);
+  });
   const unit = columns.find((one) => one.name === column)?.unit ?? "";
   const old = numberNamed(description, name);
   const number: WrittenNumber = old ? { ...old, label } : { name, label, value: null, unit, range: [undefined, undefined], source: "" };
@@ -559,7 +571,7 @@ export function withLink(inputs: Inputs, { column, to }: { column: string; to: s
   const number: WrittenNumber = numberNamed(description, link.strength)
     ?? { name: link.strength, label, value: null, unit: both(() => t.maker.strengthUnit), range: [undefined, undefined], assumption: both(() => t.editor.noSource) };
   // The source of the old number does not hold for the new one
-  const changed = { ...number, ...strength, source: undefined, assumption: number.assumption ?? both(() => t.editor.noSource) };
+  const changed = { ...number, value: strength.value, range: strength.range, source: undefined, assumption: number.assumption ?? both(() => t.editor.noSource) };
   const others = description.assumptions?.filter((one) => one.name !== link.strength) ?? [];
   return inOrder(withDescription(next, { assumptions: [...others, changed] }));
 }
@@ -571,7 +583,9 @@ export const withOrder = (inputs: Inputs, column: string, order: string[]): Inpu
 /** The files of tables, each with the source that it comes from and what it gives. */
 export function tablesOf(inputs: Inputs): { file: string; source: WrittenSource | undefined; gives: string[]; by: string[]; aside: boolean; isSurvey: boolean }[] {
   const { description: { steps, sources, start }, tables } = inputs;
-  return Object.keys(tables).map((file) => {
+  // In the order of the steps that read them
+  const read = [...(start.file ? [start.file] : []), ...steps.flatMap((step) => (wordOf(step) === "match" ? [givenBy(step)] : readBy(step)))];
+  return [...new Set([...read, ...Object.keys(tables)])].filter((file) => file in tables).map((file) => {
     const readers = steps.filter((step) => readBy(step).includes(file));
     const gives = readers.map(givenBy);
     const headings = headingsOf(tables[file]);

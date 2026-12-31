@@ -93,6 +93,10 @@ def test_the_example_is_made_and_each_line_of_its_tables_is_compared(
     assert pairs["persons", "tenure"] == ("seen", None)
     assert pairs["income", "heating"] == ("assumed", 0.2)
     assert pairs["persons", "income"] == ("apart", None)
+    # In words: those of the file, and the usual ones for the columns that a policy reads
+    assert {name for pair in pairs for name in pair} <= made["names"].keys()
+    assert made["names"]["persons"]["fr"] == "Personnes du logement"
+    assert made["names"]["income"]["fr"] == "Revenu disponible avant la politique"
     # It was only tried
     assert api.get("/api/populations").json() == before
 

@@ -11,17 +11,16 @@ import { type ReactNode, useEffect, useState } from "react";
 import { checkDecision } from "@/api/decisions";
 import type { Decision, InvestmentParameter, Problem } from "@/api/types";
 import { Conditions } from "@/components/decisions/Conditions";
+import { SourcedValue } from "@/components/decisions/SourcedValue";
 import { useConditionColumns } from "@/components/decisions/useConditionColumns";
 import { ValueInput } from "@/components/decisions/ValueInput";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { NumberInput } from "@/components/ui/number-input";
 import { Select } from "@/components/ui/select";
 import { useAppState } from "@/contexts/AppContext";
 import { say, t } from "@/language";
-import { cn } from "@/lib/utils";
 import { askedFirst, eachDecision } from "@/utils/decisions";
 import { describeError } from "@/utils/errors";
 import {
@@ -239,39 +238,20 @@ function ValueFields({ draft, value, opened, label, signed, onChange }: {
   const both = typeof value.unit === "string" ? { en: value.unit, fr: value.unit } : value.unit;
   const parameter = { ...value, unit: both } as unknown as InvestmentParameter;
   const single = value.value === null || typeof value.value === "number";
-  const end = (which: End, title: string) => (
-    <NumberInput label={t.editor.range(label, title)} optional signed={signed} className="w-16" value={rangeEnd(draft, name, which)}
-      onChange={(number) => { onChange(withRangeEnd(draft, name, which, number)); }} />
-  );
+  const range = {
+    of: (end: End) => rangeEnd(draft, name, end), signed,
+    onChange: (end: End, number: number | null | undefined) => { onChange(withRangeEnd(draft, name, end, number)); },
+  };
   return (
-    <div className="grid gap-x-3 gap-y-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
-      <p className="pt-1 font-medium text-slate-900">{label}</p>
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
-          <ValueInput label={label} parameter={parameter} amount={{ value: value.value, by, percent_of }} decision={{ classes: {}, words: draft.words as Decision["words"] ?? {} }} signed={signed}
-            onChange={(amount) => {
-              // The source of the old number does not hold for the new one
-              const source = value.source === opened?.source && say(value.source) !== t.editor.noSource ? "" : value.source;
-              onChange(withValue(draft, name, { value: amount.value, source, ...(amount.by ? { by: amount.by } : {}) }));
-            }} />
-          {single ? (
-            <span className="flex flex-wrap items-center gap-1 text-slate-600">
-              {t.editor.rangeFrom} {end("low", t.editor.lowest)} {t.editor.rangeTo} {end("high", t.editor.highest)}
-            </span>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input aria-label={t.editor.sourceOf(label)} placeholder={t.editor.source} aria-invalid={say(value.source) === ""} value={say(value.source)}
-            className={cn("h-7 min-w-40 flex-1 text-xs", say(value.source) === "" && "border-red-400")}
-            onChange={(event) => { onChange(withValue(draft, name, { source: event.target.value })); }} />
-          {say(value.source) === "" ? (
-            <button type="button" className="text-blue-700 underline" onClick={() => { onChange(withValue(draft, name, { source: t.editor.noSource })); }}>{t.editor.noSource}</button>
-          ) : null}
-        </div>
-        {say(value.source) === t.editor.noSource && single && value.value && (["low", "high"] as const).some((which) => rangeEnd(draft, name, which) === undefined) ? (
-          <p className="text-amber-800">{t.editor.giveRange}</p>
-        ) : null}
-      </div>
-    </div>
+    <SourcedValue label={label} range={single ? range : undefined} source={value.source}
+      needsRange={say(value.source) === t.editor.noSource && single && Boolean(value.value) && (["low", "high"] as const).some((end) => range.of(end) === undefined)}
+      onSource={(source) => { onChange(withValue(draft, name, { source })); }} onNoSource={() => { onChange(withValue(draft, name, { source: t.editor.noSource })); }}>
+      <ValueInput label={label} parameter={parameter} amount={{ value: value.value, by, percent_of }} decision={{ classes: {}, words: draft.words as Decision["words"] ?? {} }} signed={signed}
+        onChange={(amount) => {
+          // The source of the old number does not hold for the new one
+          const source = value.source === opened?.source && say(value.source) !== t.editor.noSource ? "" : value.source;
+          onChange(withValue(draft, name, { value: amount.value, source, ...(amount.by ? { by: amount.by } : {}) }));
+        }} />
+    </SourcedValue>
   );
 }

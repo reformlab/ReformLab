@@ -5,14 +5,15 @@
  * answers is shown as it is.
  */
 
-import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Upload } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 
 import { getTableColumns, uploadPopulation } from "@/api/populations";
 import type { PopulationLibraryItem, Problem, TableColumn, Unit } from "@/api/types";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { DropZone } from "@/components/ui/drop-zone";
 import { both, say, t, textsOf } from "@/language";
 import { describeError } from "@/utils/errors";
 import { sizeOf } from "@/utils/population";
@@ -55,9 +56,7 @@ function ExpectedColumns({ unit, columns }: { unit: Unit; columns: TableColumn[]
 
 export function PopulationUploadZone({ unit, onClose, onUploaded, onSelect }: PopulationUploadZoneProps) {
   const [step, setStep] = useState<Step>({ name: "choose" });
-  const [dragging, setDragging] = useState(false);
   const [columns, setColumns] = useState<TableColumn[]>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let current = true;
@@ -82,39 +81,9 @@ export function PopulationUploadZone({ unit, onClose, onUploaded, onSelect }: Po
     <Dialog title={t.populations.upload} onClose={onClose} className="max-w-2xl">
         {step.name === "choose" ? (
           <>
-            <div
-              className={`flex flex-col items-center gap-3 rounded-lg border-2 border-dashed p-8 text-center transition-colors ${
-                dragging ? "border-blue-500 bg-blue-50" : "border-slate-300 bg-slate-50 hover:border-slate-400"
-              }`}
-              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-              onDragLeave={() => { setDragging(false); }}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragging(false);
-                void send(e.dataTransfer.files[0]);
-              }}
-              aria-label={t.upload.dropZone}
-            >
-              <Upload className="h-8 w-8 text-slate-400" />
-              <p className="text-sm font-medium text-slate-700">
-                {t.upload.dropHere}
-                <button
-                  type="button"
-                  className="text-blue-600 underline hover:text-blue-700"
-                  onClick={() => { fileInputRef.current?.click(); }}
-                >
-                  {t.upload.chooseOne}
-                </button>
-              </p>
-            </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".csv,.parquet"
-              aria-label={textsOf(unit).upload.file}
-              className="hidden"
-              onChange={(e) => { void send(e.target.files?.[0]); }}
-            />
+            <DropZone label={t.upload.dropZone} field={textsOf(unit).upload.file} accept=".csv,.parquet" onFiles={([file]) => { void send(file); }}>
+              {t.upload.dropHere}
+            </DropZone>
             {columns.length > 0 ? <ExpectedColumns unit={unit} columns={columns} /> : null}
             <p className="text-xs text-slate-600">
               {t.upload.shared}{" "}

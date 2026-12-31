@@ -3,16 +3,18 @@
 /** Step 2: the library of populations, or one of them in detail. */
 
 import { useState } from "react";
-import { Upload } from "lucide-react";
+import { Layers, Upload } from "lucide-react";
 
 import { deletePopulation } from "@/api/populations";
 import { NextStep } from "@/components/layout/NextStep";
+import { PopulationMaker } from "@/components/maker/PopulationMaker";
 import { PopulationCard } from "@/components/population/PopulationCard";
 import { PopulationExplorer, type ExplorerTab } from "@/components/population/PopulationExplorer";
 import { PopulationUploadZone } from "@/components/population/PopulationUploadZone";
 import { Button } from "@/components/ui/button";
 import { useAppState } from "@/contexts/AppContext";
-import { t } from "@/language";
+import { say, t } from "@/language";
+import { isMaker, MAKER } from "@/types/workspace";
 import { toastError } from "@/utils/errors";
 import { unitFor } from "@/utils/policies";
 import { whyNotThisPopulation } from "@/utils/scenario";
@@ -37,6 +39,21 @@ export function PopulationStageScreen() {
     population, whyNot: whyNotThisPopulation(scenario.policies, population.id, populations, decisions),
   }));
 
+  if (detail && isMaker(detail)) {
+    const from = populations.find(({ id }) => id === detail.split("/")[1]);
+    return (
+      <PopulationMaker
+        key={`${detail} ${from?.id}`}
+        from={from ? { id: from.id, name: say(from.name) } : null}
+        onBack={() => { navigateTo("population"); }}
+        onKept={(populationId) => {
+          void refetchPopulations();
+          changeScenario({ populationId });
+          navigateTo("population");
+        }}
+      />
+    );
+  }
   if (detail) {
     return <PopulationExplorer key={detail} populationId={detail} firstTab={tab} onBack={() => { navigateTo("population"); }} />;
   }
@@ -45,9 +62,14 @@ export function PopulationStageScreen() {
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-lg font-semibold text-slate-900">{t.populations.title}</h1>
-        <Button size="sm" variant="outline" onClick={() => { setUploadOpen(true); }}>
-          <Upload className="h-3.5 w-3.5" /> {t.populations.upload}
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button size="sm" variant="outline" onClick={() => { navigateTo("population", MAKER); }}>
+            <Layers className="h-3.5 w-3.5" /> {t.maker.title}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => { setUploadOpen(true); }}>
+            <Upload className="h-3.5 w-3.5" /> {t.populations.upload}
+          </Button>
+        </div>
       </div>
 
       {populations.length === 0 ? (
@@ -67,6 +89,7 @@ export function PopulationStageScreen() {
               setTab(firstTab);
               navigateTo("population", population.id);
             }}
+            onChange={() => { navigateTo("population", `${MAKER}/${population.id}`); }}
             onDelete={() => void remove(population.id)}
           />
         ))}

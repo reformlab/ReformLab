@@ -2,11 +2,12 @@
 // Copyright 2026 Lucas Vivier
 /** The library of populations: list, detail, tables of figures, upload and delete. */
 
-import { apiFetch } from "./client";
+import { apiFetch, apiFetchBlob } from "./client";
 import type {
   CountOf,
   PopulationCrosstabResponse,
   PopulationDetail,
+  PopulationInputs,
   PopulationLibraryItem,
   PopulationPreviewResponse,
   PopulationProfileResponse,
@@ -60,6 +61,38 @@ export async function uploadPopulation(file: File): Promise<PopulationLibraryIte
     method: "POST",
     body: formData,
   });
+}
+
+// --- To make one ------------------------------------------------------------------------------------------
+
+/** A small population, with invented figures, to start from. */
+export const getExampleInputs = () => apiFetch<PopulationInputs>("/api/populations/example");
+
+/** What made a population of the library. */
+export const getPopulationInputs = (id: string) => apiFetch<PopulationInputs>(`/api/populations/${id}/inputs`);
+
+/** Read a description in YAML with its tables, or a ZIP of them. */
+export function readInputs(files: Iterable<File>): Promise<PopulationInputs> {
+  const body = new FormData();
+  for (const file of files) body.append("files", file);
+  return apiFetch<PopulationInputs>("/api/populations/read", { method: "POST", body });
+}
+
+function formOf({ description, tables }: PopulationInputs): FormData {
+  const body = new FormData();
+  body.append("files", new File([JSON.stringify(description)], "description.json"));
+  for (const [name, text] of Object.entries(tables)) body.append("files", new File([text], name));
+  return body;
+}
+
+/** The description in YAML and its tables, in a ZIP. */
+export const getArchive = (inputs: PopulationInputs) => apiFetchBlob("/api/populations/archive", { method: "POST", body: formOf(inputs) });
+
+/** Make the households. They are kept in the library only when asked. */
+export function buildPopulation(inputs: PopulationInputs, keep: boolean): Promise<PopulationDetail> {
+  const body = formOf(inputs);
+  body.append("keep", String(keep));
+  return apiFetch<PopulationDetail>("/api/populations/build", { method: "POST", body });
 }
 
 /** Delete a population that a user uploaded. */

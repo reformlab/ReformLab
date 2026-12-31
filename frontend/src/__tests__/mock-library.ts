@@ -23,6 +23,7 @@ export function mockPopulation(overrides: Partial<PopulationLibraryItem> = {}): 
     warnings: [],
     checks_passed: 0,
     checks_total: 0,
+    can_be_changed: false,
     problem: null,
     ...overrides,
   };
@@ -32,6 +33,10 @@ export function mockPopulation(overrides: Partial<PopulationLibraryItem> = {}): 
 export function mockPopulationDetail(overrides: Partial<PopulationDetail> = {}): PopulationDetail {
   return {
     ...mockPopulation({ checks_passed: 1, checks_total: 2, warnings: [text("The years are mixed.")] }),
+    tables: [],
+    closeness: [],
+    pairs: [],
+    names: {},
     sources: [{
       id: "S1",
       title: text("Survey of the tests"),

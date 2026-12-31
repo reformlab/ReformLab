@@ -93,7 +93,6 @@ class Description:
     values: Mapping[str, Mapping[str, Text]] = field(default_factory=dict)
     warnings: tuple[Text, ...] = ()
     columns: tuple[str, ...] = ()
-    named: Mapping[str, Text] = field(default_factory=dict)  # the names that the file gives, among all
     ends: Mapping[str, tuple[float, float]] = field(default_factory=dict)  # of ranges given as two numbers
 
     def number(self, name: str, value: float | None = None) -> float:
@@ -166,7 +165,6 @@ def _read(data: dict[str, Any], path: Path) -> Description:
                 ),
             )
     usual = {column.name: column.label for column in COLUMNS}
-    named = {name: _words(words, name) for name, words in data.get("names", {}).items()}
     ready = {
         "folder": path.parent,
         "sources": tuple(sources),
@@ -176,8 +174,7 @@ def _read(data: dict[str, Any], path: Path) -> Description:
             _made(Assumption, one, path, "assumptions") for one in data.get("assumptions", ())
         ),
         "rules": tuple(_made(Rule, one, path, "rules") for one in data.get("rules", ())),
-        "names": usual | named,
-        "named": named,
+        "names": usual | {name: _words(words, name) for name, words in data.get("names", {}).items()},
         "values": {
             column: {str(value): _words(words, str(value)) for value, words in some.items()}
             for column, some in data.get("values", {}).items()

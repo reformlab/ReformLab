@@ -493,6 +493,8 @@ export interface PopulationLibraryItem {
   warnings: Written[];
   checks_passed: number;
   checks_total: number;
+  /** It was made on this server: its tables and its description can be asked again. */
+  can_be_changed: boolean;
   problem: Problem | null;
 }
 
@@ -554,6 +556,43 @@ export interface PopulationDetail extends PopulationLibraryItem {
   checks: RecipeCheck[];
   /** By column, the words for its values. */
   values: Record<string, Labels>;
+  /** Of a population made on this server. */
+  tables: ComparedTable[];
+  closeness: Closeness[];
+  pairs: LinkedPair[];
+  names: Record<string, Text>;
+}
+
+/** A table of a source next to the households, line by line. */
+export interface ComparedTable {
+  table: string;
+  about: Text;
+  /** Its figures are a % of all the households, a % of each group, or a mean. */
+  gives: "count" | "share" | "mean";
+  /** False when it was only kept to check. */
+  used: boolean;
+  lines: { case: Text; published: number; obtained: number | null; gap: number | null }[];
+}
+
+/** How many figures the households give, within so many points or %. */
+export interface Closeness {
+  used: boolean;
+  close: number;
+  compared: number;
+  within: number;
+}
+
+/** Two characteristics, and how it is known that they go together. */
+export interface LinkedPair {
+  columns: [string, string];
+  known: "seen" | "estimated" | "assumed" | "apart";
+  strength: number | null;
+}
+
+/** What makes a population: the description, and each table by its name. */
+export interface PopulationInputs {
+  description: Record<string, unknown>;
+  tables: Record<string, string>;
 }
 
 /** A column that the simulation reads in a table. */

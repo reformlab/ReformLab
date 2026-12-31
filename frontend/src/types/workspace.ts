@@ -44,3 +44,7 @@ export interface Scenario {
   /** The run of this scenario as it is now: a change forgets it. */
   lastRunId: string | null;
 }
+
+/** The address of the page that makes a population, alone or with one to change: "new/my-region-1a2b3c4d". */
+export const MAKER = "new";
+export const isMaker = (detail: string): boolean => detail.split("/")[0] === MAKER;
