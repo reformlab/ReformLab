@@ -74,3 +74,12 @@ def test_the_screen_is_tested_on_what_the_server_answers(api: TestClient) -> Non
     ).json()["run_id"]
 
     check_recorded_answers(api, "server-answers.json", run)
+
+
+def test_the_screen_is_tested_on_what_the_server_answers_of_an_energy_voucher(api: TestClient) -> None:
+    """The run is what the screen sends: see ``energy-voucher.test.tsx``."""
+    sent = json.loads((FIXTURES / "voucher-run.json").read_text(encoding="utf-8"))
+
+    answer = api.post("/api/runs", json=sent)
+
+    check_recorded_answers(api, "voucher-answers.json", answer.json()["run_id"])

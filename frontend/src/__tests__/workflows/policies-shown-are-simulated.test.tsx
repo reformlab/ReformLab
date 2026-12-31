@@ -39,9 +39,7 @@ const dialog = () => within(screen.getByRole("dialog"));
 
 beforeEach(() => {
   answer({
-    "GET /api/templates": { templates: [mockTemplate("Tax A"), mockTemplate("Tax B"), mockTemplate("Aid", {
-      type: "vehicle_malus", runtime_availability: "live_unavailable", availability_reason: text("only carbon taxes are computed"),
-    })] },
+    "GET /api/templates": { templates: [mockTemplate("Tax A"), mockTemplate("Tax B")] },
     "GET /api/portfolios": [SAVED],
     "GET /api/portfolios/Saved%20set": SAVED,
     "PUT /api/portfolios/Saved%20set": SAVED,
@@ -88,11 +86,23 @@ describe("the policies of step 1", () => {
     expect(shown.mock.calls).toEqual([["Tax A"], ["Tax B"]]);
   });
 
-  it("only offer what is computed, and say why the rest is not", async () => {
+  it("get their form from what the server says of them, whatever their type", async () => {
+    const parameters = [{
+      name: "ceiling", group: text("Ceilings"), label: text("Highest price"), unit: text("EUR"), percent: false,
+      in_force: 47_000, lowest: 0, highest: 100_000, source: "S1",
+    }];
+    const aid = mockTemplate("Aid", { type: "new_aid", parameters, default_policy: { rate_schedule: { "2026": 1 }, changes: {} } });
+    answer({ "GET /api/templates": { templates: [mockTemplate("Tax A"), aid] } });
     await openApp("#policies");
-    await screen.findByRole("button", { name: "Add Tax A" });
-    expect(screen.queryByRole("button", { name: "Add Aid" })).not.toBeInTheDocument();
-    expect(screen.getByText("Not in this list: Aid (only carbon taxes are computed).")).toBeInTheDocument();
+    await click("new_aid");
+    await click("Add Aid");
+    expect(button("Add Aid")).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("The same every year"), { target: { value: "1,5" } });
+    fireEvent.change(screen.getByLabelText("Highest price"), { target: { value: "35000" } });
+    expect(simulated().policies[0]).toMatchObject({ policy_type: "new_aid", rate_schedule: { 2026: 1.5 }, extra_params: { changes: { ceiling: 35_000 } } });
+    await click(/^Step 3/);
+    expect(screen.getByText("Aid: amounts × 1.5")).toBeInTheDocument();
+    expect(screen.getByText(/^Highest price: 35,000 instead of 47,000\sEUR$/)).toBeInTheDocument();
   });
 
   it("say when they add up, and only ask for it when there are several", async () => {
@@ -113,8 +123,6 @@ describe("the policies of step 1", () => {
     fireEvent.change(screen.getByLabelText("2026"), { target: { value: "60" } });
     await expectShown("Saved tax €60", "Saved set (modified)");
     expect(scenarioPolicies().getByText("Saved set (modified)")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("2026"), { target: { value: "50" } });
-    await expectShown("Saved tax €50", "Saved set");
   });
 
   it("stay when the set they come from is deleted, and are then saved nowhere", async () => {
@@ -215,7 +223,7 @@ describe("a scenario", () => {
     await scenarios("New scenario");
     expect(simulated()).toMatchObject({ end_year: 2030, compare_with: "current_law" });
     await scenarios(/^Mine/);
-    expect(simulated()).toMatchObject({ portfolio_name: "Mine", end_year: 2028, compare_with: "no_carbon_tax" });
+    expect(simulated()).toMatchObject({ portfolio_name: "Mine", end_year: 2028, compare_with: "none" });
   });
 
   it("is deleted alone, after a question", async () => {

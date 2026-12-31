@@ -21,7 +21,7 @@ const card = async ({ name }: { name: Written }) => within(await screen.findByRo
 beforeEach(async () => {
   answer({
     "GET /api/populations": { populations: [SHIPPED, UPLOADED, BROKEN] },
-    "GET /api/populations/columns?unit=household": [],
+    "GET /api/populations/columns": [],
     [`GET /api/populations/${SHIPPED.id}`]: mockPopulationDetail(),
     [`GET /api/populations/${SHIPPED.id}/preview`]: mockPopulationPreview,
   });

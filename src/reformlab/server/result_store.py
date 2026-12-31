@@ -73,7 +73,7 @@ class ResultMetadata:
     keep: str = "households"  # or "groups"
     # None in a run of an older version, which did not keep them here
     investment_decisions: bool | None = None
-    compare_with: str | None = None  # "current_law" or "no_carbon_tax"
+    compare_with: str | None = None  # "current_law" or "none"
 
 
 class SavedPanel(PanelOutput):

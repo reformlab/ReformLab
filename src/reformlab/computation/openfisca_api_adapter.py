@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright 2026 Lucas Vivier
-"""The computation engine: carbon taxes on households, taxes and benefits with OpenFisca.
+"""The computation engine: formulas on households, taxes and benefits with OpenFisca.
 
 Three kinds of population:
 
-- **one row per household**, under the name ``default``: a carbon tax is computed by
-  ``templates/carbon_tax/compute.py``, without OpenFisca.
+- **one row per household**, under the name ``default``: a formula of
+  ``templates/household_policies.py`` computes the policy, without OpenFisca.
 - **one row per tax household**, under the same name and with ``tax_parts``: OpenFisca computes
   the income tax twice, with the law in force and with the changes of a reform.
 - **persons**, in a table named after the persons of OpenFisca (``individu``): OpenFisca
@@ -23,7 +23,6 @@ import difflib
 import gc
 import importlib.metadata
 from collections.abc import Collection, Mapping
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import numpy as np
@@ -40,16 +39,14 @@ from reformlab.computation.tax_households import (
 from reformlab.computation.types import ComputationResult, PopulationData
 from reformlab.data.weights import TAX_PARTS, unit_of
 from reformlab.population.table import check_table
-from reformlab.templates.carbon_tax.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.current_law import CURRENT_LAW_INCOME
+from reformlab.templates.household_policies import FORMULAS
 from reformlab.templates.schema import PolicyConfig, TaxBenefitParameters
 from reformlab.templates.tax_benefit import INCOME_YEAR
 from reformlab.text import Text, Written, in_both, listed, said
 
 # OpenFisca adds up these periods to give the amount of a year.
 _SHORTER_THAN_A_YEAR = ("month", "week", "weekday", "day")
-# The income tax of France takes about 1 GB, which the system keeps for the thread that used it. A server
-# answers each request in its own thread: computed there, two ranges asked together held 2.6 GB, not 1.6
-_ONE_AT_A_TIME = ThreadPoolExecutor(1, "openfisca")
 CANNOT_BE_COMPUTED = Text("The carbon tax cannot be computed", "La taxe carbone ne peut pas être calculée")
 KEEP_CARBON_TAXES = Text("Keep only carbon taxes", "Ne gardez que des taxes carbone")
 
@@ -100,15 +97,12 @@ class OpenFiscaApiAdapter:
         if households is not None and isinstance(policy.policy, TaxBenefitParameters):
             return self._tax_reform(households, policy.name, policy.policy, period)
         if households is not None:
-            return self._carbon_tax(households, policy, period)
+            return self._on_households(households, policy, period)
         return self._current_law(population, policy, period)
 
-    def _carbon_tax(self, households: pa.Table, policy: PolicyConfig, year: int) -> ComputationResult:
-        from reformlab.templates.carbon_tax import simulate_household_carbon_tax
-        from reformlab.templates.schema import CarbonTaxParameters
-
-        name = in_both(policy.name)
-        if unit_of(households.column_names) == "tax_household":
+    def _on_households(self, households: pa.Table, policy: PolicyConfig, year: int) -> ComputationResult:
+        type_, name = policy.policy.policy_type, in_both(policy.name)
+        if type_ == "carbon_tax" and unit_of(households.column_names) == "tax_household":
             raise ApiMappingError(
                 Text(
                     "This population cannot pay a carbon tax",
@@ -125,17 +119,22 @@ class OpenFiscaApiAdapter:
                     "Choisissez une population de ménages, ou une réforme de l'impôt sur le revenu",
                 ),
             )
-        if not isinstance(policy.policy, CarbonTaxParameters):
+        if type_ not in FORMULAS:
             raise ApiMappingError(
                 Text(f"'{name.en}' cannot be simulated", f"« {name.fr} » ne peut pas être simulée"),
                 Text(
-                    "Only the carbon tax is computed on a population with one row per household",
-                    "Seule la taxe carbone est calculée sur une population avec une ligne par ménage",
+                    "Only the carbon tax and the energy voucher are computed on a population with one row "
+                    "per household",
+                    "Seuls la taxe carbone et le chèque énergie sont calculés sur une population avec une "
+                    "ligne par ménage",
                 ),
-                KEEP_CARBON_TAXES,
+                Text(
+                    "Keep only carbon taxes and an energy voucher",
+                    "Ne gardez que des taxes carbone et un chèque énergie",
+                ),
             )
         try:
-            output, assumptions = simulate_household_carbon_tax(households, policy.policy, year)
+            output, assumptions = FORMULAS[type_](households, policy.policy, year)
         except ValueError as exc:
             why = said(exc)
             raise ApiMappingError(
@@ -220,12 +219,8 @@ class OpenFiscaApiAdapter:
     def income_tax(self, households: pa.Table, changes: Mapping[str, float] | None = None) -> pa.Table:
         """Return the reference tax income, the parts and the tax of each tax household.
 
-        With the law of ``INCOME_YEAR``, or with other values of some of its parameters. The program computes
-        one at a time: a second request waits.
+        With the law of ``INCOME_YEAR``, or with other values of some of its parameters.
         """
-        return _ONE_AT_A_TIME.submit(self._income_tax, households, changes).result()
-
-    def _income_tax(self, households: pa.Table, changes: Mapping[str, float] | None) -> pa.Table:
         law = self._system()
         if changes:
             law = with_changes(law, changes, INCOME_YEAR)

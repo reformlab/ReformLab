@@ -12,7 +12,6 @@ import type {
   PopulationPreviewResponse,
   PopulationProfileResponse,
   TableColumn,
-  Unit,
 } from "./types";
 
 export async function listPopulations(): Promise<PopulationLibraryItem[]> {
@@ -28,8 +27,8 @@ export async function getPopulation(id: string): Promise<PopulationDetail> {
 }
 
 /** List the columns that a table must or can have, with their unit. */
-export async function getTableColumns(unit: Unit): Promise<TableColumn[]> {
-  return apiFetch<TableColumn[]>(`/api/populations/columns?unit=${unit}`);
+export async function getTableColumns(): Promise<TableColumn[]> {
+  return apiFetch<TableColumn[]>("/api/populations/columns");
 }
 
 /** The first rows of a population. */

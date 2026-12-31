@@ -32,9 +32,9 @@ export interface Scenario {
   name: Written;
   /** The policies as step 1 shows them, saved or not. */
   policies: Policy[];
-  /** The set saved on the server that they come from, with its own policies. */
-  savedSet: { name: string; description: string; policies: Policy[] } | null;
-  /** Whether they differ from those opened or saved. */
+  /** The set saved on the server that they come from. */
+  savedSet: { name: string; description: string } | null;
+  /** Whether the user changed them since they were opened or saved. */
   policiesChanged: boolean;
   /** Empty until the user chooses one. */
   populationId: string;

@@ -15,13 +15,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from reformlab.data.emission_factors import HOUSEHOLD_FUEL_FACTORS
-from reformlab.population.table import (
-    COLUMNS,
-    TAX_HOUSEHOLD_COLUMNS,
-    PopulationError,
-    columns_by_name,
-    read_table,
-)
+from reformlab.population.table import COLUMNS, PopulationError, columns_by_name, read_table
 from reformlab.templates.carbon_tax.compute import EMISSIONS_COLUMN, ENERGY_COLUMN_TO_FACTOR
 from tests.tax_households import tax_households
 
@@ -61,12 +55,10 @@ def test_the_columns_are_those_of_the_simulation() -> None:
 def test_the_page_about_tables_gives_each_column_and_a_good_example(tmp_path: Path) -> None:
     root = Path(__file__).resolve().parents[2]
     page = (root / "docs/src/content/docs/your-own-table.mdx").read_text(encoding="utf-8")
-    parts = page.split("## Tax households, for the income tax\n")
-    for part, columns in zip(parts, (COLUMNS, TAX_HOUSEHOLD_COLUMNS), strict=True):
-        for column in columns:
-            assert f"| `{column.name}` | {column.unit or '—'} |" in part
-        table = read_table(_csv(tmp_path, part.split("```csv\n")[1].split("```")[0]))
-        assert (table.households.num_rows, table.warnings) == (3, ())
+    for column in COLUMNS:
+        assert f"| `{column.name}` | {column.unit or '—'} |" in page
+    table = read_table(_csv(tmp_path, page.split("```csv\n")[1].split("```")[0]))
+    assert (table.households.num_rows, table.warnings) == (3, ())
 
 
 def test_numbers_are_numbers_and_codes_stay_text(tmp_path: Path) -> None:

@@ -16,10 +16,10 @@ from pydantic import ValidationError
 
 from reformlab.computation.exceptions import ApiMappingError
 from reformlab.computation.types import PopulationData
-from reformlab.data.weights import WEIGHT_COLUMN, Unit, household_weights, unit_of, weighted_quantile
+from reformlab.data.weights import WEIGHT_COLUMN, household_weights, unit_of, weighted_quantile
 from reformlab.orchestrator.panel import meaning
 from reformlab.population.library import BUILD_AGAIN, RECIPE_FILE, Population, PopulationLibrary
-from reformlab.population.table import PopulationError, columns_by_name, columns_for, extension_of, read_table
+from reformlab.population.table import COLUMNS, PopulationError, columns_by_name, extension_of, read_table
 from reformlab.server.dependencies import get_adapter, get_population_library
 from reformlab.server.models import (
     ColumnProfile,
@@ -74,9 +74,9 @@ def list_populations(
 
 
 @router.get("/columns", response_model=list[TableColumn])
-def list_columns(unit: Unit = "household") -> list[TableColumn]:
-    """List the columns that a table of households or of tax households can have, with their unit and rule."""
-    return [TableColumn.model_validate(column, from_attributes=True) for column in columns_for(unit)]
+def list_columns() -> list[TableColumn]:
+    """List the columns that a table can have, with their unit and rule."""
+    return [TableColumn.model_validate(column, from_attributes=True) for column in COLUMNS]
 
 
 @router.post("/upload", response_model=PopulationLibraryItem)

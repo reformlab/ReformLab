@@ -72,7 +72,7 @@ Every error says `what` happened, `why`, and how to `fix` it. The fields of each
 | `DELETE /api/portfolios/{name}` | Deletes it |
 | `POST /api/portfolios/validate` | Names the policies that apply to the same thing |
 | `GET /api/populations` | Lists the populations shipped and uploaded. One that cannot be used gives the reason |
-| `GET /api/populations/columns` | Lists the columns of a table, with their unit and rule. `unit=tax_household` gives those of tax households |
+| `GET /api/populations/columns` | Lists the columns of a table, with their unit and rule |
 | `POST /api/populations/upload` | Adds a CSV or Parquet file, or refuses it with the lines to correct. See [Your Own Table](/your-own-table/) |
 | `GET /api/populations/{population_id}` | Gives the recipe: sources, steps, assumptions, checks against published figures, warnings |
 | `DELETE /api/populations/{population_id}` | Deletes an uploaded population |
