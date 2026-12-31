@@ -5,11 +5,15 @@
 import type { ResultListItem, Template } from "@/api/types";
 import { say, t } from "@/language";
 import { formatTimestamp } from "@/utils/formatters";
-import { policiesText } from "@/utils/policies";
+import { policiesText, policiesValues } from "@/utils/policies";
+
+const yearsOf = (run: ResultListItem) => ({ startYear: run.start_year, endYear: run.end_year });
 
 /** What a run computed: its policies, with their rates and their fuels, or with the values they change. */
-export const computedText = (run: ResultListItem, templates: Template[]): string =>
-  policiesText(run.policies, { startYear: run.start_year, endYear: run.end_year }, templates);
+export const computedText = (run: ResultListItem, templates: Template[]): string => policiesText(run.policies, yearsOf(run), templates);
+
+/** The same, piece by piece. */
+export const computedValues = (run: ResultListItem, templates: Template[]): string[] => policiesValues(run.policies, yearsOf(run), templates);
 
 export const runTitle = (run: ResultListItem): string =>
   say(run.portfolio_name ?? "") || computedText(run, []) || t.runs.noName;
@@ -51,11 +55,15 @@ const DETAILS: ((run: ResultListItem) => string)[] = [
   (run) => formatTimestamp(run.timestamp, "full"),
 ];
 
-/** A title for each run that no other one has: with what it computed, or else with the first detail that differs. */
+/** A title for each run that no other one has: with what it alone computed, or else with the first detail that differs. */
 export function distinctTitles(runs: ResultListItem[], templates: Template[]): string[] {
+  const ownValues = (run: ResultListItem) => {
+    const others = runs.filter((other) => other !== run && runTitle(other) === runTitle(run));
+    return computedValues(run, templates).filter((value) => value !== runTitle(run) && others.some((other) => !computedValues(other, templates).includes(value)));
+  };
   const forms = [
     runTitle,
-    (run: ResultListItem) => [runTitle(run), underTitle(run, templates)].filter(Boolean).join(t.colon),
+    (run: ResultListItem) => [runTitle(run), ownValues(run).join(" · ")].filter(Boolean).join(t.colon),
     ...DETAILS.map((detail) => (run: ResultListItem) => `${runTitle(run)}${detail(run) && ` (${detail(run)})`}`),
   ];
   const alone = (form: (run: ResultListItem) => string, run: ResultListItem) =>
