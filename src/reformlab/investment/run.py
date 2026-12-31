@@ -82,10 +82,20 @@ LEFT_OUT = (
     ),
     Text(
         "The public budget counts the tax and the aid that the State pays. Everyone who takes an option "
-        "receives its aid.",
+        "receives its aid, unless the decision gives the share of those who do.",
         "Le budget public compte la taxe et les aides que verse l'État. Tous ceux qui prennent une option "
-        "reçoivent ses aides.",
+        "reçoivent ses aides, sauf si la décision donne la part de ceux qui les reçoivent.",
     ),
+)
+
+# One decision can change what another one gives right to
+ANOTHER_AID_OPENED = Text(
+    "What goes at most to those who would have chosen the same counts the aids whose rule a policy changes. "
+    "When a purchase that a policy helps, such as a new roof, opens a larger aid for another one, this other "
+    "aid is in the cost only.",
+    "Ce qui va au plus à ceux qui auraient fait le même choix compte les aides dont une politique change la "
+    "règle. Quand un achat aidé par une politique, comme un toit neuf, ouvre une aide plus forte pour un "
+    "autre achat, cette autre aide n'est que dans le coût.",
 )
 
 # What the energy of each household is multiplied by, for each energy column
@@ -241,7 +251,7 @@ class InvestmentRun:
             for year, prices in self._added_prices.items()
         }
         policies = Policies(added, changed, {name: of[first] for name, of in classes.items()})
-        law = model.follow(self.years)
+        law = model.follow(self.years, policies)
         return Outcome(law, model.follow(self.years, policies, law), weight, model, policies, kind)
 
     @cached_property
@@ -492,6 +502,8 @@ def assumptions_of(decisions: Sequence[Decision]) -> list[Text]:
                 f"Aucune taxe carbone ne change « {name.fr} » : aucune option ne change un carburant taxé.",
             )
         )
+    if len(decisions) > 1 and any(option.aid for decision in decisions for option in decision.options):
+        said.append(ANOTHER_AID_OPENED)
     return [*dict.fromkeys(said), *LEFT_OUT]
 
 

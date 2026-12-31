@@ -115,7 +115,7 @@ A policy can change a cost or a barrier. What households own, what they chose an
 
 - `cost`: what the policies change in the aid paid.
 - `windfall`: how much more, at most, goes to households that would take the same option the same year anyway.
-- `withdrawn`: how much less, at most, goes to households that take the same option all the same. A policy that raises an aid for some and lowers it for others does both.
+- `withdrawn`: how much less, at most, goes to households that take the same option all the same. A policy that raises an aid for some and lowers it for others does both. The rest of the cost comes from those whose choice changes. Both count only the aids whose rule a policy changes: when a new roof that a policy helps opens a larger aid for a heat pump, that aid is in the cost only.
 - `more`: how many more take the options whose aid changes. After some years it can be below zero: those who bought earlier thanks to the aid do not buy again. `more_so_far` counts since the first year, so what was only brought forward ends up counting for nothing.
 - `cost_per_more`: the cost since the first year, for each of these, when a policy changes the aid of this payer. Below zero, more is taken and the payer saves money. When `more_so_far` is below zero too, it is what the payer saves for each one less. It is `null` when more is paid and nothing more is taken, or as the highest value when this is so in a part of the range. The more years are counted, the higher it is when households would have bought later anyway.
 

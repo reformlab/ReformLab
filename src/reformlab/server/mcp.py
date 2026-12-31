@@ -310,7 +310,8 @@ async def simulate(
     the policies and after, and how many `more` take each option in the year. `aid_cost` is what the State
     pays more for the aid of these choices, already in `budget`. `aid_windfall` is how much more, at most,
     goes to those who would take the same option the same year anyway, and `aid_withdrawn` how much less goes
-    to those who take the same all the same: a policy can do both. `aid` gives them for each decision, with
+    to those who take the same all the same: a policy can do both, and the rest of `aid_cost` comes from those
+    whose choice changes. `aid` gives them for each decision, with
     what others such as energy suppliers pay, which is not public money. `more` goes down once a policy has
     only brought forward what would have come later: read `more_so_far`, since the first year, and
     `cost_per_more`, the cost of each of these in EUR. Below 0, more is taken and the payer saves money. When

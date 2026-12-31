@@ -53,14 +53,8 @@ from reformlab.text import Text, in_both, listed, number
 _FEW = 20  # values of a column that a refusal can list
 # EUR per unit of energy, for each energy column and each household
 Prices = Mapping[str, np.ndarray]
-
-
-@dataclass(frozen=True)
-class Change:
-    """What the policies change in an aid, by household: ``in_all``, and at most for ``one`` purchase."""
-
-    in_all: np.ndarray
-    one: np.ndarray
+# An amount of each household, for each payer and option (its position)
+ByOption = Mapping[tuple[str, int], np.ndarray]
 
 
 @dataclass(frozen=True)
@@ -71,9 +65,10 @@ class Taken:
         number: How many each household (columns) can expect to take of each option (rows).
         aid: What each payer gives to each household, in EUR.
         aided: How many of the options taken by each household receive the aid of this payer.
-        added, removed: What the policies add to this aid, for the households whose aid they raise, and what
-            they take away from those whose aid they lower. Only for the payers and the options, by their
-            position, whose aid they change.
+        added, removed: What the policies add to the aid of those who take an option on this path, where they
+            raise it, and what they take away where they lower it. By household, in EUR, only for the payers
+            and the options (by their position) whose aid they change. Under the law, nobody receives it: it
+            is what the same purchases would.
     """
 
     decision: Decision
@@ -81,8 +76,8 @@ class Taken:
     number: np.ndarray
     aid: Mapping[str, np.ndarray]
     aided: Mapping[str, np.ndarray]
-    added: Mapping[tuple[str, int], Change]
-    removed: Mapping[tuple[str, int], Change]
+    added: ByOption
+    removed: ByOption
 
 
 @dataclass(frozen=True)
@@ -123,13 +118,15 @@ class Policies:
 class Year:
     """What the choices of a year depend on, besides the household that makes them, and what they give.
 
-    ``year`` is None for the first choices, those observed.
+    ``year`` is None for the first choices, those observed. ``prices`` is what the policies add to the price
+    of energy: nothing under the law. ``policies``: those whose change of the aid is counted, on both paths.
     """
 
     year: int | None
     january: Situations
     law: Path
     prices: Prices = field(default_factory=dict)
+    policies: Policies | None = None
     taken: list[Taken] = field(default_factory=list)
 
 
@@ -242,11 +239,13 @@ class Model:
 
         Args:
             years: The years simulated: the policies are there from the first one on.
-            law: The path under the law. None: this one is the path under the law.
+            policies: What the policies change.
+            law: The path under the law. None: this one is the path under the law, and the policies only
+                say what they would change in the aid of what is taken.
         """
         first = min(decision.first_year or years[0] for decision in self.decisions)
         path = Path({first: self.start})
-        if policies:
+        if policies and law:
             for decision in policies.decisions:
                 rows = policies.applied(self._first[decision.id])
                 _check_numbers(decision, rows.where(decision.who.met(rows)))
@@ -254,12 +253,14 @@ class Model:
             situations = path.situations[year]
             decisions, now = self.decisions, Year(year, situations, law or path)
             if policies and year in years:
-                decisions, now = policies.decisions, replace(now, prices=policies.prices[year])
-                situations = policies.applied(situations)
-            for decision, before in zip(decisions, self.decisions, strict=True):
+                now = replace(now, policies=policies)
+                if law:
+                    decisions, now = policies.decisions, replace(now, prices=policies.prices[year])
+                    situations = policies.applied(situations)
+            for decision in decisions:
                 if year >= (decision.first_year or years[0]):
                     with named(decision):
-                        situations = self._decide(decision, situations, now, before)
+                        situations = self._decide(decision, situations, now)
             for owned in self.owned:
                 situations = _other_changes(owned, situations, year + 1, path, law)
             path.situations[year + 1] = situations
@@ -373,13 +374,8 @@ class Model:
         """Add up the amounts of the rows of each household."""
         return np.bincount(rows.household, amounts, minlength=len(self.weight))
 
-    def _decide(
-        self, decision: Decision, situations: Situations, now: Year, before: Decision | None = None
-    ) -> Situations:
-        """Let those who can decide do so during a year: each one is split between what it may choose.
-
-        ``before`` is the same decision without the policies.
-        """
+    def _decide(self, decision: Decision, situations: Situations, now: Year) -> Situations:
+        """Let those who can decide do so during a year: each one is split between what it may choose."""
         facing = decision.who.met(situations)
         rows = situations.where(facing)
         parts = [situations.where(~facing)]
@@ -390,34 +386,48 @@ class Model:
             for option, chance in zip(way.options, chances.T, strict=True):
                 parts.append(self._after(option, rows).with_chance(rate * chance))
                 self._check_energy(option, parts[-1])
-            now.taken.append(self._taken(decision, way, before or decision, rows, chances))
+            now.taken.append(self._taken(decision, way, rows, chances, now.policies))
         parts.append(rows.with_chance(as_before))
         return joined(parts).merged(self._things)
 
     def _taken(
-        self, decision: Decision, way: Way, before: Decision, rows: Situations, chances: np.ndarray
+        self, decision: Decision, way: Way, rows: Situations, chances: np.ndarray, policies: Policies | None
     ) -> Taken:
         """Count what those who choose take, and the aid that goes with it."""
         number = (rows.chance * way.rate.read(rows) * decision.count.read(rows))[:, None] * chances
-        under_the_law = rows.with_columns({name: of[rows.household] for name, of in self._classes.items()})
-        options = next(one.options for one in before.ways if one.id == way.id)
         payers = sorted({payer for option in way.options for payer in option.aid})
         aid, aided = ({payer: np.zeros(len(self.weight)) for payer in payers} for _ in range(2))
-        added: dict[tuple[str, int], Change] = {}
-        removed: dict[tuple[str, int], Change] = {}
-        for i, (option, old) in enumerate(zip(way.options, options, strict=True)):
+        for i, option in enumerate(way.options):
             for payer, given in option.aid.items():
                 amount = given.read(rows)
                 aid[payer] += self._by_household(rows, number[:, i] * amount)
                 aided[payer] += self._by_household(rows, number[:, i] * given.share.read(rows) * (amount > 0))
-                more = amount - old.aid[payer].read(under_the_law)
-                for part, changes in ((np.maximum(more, 0), added), (np.maximum(-more, 0), removed)):
-                    if part.any():
-                        one = np.zeros(len(self.weight))
-                        np.maximum.at(one, rows.household, part)
-                        changes[payer, i] = Change(self._by_household(rows, number[:, i] * part), one)
+        added: dict[tuple[str, int], np.ndarray] = {}
+        removed: dict[tuple[str, int], np.ndarray] = {}
+        for (payer, i), more in self._changes_in_aid(decision.id, way.id, rows, policies).items():
+            for change, part in ((added, np.maximum(more, 0)), (removed, np.maximum(-more, 0))):
+                if part.any():
+                    change[payer, i] = self._by_household(rows, number[:, i] * part)
         by_household = np.stack([self._by_household(rows, taken) for taken in number.T])
         return Taken(decision, way, by_household, aid, aided, added, removed)
+
+    def _changes_in_aid(
+        self, decision: str, way: str, rows: Situations, policies: Policies | None
+    ) -> ByOption:
+        """Return what the policies change in the aid of each row, for each payer and option of a market."""
+        if policies is None:
+            return {}
+        before, after = (
+            next(one for of in decisions if of.id == decision for one in of.ways if one.id == way)
+            for decisions in (self.decisions, policies.decisions)
+        )
+        with_them = policies.applied(rows)
+        without = rows.with_columns({name: of[rows.household] for name, of in self._classes.items()})
+        return {
+            (payer, i): new.aid[payer].read(with_them) - old.aid[payer].read(without)
+            for i, (old, new) in enumerate(zip(before.options, after.options, strict=True))
+            for payer in new.aid
+        }
 
     def _check_energy(self, option: Option, taken: Situations) -> None:
         """Refuse an option after which households would burn less than nothing: their tax would be a gift."""

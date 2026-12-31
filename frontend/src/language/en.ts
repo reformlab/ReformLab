@@ -496,6 +496,7 @@ export const en = {
     windfall: (amount: string) =>
       `Up to ${amount} more goes to households that would choose the same in the same year without this policy.`,
     withdrawn: (amount: string) => `Up to ${amount} is taken from households that still choose the same in the same year.`,
+    changedMind: "The rest of the cost comes from households whose choice changes.",
     everyone: "All households, on average",
     oneTenth: (number: number, which: string | null) => `Tenth ${number}${which === null ? "" : ` (${which})`}`,
 

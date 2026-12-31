@@ -7,15 +7,17 @@ Everything is the difference between two paths of the same households, under the
 - an aid goes to those who take an option in the year on each path, not to those who would under the law;
 - some of the aid added goes to households that would take the same option the same year anyway, and some of
   the aid removed is taken from households that take the same option all the same. The two are never netted.
-  Each takes it with one chance under the law, and another with the policies: both happen together with the
-  lower one at most, so these figures are the most that they can be;
+  Such a household counts among those who take the option under the law, and among those who take it with the
+  policies. So the most that this can be, household by household, is the lower of what the new aid adds for
+  the first ones and of what it adds for the second ones;
+- only an aid that a policy changes is counted there, see ``assumptions_of``;
 - what a policy only brings forward is one more in its year, and one less in the year when it would have come.
   So what is taken, and what each one more costs, are also counted since the first year.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from math import inf, isfinite
@@ -24,7 +26,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from reformlab.investment.decision import Decision
-from reformlab.investment.model import Change, Path, Taken
+from reformlab.investment.model import ByOption, Path, Taken
 from reformlab.templates.purchase_aid import PAYERS, STATE
 
 if TYPE_CHECKING:
@@ -70,21 +72,23 @@ class TwoPaths:
     def windfall(self, year: int, payer: str = STATE, decision: str | None = None) -> float:
         """Return at most how much more goes to those who would take the same in the same year, in EUR."""
         return sum(
-            self._of_the_same(law, policies.added, payer) for law, policies in self.taken(year, decision)
+            self._of_the_same(law.added, policies.added, payer)
+            for law, policies in self.taken(year, decision)
         )
 
     def withdrawn(self, year: int, payer: str = STATE, decision: str | None = None) -> float:
         """Return at most how much less goes to those who take the same in the same year, in EUR."""
         return sum(
-            self._of_the_same(law, policies.removed, payer) for law, policies in self.taken(year, decision)
+            self._of_the_same(law.removed, policies.removed, payer)
+            for law, policies in self.taken(year, decision)
         )
 
-    def _of_the_same(self, law: Taken, changes: Mapping[tuple[str, int], Change], payer: str) -> float:
-        """Return at most how much of these changes is for those who take the same under the law."""
+    def _of_the_same(self, law: ByOption, policies: ByOption, payer: str) -> float:
+        """Return at most how much of what an aid changes is for those who take the same on both paths."""
         return sum(
-            float(self.weight @ np.minimum(change.in_all, law.number[i] * change.one))
-            for (paid_by, i), change in changes.items()
-            if paid_by == payer
+            float(self.weight @ np.minimum(law[one], policies[one]))
+            for one in policies
+            if one[0] == payer and one in law
         )
 
     def more(self, year: int, decision: str | None = None) -> float:
