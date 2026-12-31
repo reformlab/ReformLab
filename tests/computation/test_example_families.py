@@ -209,6 +209,81 @@ def test_months_before_do_not_change_the_figures(today: Any, monkeypatch: pytest
     assert max(aid[usual["rsa"][:8] == 0]) < min(aid[usual["rsa"][:8] > 0])
 
 
+def _disabled(age: int = 40, pension: float = 0) -> Adult:
+    return Adult(age, 0, pension, disabled=True)
+
+
+_OLDER = (4, 6, 16)
+#: Two rights that the law does not add in full, or an exception to a rule: by hand, from the text of law in
+#: force in November 2026. The AAH is 1,041.59 a month, the Aspa 1,043.59 for one and 1,620.18 for two.
+_BY_LAW: dict[str, tuple[Family, dict[str, float]]] = {
+    # Social security code, L. 821-1: the AAH is added to a pension or the Aspa up to its own amount
+    "Aspa and AAH": (_aged(_disabled(70)), {"old_age_minimum": 1043.59, "disability_aid": 0}),
+    "Aspa and AAH, from 64": (_aged(_disabled(64)), {"old_age_minimum": 1043.59, "disability_aid": 0}),
+    "AAH before 64": (_aged(_disabled(63)), {"old_age_minimum": 0, "disability_aid": 1041.59}),
+    "pension, Aspa and AAH": (
+        _aged(_disabled(70, 600)),
+        {"net_pensions": 600, "old_age_minimum": 443.59, "disability_aid": 0},
+    ),
+    "pension and AAH": (_aged(_disabled(62, 600)), {"old_age_minimum": 0, "disability_aid": 441.59}),
+    # with a wage of 500, the ceiling of income leaves more
+    "pension, wage and AAH": (
+        _aged(Adult(62, 500, 600, disabled=True)), {"old_age_minimum": 0, "disability_aid": 441.59},
+    ),
+    # D. 815-1: a couple that receives the Aspa for two receives half of it each, 810.09
+    "Aspa for two and AAH": (
+        _aged(_disabled(68), Adult(70)), {"old_age_minimum": 1620.18, "disability_aid": 231.50},
+    ),
+    "Aspa and AAH for one of two": (
+        _aged(_disabled(68), Adult(50)), {"old_age_minimum": 1043.59, "disability_aid": 0, "rsa": 0},
+    ),
+    # L. 815-9: the Aspa fills up to 1,620.18 with the AAH of the younger one
+    "Aspa for one, AAH for both": (
+        _aged(_disabled(68), _disabled(50)), {"old_age_minimum": 578.59, "disability_aid": 1504.59},
+    ),
+    "pension and Aspa": (_aged(Adult(70, 0, 600)), {"old_age_minimum": 443.59}),
+    # Family code, R. 262-6: the RSA of a couple, 977.54, is below the AAH of one of them
+    "RSA and AAH": (_aged(_disabled(), Adult()), {"rsa": 0, "disability_aid": 1041.59}),
+    # Social security code, L. 522-1 and L. 532-1: every child has to be 3 or more
+    "young child and supplement": (
+        _lodged(1, 0, children=(1, *_OLDER)), {"young_child": 198.16, "family_supplement": 0},
+    ),
+    "supplement from 3": (
+        _lodged(1, 0, children=(3, *_OLDER)), {"young_child": 0, "family_supplement": 297.26},
+    ),
+    # Housing code, D. 823-16: the aid does not fall with the rent if one of the two receives the AAH
+    "rent of 700 and AAH": (Family((_disabled(),), rent=700), {"housing_aid": 308}),
+    "rent of 900 and AAH": (Family((_disabled(),), rent=900), {"housing_aid": 308}),
+    "rent of 1,000 and AAH": (Family((_disabled(),), rent=1000), {"housing_aid": 308}),
+    "rent of 700, two adults": (Family((Adult(), _disabled()), rent=700), {"housing_aid": 373}),
+    "rent of 1,100 and AAH of the partner": (
+        Family((Adult(), _disabled()), rent=1100), {"housing_aid": 373},
+    ),
+    "rent of 1,000 without AAH": (Family(rent=1000), {"housing_aid": 0}),
+    "rent of 1,000, the wage ends the AAH": (
+        Family((Adult(wage=3000, disabled=True),), rent=1000), {"housing_aid": 0, "disability_aid": 0},
+    ),
+}  # fmt: skip
+
+
+@pytest.mark.integration
+def test_rights_that_cannot_be_added_in_full_follow_the_law(france: Any, today: Any) -> None:
+    results = amounts(today, [family for family, _ in _BY_LAW.values()], MONTH)
+    found = {
+        case: {line: round(float(results[line][rank]), 2) for line in lines}
+        for rank, (case, (_, lines)) in enumerate(_BY_LAW.items())
+    }
+    assert found == {case: pytest.approx(lines, abs=0.02) for case, (_, lines) in _BY_LAW.items()}
+
+    # A reform that takes the young child allowance away does not give the supplement instead
+    lower = {"young_child_partial_ceiling": 5000, "young_child_full_ceiling": 5000, "disability_amount": 700}
+    families = [_BY_LAW[case][0] for case in ("young child and supplement", "RSA and AAH")]
+    after = amounts(lasting(france, MONTH, new_values(lower)), families, MONTH)
+    assert (after["young_child"][0], after["family_supplement"][0]) == (0, 0)
+    # The AAH counts in full in the RSA: 651.69 x 1.5, less 700 and 16 % of it for a free home
+    assert after["rsa"][1] == pytest.approx(651.69 * 1.5 * 0.84 - 700, abs=0.02)
+
+
 #: Families among which each number that can be changed changes a figure.
 _ALL_KINDS = [
     *(_one(wages, (), 700, zone) for zone in (1, 2, 3) for wages in ((0,), (0, 0))),

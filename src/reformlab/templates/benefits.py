@@ -69,7 +69,15 @@ LINES = {
     ),
     "rsa": Line(Text("Minimum income (RSA)", "RSA"), _BEFORE_CRDS),
     "activity_bonus": Line(Text("Activity bonus", "Prime d'activité"), _BEFORE_CRDS),
-    "old_age_minimum": Line(Text("Old-age minimum income (Aspa)", "Minimum vieillesse (Aspa)")),
+    "old_age_minimum": Line(
+        Text("Old-age minimum income (Aspa)", "Minimum vieillesse (Aspa)"),
+        Text(
+            "With a wage: too high by up to 13 EUR a month for one person, 22 for two. The minimum wage of "
+            "November is counted, and the law takes the one of 1 January",
+            "Avec un salaire : trop haut de 13 € par mois au plus pour une personne, 22 pour deux. Le Smic "
+            "de novembre est compté, et la loi prend celui du 1er janvier",
+        ),
+    ),
     "disability_aid": Line(Text("Disability allowance (AAH)", "Allocation aux adultes handicapés (AAH)")),
     "income_tax": Line(Text("Income tax", "Impôt sur le revenu")),
 }

@@ -283,6 +283,7 @@ def amounts(law: Any, families: Sequence[Family], month: str) -> dict[str, np.nd
             return np.bincount(of_person, weights=values, minlength=len(families))
         return values
 
+    _correct_disability_aid(simulation, of_person, month)
     # Housing aid counts the income of a family unless it received the RSA the month before, and the RSA
     # counts the housing aid. OpenFisca only finds both if it starts with the first months
     for before in range(_MONTHS_BEFORE, 0, -1):
@@ -325,9 +326,17 @@ def _simulation(law: Any, families: Sequence[Family], year: int) -> tuple[Any, n
     # Everyone was born on 1 January: they have the same age all year long
     born = np.array([f"{year - person.age}-01-01" for person in persons], dtype="datetime64[D]")
     simulation.set_input("date_naissance", "ETERNITY", born)
+    pensions = np.array([person.pension for person in persons])
+    # The family supplement wants every child to be 3 or more (article L. 522-1 of the social security code).
+    # OpenFisca forgets it if a reform takes the young child allowance away
+    no_baby = [min(family.children, default=0) >= 3 for family in families]
     every_month = {
         "salaire_de_base": np.array([person.wage for person in persons]),
-        "retraite_brute": np.array([person.pension for person in persons]),
+        "retraite_brute": pensions,
+        "aah_base_non_cumulable": pensions,
+        # No line shows the ASI, another disability benefit, that ``handicap`` would open below
+        "asi_eligibilite": np.zeros(len(persons), dtype=bool),
+        "cf_enfant_eligible": (np.array(roles) == 2) & np.array(no_baby)[of_person],
         "taux_incapacite": np.array([0.8 if person.disabled else 0 for person in persons]),
         "loyer": np.array([family.rent for family in families]),
         "statut_occupation_logement": one_of(
@@ -343,7 +352,28 @@ def _simulation(law: Any, families: Sequence[Family], year: int) -> tuple[Any, n
     for one in range(year - _YEARS_BEFORE, year + 1):
         for name, values in every_year.items():
             simulation.set_input(name, str(one), values)
-        for month in range(1, 13):
-            for name, values in every_month.items():
-                simulation.set_input(name, f"{one}-{month:02d}", values)
+    _set_every_month(simulation, year, every_month)
     return simulation, np.array(of_person)
+
+
+def _set_every_month(simulation: Any, year: int, inputs: Mapping[str, np.ndarray]) -> None:
+    for one in range(year - _YEARS_BEFORE, year + 1):
+        for month in range(1, 13):
+            for name, values in inputs.items():
+                simulation.set_input(name, f"{one}-{month:02d}", values)
+
+
+def _correct_disability_aid(simulation: Any, of_person: np.ndarray, month: str) -> None:
+    """Apply two rules on the AAH: OpenFisca leaves one out, and does not link the other to the AAH."""
+    year = int(month[:4])
+    # With a pension and the Aspa, it cannot exceed its own amount (article L. 821-1 of the social security
+    # code). A couple that receives the Aspa for two receives half of it each (article D. 815-1)
+    old = simulation.calculate("aspa_eligibilite", month)
+    sharing = np.maximum(1, np.bincount(of_person, weights=old))[of_person]
+    old_age = simulation.calculate("aspa", month)[of_person] * old / sharing
+    pensions = simulation.calculate("retraite_brute", month)
+    for name in ("aah_base_non_cumulable", "aah_base", "aah"):  # what OpenFisca used to find the Aspa
+        simulation.delete_arrays(name)
+    _set_every_month(simulation, year, {"aah_base_non_cumulable": pensions + old_age})
+    # Housing aid does not fall with a high rent if one adult receives it (article D. 823-16, housing code)
+    _set_every_month(simulation, year, {"handicap": simulation.calculate("aah", month) > 0})
