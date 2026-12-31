@@ -147,7 +147,7 @@ def test_an_aid_for_solar_panels_moves_the_choice_of_two_houses(api: TestClient)
         (-effects["aid_cost_highest"], -effects["aid_cost_lowest"])
     )
     drawn = api.post("/api/views", json={"run_id": run_id, "view": "budget"}).json()["data"]
-    assert (drawn["aid"][0], drawn["change"][0]) == pytest.approx((cost, -cost))
+    assert (drawn["aid"][0], drawn["change"][0]) == pytest.approx((-cost, -cost))
     assert effects["mean_effect"] == 0
     about = api.post("/api/indicators/choices", json={"run_id": run_id}).json()["metadata"]
     aid = about["aid"][0]

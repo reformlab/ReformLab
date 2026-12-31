@@ -502,7 +502,7 @@ def assumptions_of(decisions: Sequence[Decision]) -> list[Text]:
                 f"Aucune taxe carbone ne change « {name.fr} » : aucune option ne change un carburant taxé.",
             )
         )
-    if len(decisions) > 1:
+    if len(decisions) > 1 and any(option.aid for decision in decisions for option in decision.options):
         said.append(ANOTHER_AID_OPENED)
     return [*dict.fromkeys(said), *LEFT_OUT]
 
