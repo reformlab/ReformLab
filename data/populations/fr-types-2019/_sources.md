@@ -2,10 +2,10 @@
 
 Deux populations de la France métropolitaine en 2019, faites par le même code :
 
-- **`fr-types-2019`** (ce dossier) : 1 680 types de ménages, tirés de tableaux publiés et de moyennes nationales, puis répartis entre des revenus fiscaux pour le chèque énergie, soit 168 284 lignes. Reconstruire : `uv run python examples/populations/fr_types_2019.py`, au même octet près avec la version de pyarrow fixée par `uv.lock`.
+- **`fr-types-2019`** (ce dossier) : 1 680 types de ménages, tirés de tableaux publiés et de moyennes nationales, puis répartis entre des revenus fiscaux pour le chèque énergie et l'aide à l'achat d'une voiture, soit 185 123 lignes. Reconstruire : `uv run python examples/populations/fr_types_2019.py`, au même octet près avec la version de pyarrow fixée par `uv.lock`.
 - **`fr-households-2019`** (hors du dépôt) : les 13 825 ménages de l'enquête mobilité, avec leurs vraies voitures, répartis entre les logements du recensement, soit 485 602 lignes. Construire : `uv run python examples/populations/fr_households_2019.py DOSSIER`, qui télécharge 555 Mo la première fois. Elle suit une enquête ligne à ligne et l'historique git ne s'efface pas : la publier est une décision à prendre.
 
-Les deux ont les mêmes colonnes `tax_income` et `tax_units` : le revenu fiscal de référence et les unités de consommation du foyer fiscal qui a le contrat d'électricité.
+Les deux ont les mêmes colonnes `tax_income` et `tax_units` : le revenu fiscal de référence et les unités de consommation du foyer fiscal qui a le contrat d'électricité. Et la même colonne `tax_income_per_part` : le revenu fiscal de référence de tout le logement, divisé par ses parts, dont dépend l'aide à l'achat d'une voiture. Une unité de consommation n'est pas une part : lire le plafond de 16 880 € par unité donnerait 34 % des ménages au lieu de 44 %.
 
 Données consultées le 30 décembre 2026. `recipe.json` donne chaque source, étape, hypothèse et contrôle.
 
@@ -140,7 +140,7 @@ L'outil range les ménages par niveau de vie, et tous ceux d'un dixième ont ici
 - Le gaz de cuisson ou d'eau chaude d'un logement chauffé autrement est compté dans les logements chauffés au gaz.
 - Chèque énergie : dans un dixième de `fr-types-2019`, le droit au chèque ne dépend ni de la voiture, ni du logement, ni du chauffage. Les 562 000 logements d'étudiants seuls ne sont pas dans la répartition : ils sont sur la déclaration de leurs parents.
 - Chèque énergie : les revenus fiscaux sont ceux de 2023 pour toutes les années, et le barème est celui de 2025. Les revenus disponibles restent ceux de 2018.
-- Ni deux-roues, ni outre-mer. Pas de décisions d'investissement pour ces deux populations : il n'y a pas de dossier `decisions/`.
+- Ni deux-roues, ni outre-mer. `fr-types-2019` a une décision d'investissement, l'achat d'une voiture (`decisions/car.json`), et `fr-households-2019` une autre, le chauffage des maisons au gaz. Aucune des deux n'a les deux.
 - Facteurs d'émission suisses (S5), à remplacer par la Base Carbone.
 
 ## Sources
@@ -162,6 +162,7 @@ L'outil range les ménages par niveau de vie, et tous ceux d'un dixième ont ici
 | M | [Cour des comptes, Le chèque énergie](https://www.ccomptes.fr/sites/default/files/2022-02/20220224-rapport-cheque-energie.pdf), février 2022, tableau 12, page 63 | Part de chaque dixième ayant le chèque, 2019 : résultat d'un modèle du ministère |
 | N | [Sénat, rapport général n° 156](https://www.senat.fr/rap/l26-156-311-1/l26-156-311-1_mono.html), 19 novembre 2026 | Chèques envoyés en 2025 : 4,2 millions, 632 M€ ; en 2026, sans demande : 4,5 millions, 682 M€. Ménages y ayant droit : environ 5,5 millions |
 | P | [Sénat, avis n° 157, tome II](https://www.senat.fr/rap/a26-157-2/a26-157-2_mono.html), 19 novembre 2026 | Chèque moyen envoyé en 2025 : 151,43 € |
+| Q | [Service-public.gouv.fr, Prime « coup de pouce Véhicules particuliers électriques », F39188](https://www.service-public.gouv.fr/particuliers/vosdroits/F34014), vérifié le 20 novembre 2026 | Revenu fiscal de référence par part : celui de tout le logement, plafond du 5e décile à 16 880 € |
 | S5 | [OFEV, Facteurs d'émission de CO2](https://www.bafu.admin.ch/dam/fr/sd-web/NlGIhzJ8OW0t/Faktenblatt_CO2-Emissionsfaktoren_01-2026_FR.pdf), janvier 2026, tableaux 1 et 2 | Facteurs et pouvoirs calorifiques |
 | S6 | [INSEE, Revenu disponible des ménages](https://www.insee.fr/fr/statistiques/5371205?sommaire=5371304), figure 2 | 37 670 € par ménage en 2018 |
 | S7 | [INSEE, Niveau de vie des personnes](https://www.insee.fr/fr/statistiques/5371207?sommaire=5371304), figure 1 | Niveau de vie moyen et limites des dixièmes de personnes, 2018 |

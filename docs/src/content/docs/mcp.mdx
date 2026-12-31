@@ -85,20 +85,28 @@ claude mcp add --scope user reformlab -- uv run --directory /path/to/ReformLab-m
 - "The carbon tax must bring the State one billion euros more a year, and the poorest tenth must not lose. Which rise, and how much of it should be paid back?"
 - "At 80 euros per tonne, what changes if heating oil and gas are exempted, for each type of heating?"
 - "Would a tax of 150 euros per tonne change how many cars are electric in 2035?"
+- "What does an aid of 1,000 euros for solar panels cost the State, and how many more are installed? And with 2,000 euros?"
 - "With a carbon tax of 100 euros per tonne, by how much must the energy voucher rise so that the poorest tenth does not lose on average?"
 - "What would the income tax cut of 2020 have cost with a first rate of 10% instead of 11%, and who would have gained?"
 
-The assistant has five tools:
+The assistant has six tools:
 
 | Tool | What it does |
 | --- | --- |
 | `list_policies_and_populations` | What can be simulated, the values that each policy takes, and the law in force |
+| `describe_decision` | A decision of households in full, such as installing solar panels, and how to write another one |
 | `simulate` | One policy, or up to 60 combinations, in a table to compare. After five minutes, it says which ones are left. It can also save the whole table as a CSV file, with amounts in euros |
 | `read_run` | One run, year by year and by group of households, or of tax households. Groups can cross the tenths and up to three columns, such as heating and dwelling |
 | `explain_run` | What is behind a run: assumptions, sources, causes of the range, comparison with published figures |
 | `list_runs` | The runs on this computer |
 
 An amount comes with its range: the lowest and the highest result when one documented input changes at a time. Ask for it if the assistant leaves it out, and check an important figure on screen: an assistant can misread a table.
+
+## Decisions of households
+
+A decision says who chooses between what, at what cost, and how a cost changes the choice. ReformLab has an example on solar panels, and you can ask for another one: insulation, a battery, an electric bike. The assistant writes it with the prices, the shares observed and the reaction that you or a source give, then tries an aid at several levels. The answer gives the choices before and after, what the aid costs the State, and the part that goes to households that would have chosen the same without it.
+
+The result is worth what these numbers are worth. Ask the assistant which ones have a source, and which ones are its assumptions.
 
 ## What it cannot do
 

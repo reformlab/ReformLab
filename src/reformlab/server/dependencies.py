@@ -102,8 +102,23 @@ def metadata_of(run_id: str, store: ResultStore) -> ResultMetadata:
 
 
 def result_of(run_id: str, cache: ResultCache, store: ResultStore) -> SimulationResult:
-    """Return the results of a run, or answer 409 when it has none."""
-    metadata_of(run_id, store)
+    """Return the results of a run, or answer 409 when it has none, or when an older version saved them."""
+    from reformlab.interfaces.errors import RUN_AGAIN
+    from reformlab.server.result_store import VERSION
+
+    if metadata_of(run_id, store).version != VERSION:
+        raise Refusal(
+            Text(
+                "The results of this run cannot be used",
+                "Les résultats de cette simulation ne peuvent pas être utilisés",
+            ),
+            Text(
+                "It was made with an older version of ReformLab",
+                "Elle a été faite avec une version plus ancienne de ReformLab",
+            ),
+            RUN_AGAIN,
+            status_code=409,
+        )
     result = cache.get_or_load(run_id, store)
     if result is None or result.kept is None:
         raise Refusal(

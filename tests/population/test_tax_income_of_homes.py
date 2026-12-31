@@ -158,7 +158,7 @@ def test_the_parts_of_a_home_are_those_of_all_its_tax_households() -> None:
 
 
 def test_a_ceiling_on_the_income_by_part_moves_as_in_the_census() -> None:
-    """The aid to buy a car: the share of each tenth under a ceiling, and its change when the ceiling moves."""
+    """The aid to buy a car: who is under a ceiling in each tenth, and the change when it moves."""
     table = pq.read_table(FOLDER / "data.parquet")
     income, weights, tenths = (
         table[name].to_numpy() for name in (TAX_INCOME_PER_PART, "household_weight", "income_decile")

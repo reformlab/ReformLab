@@ -28,6 +28,8 @@ _CATEGORIES = ("transport_fuel", "heating_fuel", "natural_gas")
 
 # Column that holds, in the result of a reform, the income of the same household under current law.
 CURRENT_LAW_INCOME = "current_law_disposable_income"
+# The one with the policies, if households decided as under current law
+UNCHANGED_INCOME = "unchanged_disposable_income"
 
 COMPARISON_POINT = "comparison_point"  # key of the manifest entry
 

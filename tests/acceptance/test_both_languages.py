@@ -202,7 +202,7 @@ _REFUSED: dict[str, tuple[str, dict[str, Any]]] = {
     ),
     "purchases without cars": (
         "/api/runs",
-        {**_RUN, "population_id": "fr-types-2019", "investment_decisions": True},
+        {**_RUN, "population_id": "made-up-100", "investment_decisions": True},
     ),
     "no such run": ("/api/indicators/effects", {"run_id": "missing"}),
     "one run to compare": ("/api/comparison", {"run_ids": ["missing"]}),

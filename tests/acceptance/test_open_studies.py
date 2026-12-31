@@ -97,3 +97,81 @@ def test_the_tax_on_diesel_in_spain_has_the_documented_gaps() -> None:
         for reform in ("not paid back", "paid back to tenths 1 to 4", "paid back to tenths 1 to 7"):
             published, ours = pairs[f"{index} index, tax {reform}"]
             assert ours - today == pytest.approx(published - published_today, abs=within), (index, reform)
+
+
+@pytest.fixture(scope="module")
+def heating_in_france() -> dict[str, tuple[float, float]]:
+    """What was observed, then what the model gives."""
+    study = runpy.run_path(str(_STUDIES / "heating_france" / "study.py"))
+    if not study["HOMES"].exists():
+        pytest.skip("fr-households-2019 is not in the repository: see validation/heating_france/homes.py")
+    return {label: (observed, ours) for label, observed, ours, _ in study["figures"]()}
+
+
+def test_the_gaps_on_heating_in_france_are_the_documented_ones(
+    heating_in_france: dict[str, tuple[float, float]],
+) -> None:
+    written = (_STUDIES / "heating_france" / "result.md").read_text(encoding="utf-8").splitlines()[-7:]
+    for (label, (observed, ours)), row in zip(heating_in_france.items(), written, strict=True):
+        assert row.startswith(f"| {label} | {observed:.1f} | {ours:.1f} |")
+
+
+@pytest.mark.xfail(
+    raises=AssertionError, strict=True, reason="Prices and aid explain one sixth of the rise of heat pumps"
+)
+def test_the_choices_of_2019_foretell_the_heating_systems_of_2022_2023(
+    heating_in_france: dict[str, tuple[float, float]],
+) -> None:
+    pairs = [pair for label, pair in heating_in_france.items() if label.startswith("2022-2023")]
+    assert all(ours == pytest.approx(observed, abs=4) for observed, ours in pairs)
+
+
+@pytest.mark.xfail(
+    raises=AssertionError, strict=True, reason="The model gives more heat pumps to high incomes: not observed"
+)
+def test_one_constant_gives_the_heat_pumps_of_each_income(
+    heating_in_france: dict[str, tuple[float, float]],
+) -> None:
+    pairs = [pair for label, pair in heating_in_france.items() if label.startswith("2019, heat pump")]
+    assert all(ours == pytest.approx(observed, abs=3) for observed, ours in pairs)
+
+
+@pytest.mark.network()
+def test_the_heating_systems_observed_in_2019_are_those_of_the_survey() -> None:
+    study = runpy.run_path(str(_STUDIES / "heating_france" / "study.py"))
+    try:
+        study["download"](study["URL"], study["SURVEY"])
+    except OSError as exc:
+        pytest.skip(f"the survey could not be downloaded now: {exc}")
+    for group, shares in study["observed"](study["SURVEY"]).items():
+        assert shares == pytest.approx(study["IN_2019"][group]), group
+
+
+@pytest.fixture(scope="module")
+def electric_cars_in_france() -> tuple[dict[str, dict[str, float]], dict[str, float]]:
+    """What is published, then what the decision on cars gives. ``result.md`` holds the same."""
+    folder = _STUDIES / "electric_cars_2022"
+    study = runpy.run_path(str(folder / "study.py"))
+    figures = study["figures"]()
+    written = (folder / "result.md").read_text(encoding="utf-8").splitlines()[-len(figures) :]
+    for (name, published, ours, decimals), row in zip(figures, written, strict=True):
+        label = study["PUBLISHED"][name]["label"]
+        assert row.startswith(f"| {label} | {published:.{decimals}f} | {ours:.{decimals}f} |")
+    return study["PUBLISHED"], {name: ours for name, _, ours, _ in figures}
+
+
+@pytest.mark.parametrize("name", ["without_the_bonus", "mean_bonus"])
+def test_the_bonus_of_2022_for_electric_cars_is_within_its_tolerance(
+    name: str, electric_cars_in_france: tuple[dict[str, dict[str, float]], dict[str, float]]
+) -> None:
+    """Weak checks: see validation/README.md for what each one cannot say."""
+    published, ours = electric_cars_in_france
+    assert ours[name] == pytest.approx(published[name]["value"], abs=published[name]["tolerance"])
+
+
+def test_the_model_gives_too_few_electric_cars_to_low_incomes(
+    electric_cars_in_france: tuple[dict[str, dict[str, float]], dict[str, float]],
+) -> None:
+    """A known gap, without a tolerance: it is written in validation/README.md and must not grow unseen."""
+    published, ours = electric_cars_in_france
+    assert ours["under_the_median"] - published["under_the_median"]["value"] == pytest.approx(-5.2, abs=0.3)

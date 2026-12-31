@@ -9,7 +9,8 @@ like it, for the energy voucher. The steps after the cars are those of
 ``fr_types_2019.py``, and so are the sources, the limits and the assumptions: see
 ``data/populations/fr-types-2019/_sources.md``.
 
-The result is not in the repository, because it follows a survey line by line.
+The result is not in the repository, because it follows a survey line by line. The choice of a heating system,
+in ``fr-households-2019/decisions``, goes with it.
 
 Run: ``uv run python examples/populations/fr_households_2019.py FOLDER [DOWNLOADS]``
 
@@ -18,6 +19,7 @@ It downloads 555 MB the first time, into ``~/.reformlab/downloads`` unless DOWNL
 
 from __future__ import annotations
 
+import shutil
 import sys
 import zipfile
 from collections.abc import Mapping, Sequence
@@ -478,6 +480,7 @@ def main(folder: Path, downloads: Path = DOWNLOADS) -> None:
     )
     # The national shares that fr_types_2019.py starts from: this is how its table was made.
     pa_csv.write_csv(built.national_shares, folder / "census_2023.csv")
+    shutil.copytree(Path(__file__).parent / ID / "decisions", folder / "decisions", dirs_exist_ok=True)
     print(f"{built.table.num_rows} lines written to {folder}")
 
 
