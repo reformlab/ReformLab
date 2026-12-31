@@ -450,6 +450,33 @@ CASES = [
 ]  # fmt: skip
 
 
+# Income tax paid in 2026 on the incomes of 2025: taxable income of each adult, children, tax a year.
+_TAXES = [
+    ("alone, 30,000", [30_000], 0, 2103.99),
+    ("couple, 60,000", [30_000, 30_000], 0, 4207.98),
+    ("couple, 90,000", [45_000, 45_000], 0, 13_207.98),
+    ("couple, one child, 60,000", [30_000, 30_000], 1, 3410),
+    ("couple, one child, 90,000", [45_000, 45_000], 1, 11_400.98),
+    # The page prints the tax before the discount on low taxes: 2,772, 748 and 110. Taken off by hand:
+    # 1,483 - 45.25 % x 2,772, then 897 - 45.25 % x 748, then more than the tax itself
+    ("couple, two children, 60,000", [30_000, 30_000], 2, 2543.33),
+    ("couple, two children, 90,000", [45_000, 45_000], 2, 9593.98),
+    ("lone parent of one, 30,000", [30_000], 1, 189.47),
+    ("lone parent of two, 30,000", [30_000], 2, 0),
+    # Page F34328: 1,400 before the discount and 1,136.50 after, 2,800 and 2,584 for a couple
+    ("alone, 1,400 before the discount", [24_327.27], 0, 1136.5),
+    ("couple, 2,800 before the discount", [24_327.27, 24_327.27], 0, 2584),
+]
+CASES += [
+    # OpenFisca counts a tax as a negative amount
+    Case(
+        name, [_adult(taxable / 0.9 / 12, taxable / 0.9 / 12) for taxable in incomes], _TWO[:children],
+        _LODGED, "impot_revenu_restant_a_payer", -tax, -tax, published="F1419", period="2025",
+    )
+    for name, incomes, children, tax in _TAXES
+]  # fmt: skip
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("case", CASES, ids=[f"{case.variable}: {case.name}" for case in CASES])
 def test_a_family_case_is_the_one_of_the_law(france: Any, case: Case) -> None:

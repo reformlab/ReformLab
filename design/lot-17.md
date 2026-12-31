@@ -8,13 +8,13 @@ Conception du 31 décembre 2026, avant tout code. L'utilisateur décrit une fami
 
 | Champ | Au départ |
 |---|---|
-| Adultes : un ou deux. Pour chacun : âge, salaire brut, retraite nette, handicap de 80 % ou plus | deux, 40 ans, un Smic et 0, 0, non |
-| Âges des enfants | 4 et 8 ans |
+| Adultes : un ou deux. Pour chacun : âge, salaire brut, retraite brute, handicap de 80 % ou plus | deux, 40 ans, un Smic et 0, 0, non |
+| Âges des enfants, moins de 20 ans | 4 et 8 ans |
 | Logement : locataire du privé, propriétaire sans emprunt, logé gratuitement. Loyer et zone | locataire, 700 €, zone 2 |
 
 - **Jusqu'à quatre familles côte à côte.** Une seule chose varie : le salaire du premier adulte (de 0 à 3 Smic, 61 points), le loyer (de 0 à 1 500 €) ou le nombre d'enfants (de 0 à 5 ; ceux qu'on ajoute ont 10 ans, écrit à l'écran).
 - **La situation est la même tous les mois depuis 2024**, comme dans les cas types de la DREES. L'écart d'OpenFisca sur les mois lus par le RSA ne joue donc pas.
-- Écrit à l'écran : métropole, pas d'épargne, un parent seul ne reçoit pas de pension alimentaire. HLM, étudiants, séparations en cours de mois : absents.
+- Écrit à l'écran : métropole, pas d'épargne, un parent seul ne reçoit pas de pension alimentaire. HLM, étudiants, séparations en cours de mois : absents. Une personne de 20 ans ou plus qui n'est pas l'un des deux adultes est refusée, avec la raison : les allocations familiales s'arrêtent à 20 ans, et chaque prestation la compte à sa façon.
 
 ## 2. Ce qu'on peut changer
 
@@ -30,14 +30,17 @@ Conception du 31 décembre 2026, avant tout code. L'utilisateur décrit une fami
 
 ## 4. Comment c'est jugé
 
-Fixé ici, avant tout calcul sur ces cas. Aucune tolérance ne bougera.
+Les 239 chiffres et leurs tolérances sont dans [`published.csv`](../validation/example_families/published.csv), fixés avant tout calcul de l'outil sur ces cas. Aucune tolérance ne bougera, aucun cas ne disparaîtra.
 
-1. **Les cas types de la DREES**, qui cite sa propre maquette, Edifis : [*Minima sociaux et prestations de solidarité*, édition 2025](https://www.drees.solidarites-sante.gouv.fr/sites/default/files/2025-12/Drees-Pano-MS%202025.pdf), fiche 04, barème de janvier 2025. Huit familles, sans revenu puis au Smic (tableaux 3 et 4) : **2 € par prestation, 4 € sur le revenu disponible**. La prime de Noël, comptée avec le RSA, est retirée à la main.
-2. **La courbe** : les 24 salaires où RSA, prime d'activité et aide au logement s'arrêtent (tableau 2), à **un pas de 2,5 % du Smic** près.
-3. **2026** : les 26 cas existants, et une réforme par prestation calculée à la main avec la loi, à 1 € près.
-4. **Impôt** : un exemple officiel est à chercher. S'il n'y en a pas, l'impôt reste « non vérifié ».
+1. **Les cas types de la DREES** : [*Minima sociaux et prestations de solidarité*, édition 2025](https://www.drees.solidarites-sante.gouv.fr/sites/default/files/2025-12/Drees-Pano-MS%202025.pdf), fiche 04, barème de janvier 2025. Huit familles, sans revenu puis au Smic (tableaux 3 et 4), et quatre avec le minimum vieillesse ou l'AAH (encadré 1) : **2 € par prestation, 4 € sur le revenu disponible**. La prime de Noël et la majoration pour la vie autonome, comptées par la DREES, sont retirées à la main.
+2. **La courbe** : les 24 salaires où RSA, prime d'activité et aide au logement s'arrêtent (tableau 2), à **un pas de 2,5 % du Smic** près ; le revenu à mi-Smic (tableau 5) ; la baisse de 38 € quand le RSA s'arrête.
+3. **Edifis, la maquette de la DREES**, sur sa propre page : une famille en juillet 2025 et en juin 2026. Edifis calcule chaque prestation avec ses propres programmes R, dont la liste est publiée. Que la fiche 04 vienne d'Edifis : non vérifié, elle ne fait que la citer.
+4. **Novembre 2026** : neuf cas déjà calculés à la main et quatorze réformes calculées à la main avec la loi, à 1 € près. Le Smic net publié.
+5. **Impôt** : les exemples de service-public.gouv.fr pour les revenus de 2025 (fiches F1419 et F34328), onze cas à un centime près dans `test_benefit_amounts.py`.
 
-**État de chaque prestation, à côté du chiffre.** Vérifiées sous la loi actuelle : allocations familiales, complément familial, rentrée scolaire, Paje de base, RSA, prime d'activité, aide au logement, minimum vieillesse, AAH. Non vérifiés tant que le juge n'a pas parlé : soutien familial, impôt. Une réforme n'a pas de chiffre officiel : elle est toujours « non vérifiée ». Écarts connus, écrits avec la prestation : jumeaux de 18 ans (− 76,51 € par mois), RSA et prime avec deux enfants (− 0,76 €), très petite aide au logement (6 € au lieu de 0).
+Hypothèses de la DREES reprises : loyer de 700 € en zone 2, au-dessus du plafond et sous le seuil où l'aide baisse ; enfants de 12 et 13 ans, pour la rentrée scolaire du collège ; un seul salaire par couple.
+
+**État de chaque prestation, à côté du chiffre.** « Vérifié » veut dire : sous la loi actuelle, pour les familles comparées ici. Une personne handicapée avec trois enfants, par exemple, n'a jamais été comparée. Vérifiées : allocations familiales, complément familial, rentrée scolaire, Paje de base, RSA, prime d'activité, aide au logement, minimum vieillesse, AAH. Non vérifiés tant que le juge n'a pas parlé : soutien familial, impôt. Une réforme n'a pas de chiffre officiel : elle est toujours « non vérifiée ». Écarts connus, écrits avec la prestation : jumeaux de 18 ans (− 76,51 € par mois), RSA et prime avec deux enfants (− 0,76 €), très petite aide au logement (6 € au lieu de 0).
 
 ## 5. Où cela va
 
