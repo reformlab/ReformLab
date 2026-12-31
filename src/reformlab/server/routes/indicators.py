@@ -100,6 +100,8 @@ def compute_effects(
     kinds = [POLICIES[type_] for type_ in types]
     if not any(kind.collects for kind in kinds):
         revenue = {}  # no policy of the run is a tax: this is not a tax of 0
+    if not any(kind.gives for kind in kinds):
+        spending = {}  # nor does any pay households
     # What households gain is what the State loses, and the other way round.
     balance: dict[int, float] = defaultdict(float)
     for row in rows:
