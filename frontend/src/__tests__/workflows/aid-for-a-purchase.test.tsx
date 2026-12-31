@@ -142,7 +142,7 @@ it("a user writes a decision from a copy: a value, an option and a condition, th
 
   // A copy takes the place of its original
   expect(await screen.findByRole("checkbox", { name: "Panels or balcony kit" })).toBeChecked();
-  expect(main()).toHaveTextContent("It is kept with the scenario, and turned on.");
+  expect(main()).toHaveTextContent("It is part of the scenario, and turned on.");
   expect(screen.getByRole("checkbox", { name: "Solar panels" })).not.toBeChecked();
   await click("Give an aid: Panels or balcony kit");
   type("Balcony kit, Aid of the State", "200");

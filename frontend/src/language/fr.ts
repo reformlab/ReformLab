@@ -101,8 +101,9 @@ export const fr: Texts = {
     isSaved: (name) => `« ${name} » est enregistré dans ce navigateur`,
     noRoom: "Le scénario n'a pas été enregistré : ce navigateur n'a plus de place",
     makeRoom: "Supprimez un scénario enregistré, puis réessayez",
-    lose: "Perdre les politiques de l'étape 1 ?",
-    loseText: "Elles ne sont pas enregistrées : ce que vous ouvrez va les remplacer.",
+    lose: "Perdre ce qui n'est pas enregistré ?",
+    loseText: (what) => `Ce que vous ouvrez remplace ce qui n'est enregistré nulle part : ${what}.`,
+    made: { policies: "les politiques de l'étape 1", decisions: "les décisions que vous avez écrites" },
     loseThem: "Les perdre et continuer",
     keepThem: "Les garder",
   },
@@ -196,6 +197,7 @@ export const fr: Texts = {
     modified: (name) => `${name} (modifié)`,
     withScenario: (name) => `Enregistrées avec le scénario « ${name} »`,
     nowhere: "Non enregistrées",
+    withoutDecisions: (name) => `${name} · vos décisions ne sont pas enregistrées`,
   },
 
   populations: {
@@ -496,7 +498,7 @@ export const fr: Texts = {
     readyWith: (names) => `Cette décision peut être utilisée avec : ${names}.`,
     nowhere: "Aucune population n'a les colonnes qu'elle lit.",
     keep: "Garder cette décision",
-    kept: "Elle est gardée avec le scénario, et activée.",
+    kept: "Elle fait partie du scénario, et elle est activée.",
     advanced: "Ce que ce formulaire ne montre pas (énergie consommée selon l'option, plusieurs marchés, freins) reste comme dans la copie ou dans le fichier.",
   },
 

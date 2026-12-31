@@ -41,11 +41,11 @@ export const exampleScenario = (): Scenario => ({ ...newScenario(), ...example()
 const isEmpty = (value: unknown) => value === "" || (value instanceof Object && Object.keys(value).length === 0);
 
 /**
- * Whether two lists hold the same policies with the same values, whatever the order in which they were typed. A
- * template gives its empty parameters, a saved set does not.
+ * Whether two lists hold the same policies, or decisions, with the same values, whatever the order in which they were
+ * typed. A template gives its empty parameters, a saved set does not.
  */
-const samePolicies = (a: Policy[], b: Policy[]): boolean => {
-  const [one, other] = [a, b].map((policies) => JSON.stringify(policies, (_, value: unknown) =>
+const sameValues = (a: unknown[], b: unknown[]): boolean => {
+  const [one, other] = [a, b].map((list) => JSON.stringify(list, (_, value: unknown) =>
     (value instanceof Object && !Array.isArray(value)
       ? Object.fromEntries(Object.entries(value).filter(([, inside]) => !isEmpty(inside)).sort())
       : value)));
@@ -74,7 +74,7 @@ export function changed(scenario: Scenario, change: ScenarioChange, templates: T
     // Without any policy left, there is nothing to save in the set
     savedSet: policies?.length === 0 ? null : scenario.savedSet,
     policiesChanged: policies
-      ? policies.length > 0 && (scenario.savedSet === null || !samePolicies(policies, scenario.savedSet.policies))
+      ? policies.length > 0 && (scenario.savedSet === null || !sameValues(policies, scenario.savedSet.policies))
       : scenario.policiesChanged,
     lastRunId: null,
   };
@@ -103,15 +103,29 @@ function decisionsRequest({ policies, ownDecisions, settings }: Scenario, decisi
   return decidedIn(policies, settings.decisions, decisions).map((id) => ownDecisions.find((own) => own.id === id) ?? id);
 }
 
-/** Where the policies are saved: in a set, with a scenario or nowhere. Opening something else then loses them. */
-export function whereSaved(scenario: Scenario, saved: Scenario[]): { text: string | null; nowhere: boolean } {
-  const { policies, policiesChanged } = scenario;
-  const withScenario = saved.find((other) => samePolicies(other.policies, policies));
-  const nowhere = policiesChanged && !withScenario;
-  return {
-    nowhere,
-    text: savedSetText(scenario) ?? (withScenario ? t.sets.withScenario(say(withScenario.name)) : nowhere ? t.sets.nowhere : null),
+/** What a user makes in a scenario, and can lose. */
+export type Made = "policies" | "decisions";
+
+/**
+ * What the user made that is saved nowhere, neither in a set nor with a scenario: opening something else loses it. A set
+ * holds policies only.
+ */
+export function notSaved({ policies, policiesChanged, ownDecisions }: Scenario, saved: Scenario[]): Made[] {
+  const lost: Record<Made, boolean> = {
+    policies: policiesChanged && !saved.some((other) => sameValues(other.policies, policies)),
+    decisions: ownDecisions.length > 0 && !saved.some((other) => sameValues(other.ownDecisions, ownDecisions)),
   };
+  return (["policies", "decisions"] as const).filter((made) => lost[made]);
+}
+
+/** Where the policies and the decisions are saved, or null for an example that nobody changed. */
+export function whereSaved(scenario: Scenario, saved: Scenario[]): string | null {
+  const lost = notSaved(scenario, saved);
+  const set = savedSetText(scenario);
+  if (set) return lost.includes("decisions") ? t.sets.withoutDecisions(set) : set;
+  if (lost.length > 0) return t.sets.nowhere;
+  const same = saved.find(({ policies, ownDecisions }) => sameValues(policies, scenario.policies) && sameValues(ownDecisions, scenario.ownDecisions));
+  return same ? t.sets.withScenario(say(same.name)) : null;
 }
 
 export function runRequest(scenario: Scenario, templates: Template[], decisions: Decision[]): RunRequest {

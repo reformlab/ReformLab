@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { BookOpen, ChevronDown, Github } from "lucide-react";
 
-import { ReplacePoliciesDialog, ScenariosDialog } from "@/components/scenario/ScenariosDialog";
+import { ReplaceDialog, ScenariosDialog } from "@/components/scenario/ScenariosDialog";
 import { LanguageButton } from "@/components/layout/LanguageButton";
 import { useAppState } from "@/contexts/AppContext";
 import { t } from "@/language";
@@ -57,7 +57,7 @@ export function TopBar() {
       </div>
 
       {scenariosOpen ? <ScenariosDialog onClose={() => { setScenariosOpen(false); }} /> : null}
-      <ReplacePoliciesDialog />
+      <ReplaceDialog />
     </header>
   );
 }

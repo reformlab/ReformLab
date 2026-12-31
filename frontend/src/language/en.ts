@@ -118,8 +118,9 @@ export const en = {
     isSaved: (name: string) => `"${name}" is saved in this browser`,
     noRoom: "The scenario was not saved: this browser has no room left",
     makeRoom: "Delete a saved scenario, then try again",
-    lose: "Lose the policies of step 1?",
-    loseText: "They are not saved: what you are opening takes their place.",
+    lose: "Lose what is not saved?",
+    loseText: (what: string) => `What you are opening replaces what is saved nowhere: ${what}.`,
+    made: { policies: "the policies of step 1", decisions: "the decisions you wrote" },
     loseThem: "Lose them and continue",
     keepThem: "Keep them",
   },
@@ -214,6 +215,7 @@ export const en = {
     modified: (name: string) => `${name} (modified)`,
     withScenario: (name: string) => `Saved with the scenario "${name}"`,
     nowhere: "Not saved",
+    withoutDecisions: (name: string) => `${name} · your decisions are not saved`,
   },
 
   populations: {
@@ -520,7 +522,7 @@ export const en = {
     readyWith: (names: string) => `This decision can be used with: ${names}.`,
     nowhere: "No population has the columns that it reads.",
     keep: "Keep this decision",
-    kept: "It is kept with the scenario, and turned on.",
+    kept: "It is part of the scenario, and turned on.",
     advanced: "What this form does not show (energy used with each option, several markets, barriers) stays as in the copy or in the file.",
   },
 
