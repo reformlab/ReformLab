@@ -219,7 +219,7 @@ Par ordre de valeur pour l'effort. « Fait » : dans B.
 4. La page de recette qui existe déjà, avec le tableau des liens et les règles.
 
 ## 10. Le changement de code
-Lignes estimées, avec les textes en deux langues.
+Lignes estimées avant de l'écrire, avec les textes en deux langues.
 
 | Fichier | + | - |
 |---|---|---|

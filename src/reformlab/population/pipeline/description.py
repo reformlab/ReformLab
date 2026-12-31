@@ -178,8 +178,9 @@ def _value(name: str, value: Any, path: Path) -> Any:
     """Read one value of the file as the classes hold it."""
     if name in ("when", "must") and isinstance(value, dict):
         return Condition(value)
-    if name == "link" and isinstance(value, dict):
-        return _made(Link, value, path, "link")
+    if name == "link":
+        links = value if isinstance(value, list) else [value]
+        return tuple(_made(Link, one, path, "link") for one in links)
     if name in _TEXTS and value is not None:
         return _words(value, name)
     if isinstance(value, dict) and value.keys() == {"en", "fr"}:

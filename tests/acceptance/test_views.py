@@ -13,8 +13,12 @@ import os
 from pathlib import Path
 from typing import Any
 
+import pyarrow as pa
 import pytest
 from fastapi.testclient import TestClient
+
+from reformlab.population.synthesis import Recipe, write_population
+from reformlab.text import Text
 
 # Ten households in four lines, of 1 to 6 tCO2 each. At EUR 100 a tonne they pay EUR 3,000 in all,
 # and each gets EUR 300 back: +200, 0, -100 and -300 EUR
@@ -52,6 +56,36 @@ def _view(api: TestClient, run_id: str, view: str, **request: Any) -> dict[str, 
     assert answer.status_code == 200, answer.text
     body: dict[str, Any] = answer.json()
     return body
+
+
+def test_a_column_that_does_not_explain_the_energy_burnt_is_said_so(
+    api: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The recipe of the population names it. Grouped by it, the results and the charts warn the user."""
+    homes = {"household_id": [1, 2], "household_weight": [1.0, 1.0], "income": [20_000.0, 30_000.0]}
+    homes |= {"energy_natural_gas": [900.0, 900.0]}
+    table = pa.table(homes | {"energy_label": ["A", "G"], "tenure": ["owner", "tenant"]})
+    word = Text("Made up", "Inventé")
+    not_by = {"not_by": ["energy_label"]}
+    recipe = Recipe("labelled", word, word, [2026], [], [], [], [], carbon_tax=not_by)
+    write_population(tmp_path / "data" / "populations" / "labelled", table, recipe)
+    monkeypatch.setenv("REFORMLAB_DATA_DIR", str(tmp_path / "data"))
+    policy = {"rate_schedule": {"2026": 100.0}, "covered_categories": ["natural_gas"]}
+    template = {"template_name": "carbon-tax-flat-no-redistribution", "policy": policy}
+    body = {"population_id": "labelled", **template, "start_year": 2026, "end_year": 2026}
+    answer = api.post("/api/runs", json=body)
+    assert answer.status_code == 200, answer.text
+    run_id = answer.json()["run_id"]
+
+    def warnings(column: str) -> list[dict[str, str]]:
+        answer = api.post("/api/indicators/effects", json={"run_id": run_id, "group_by": column})
+        assert _view(api, run_id, "distribution", by=[column])["warnings"] == answer.json()["warnings"]
+        return list(answer.json()["warnings"])
+
+    (warning,) = warnings("energy_label")
+    assert "do not conclude on what these groups pay" in warning["en"]
+    assert "ne concluez pas sur ce que paient ces groupes" in warning["fr"]
+    assert warnings("tenure") == []
 
 
 def test_each_view_of_a_run_checked_by_hand(api: TestClient) -> None:

@@ -317,7 +317,10 @@ def test_houses_on_gas_choose_between_four_heating_systems(api: TestClient, tmp_
 
 
 def test_the_tax_moves_real_homes_as_the_study_says(api: TestClient, tmp_path: Path) -> None:
-    """The homes of ``fr-households-2019``, by type. They are not in the repository."""
+    """The homes of the old ``fr-households-2019``, by type. They are not in the repository.
+
+    Types made from the new table give other figures: ``validation/README.md`` says which table was used.
+    """
     homes = Path.home() / ".reformlab" / "validation" / "heating-france-homes"
     if not homes.exists():
         pytest.skip("fr-households-2019 is not in the repository: see validation/heating_france/homes.py")

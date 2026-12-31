@@ -230,7 +230,7 @@ def test_a_gap_with_another_calculation_of_ours_is_not_called_published(
     monkeypatch.setattr(reading, "recipe_of", lambda _: recipe)
     double = {"policy": "energy_voucher", "parameters": {"rate_schedule": 2}}
     limits = " ".join(ask("simulate", **_STUDY | {"policies": [double]})["limits"])
-    assert "21.8 here, 24.6 in another calculation of ours" in limits
+    assert "5,107 here, 5,228 in another calculation of ours" in limits
     assert "74.5 here, 59.9 published" in limits
 
 

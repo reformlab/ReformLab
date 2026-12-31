@@ -12,7 +12,7 @@ Trelo 2023, figure 3. The decision of each period holds its prices and aid, with
 2019 only holds what differs: homes, classes of income and reactions are those of 2022-2023.
 The tolerances, 4 points over time and 3 points by income, were set before any calculation.
 
-    uv run python examples/populations/fr_households_2019.py FOLDER
+    uv run python examples/populations/fr_households_2019.py FOLDER FILES
     uv run python validation/heating_france/homes.py FOLDER
     uv run python validation/heating_france/study.py    # downloads 40 MB the first time
 """

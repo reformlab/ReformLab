@@ -107,6 +107,7 @@ def sources_of(repository: Path) -> list[Source]:
         [
             *repository.glob("data/populations/**/description.yaml"),
             *repository.glob("tests/fixtures/**/description.yaml"),
+            *repository.glob("examples/populations/*/description.yaml"),
         ]
     )
     found: dict[str, Source] = {}

@@ -148,4 +148,4 @@ def test_a_site_that_does_not_say_who_may_come_is_not_controlled(tmp_path: Path)
 def test_every_population_of_the_repository_is_controlled() -> None:
     controlled = {name for source in _CONTROL["sources_of"](_ROOT) for name in source.populations}
     recipes = {path.parent.name for path in (_ROOT / "data" / "populations").glob("*/recipe.json")}
-    assert recipes | {"es-tables-2019"} <= controlled
+    assert recipes | {"es-tables-2019", "fr-households-2019"} <= controlled
