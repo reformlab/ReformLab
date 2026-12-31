@@ -36,10 +36,17 @@ Beside these files, ``order.json`` lists their names: each year, households deci
 decision sees what the ones before it changed.
 
 A number is written as it is, or by the name of one of the ``values`` of the file, where it has its unit, its
-source and its assumption. Only 0, 1 and conversions of units go without a source. A value in % is read as a
-share. It can also be a
+source and its assumption. Only 0, 1 and conversions of units go without a source. It can also be a
 ``column`` of the population, and have factors (``times``), what divides it (``of``), what is added to it
 (``plus``) and a ceiling (``at_most``).
+
+- A value whose unit starts with % is read as a share: write 19.2 for 19.2 %.
+- Ten numbers are for the ten tenths of households, from the lowest incomes. One number for each value of a
+  column, or for each class, is written ``{"owner": 1000, "tenant": 0}``, with this column in ``by``.
+- An energy is in the unit of its column: ``energy_natural_gas`` in m³ a year, ``energy_heating_fuel``,
+  ``energy_transport_fuel`` and ``energy_transport_diesel`` in litres. A price is for one of these units, and
+  ``times`` converts it: one m³ of gas gives about 0.01037 MWh, so a price for one MWh is ``times`` that.
+  Other columns, such as ``energy_electricity``, have the unit that the prices of the decision use.
 """
 
 from __future__ import annotations
@@ -500,6 +507,8 @@ class _Reader:
         for number in (change, target):
             if number and not isinstance(number.value, float):
                 raise wrong("'then' is one number for all", "« then » est un nombre, le même pour tous")
+        if change and change.value <= -1:  # type: ignore[operator]
+            raise wrong("'change' must be above -100 %", "« change » doit dépasser -100 %")
         return ShareByYear(
             {int(year): share for year, share in observed.items()},
             change=change.value if change else None,  # type: ignore[arg-type]

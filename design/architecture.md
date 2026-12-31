@@ -27,7 +27,7 @@ flowchart LR
 5. `compare_with_current_law` simulates the same households with the carbon tax in force. The effect of a policy is the difference. A reform of the income tax already has both: the engine computes the law of the year with and without the changes, on the same incomes.
 6. The tables of all years become one panel. It also carries what the population says of each household: its weight, its consumption units and every column with 50 different values or fewer. The manifest records the policies, the SHA-256 of the data, the versions and each assumption with its source.
 7. `keep_groups` adds up the households by year, tenth and the columns chosen. A run asked with `keep="groups"` then leaves its households out.
-8. The server saves the groups, the panel if it is kept, and the manifest in one folder per run. Effects and budget are read from the groups. A median, another column or an export reads the panel.
+8. The server saves the groups, the panel if it is kept, and the manifest in one folder per run, with the `version` of its format: a run of an older one is refused, and has to be done again. Effects and budget are read from the groups. A median, another column or an export reads the panel.
 
 ## The screen
 
@@ -58,7 +58,7 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 | `computation/` | Engines. `openfisca_api_adapter.py` applies the carbon tax to a table of households, and calls OpenFisca for the income tax. `tax_households.py` turns a table of tax households into what OpenFisca reads, `tax_sensitivity.py` gives the range | `adapter.py`, `types.py` |
 | `orchestrator/` | The loop over the years and the panel | `runner.py`, `steps.py`, `panel.py` |
 | `investment/` | Decisions of households over the years | `model.py`, `decision.py` |
-| `indicators/` | Results by group of households and the effects read from them, statistics, budget, winners and losers | `groups.py`, `tables.py` |
+| `indicators/` | Results by group of households and the effects read from them, statistics, budget, winners and losers, and the table of each chart | `groups.py`, `tables.py`, `views.py` |
 | `governance/` | Manifest, hashes, replication package, memory check | `manifest.py`, `replication.py` |
 | `data/` | Weights of households, emission factors | `weights.py`, `emission_factors.py` |
 | `population/` | Columns and units of a table, what is refused, the folder of each population, methods to build one | `table.py`, `library.py`, `synthesis.py` |
@@ -81,23 +81,28 @@ React, in `frontend/src`. Everything the user chooses is one object, the `Scenar
 
 ## The investment model
 
-A decision is a JSON file in the folder `decisions/` of a population: who decides, at what rate each year, between which options, at what cost. The chance of each option is a logit, in `model.py`:
+A decision is a JSON object: who decides, at what rate each year, between which options, at what cost. It is a file in the folder `decisions/` of a population, or a user sends it with a run. `reader.py` describes the format, and `examples/solar_panels.json` is a short one. The chance of each option is a logit, in `model.py`:
 
 ```
 chance of an option = exp(value) / sum of exp(values), with value = constant + sensitivity × cost
+cost = price − aid + bills of the years to come, discounted
 ```
 
-Constants are read on observed shares. All the rest is calibration: each value of the file has its source or its range, and one of the five roles that `decision.py` names:
+Constants are read on observed shares, among those who decide when each decision before it has been taken once: a battery is for those who have panels. They then stay as they are. All the rest is calibration: each value of the file has its source or its range, and one of the seven roles that `decision.py` names:
 
 | Role | What the values say |
 |---|---|
 | `owned` | What households own, and how much of it they replace each year |
 | `chosen` | What buyers chose: this sets the constants |
 | `reaction` | How buyers react to a cost: this is the sensitivity, taken from published studies only |
+| `cost` | Prices, aid, bills, and what turns one unit into another |
+| `barrier` | What some households leave out when they choose: a landlord does not count the bill, an aid is not known |
 | `tax` | What the tax adds to the cost of a car or of heating |
 | `later` | What comes after the last year observed |
 
-Each household is split between its possible situations (`situations.py`): nobody is drawn at random. `run.py` follows the same years under the law, then under the policies, and gives the range from the variants of each file. The option is off unless the user turns it on.
+Each household is split between its possible situations (`situations.py`): nobody is drawn at random. Decisions are taken in the order of `order.json`, then those of the user: each one sees what the ones before it changed. `run.py` follows the same years under the law, then under the policies, and gives the range from the variants of each file. The policies are carbon taxes, and new values of a `cost` or of a `barrier`: an aid, a price, better informed households. The decisions of the population are off unless the user turns them on.
+
+The aid that the policies add is a cost for the State: households that take the option × the aid of each, minus the same under the law. The manifest keeps it with its range, and with the part for those who would take the option anyway. `budget` counts it beside the tax. The effect on incomes does not: it says neither the price of what is chosen, nor the aid.
 
 ## How to add something
 
@@ -114,6 +119,8 @@ class ParkingLevyParameters(PolicyParameters, policy_type="parking_levy"):
 **A step of the yearly loop.** A function `(year, state) -> state`, given to `run_scenario(steps=...)`. It runs after the computation.
 
 **A text that a person reads.** In English and in French: `Text(en, fr)` of `text.py` in Python, `{"en": ..., "fr": ...}` in JSON and YAML files, a line in `language/en.ts` and the same one in `language/fr.ts` for the screen. A sentence with values is a function, since the order of words differs. What programs read has one language, English: names of columns, `str(error)`. What the user wrote is never translated.
+
+**A chart.** A function in `indicators/views.py` that returns a flat table, one line per bar, box or point, then its line in `_VIEWS`. `POST /api/views` gives it to the screen, which draws it with a component of `frontend/src/components/charts/` and computes nothing. See `charts.md`.
 
 **An indicator.** If sums are enough, a function that takes the table of groups, as `effects` in `indicators/groups.py`: it then works for every run. Else a function in `indicators/tables.py` that takes the panel and returns an `IndicatorResult`, then a line in `SimulationResult.indicators` and in `routes/indicators.py`.
 

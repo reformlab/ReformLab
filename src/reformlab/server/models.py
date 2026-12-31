@@ -11,9 +11,17 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Iterable, Mapping
-from typing import Any, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from reformlab.templates.carbon_tax.current_law import ComparisonPoint
 from reformlab.text import Refusal, Text, Written, said
@@ -133,7 +141,7 @@ class RunRequest(BaseModel):
     @classmethod
     def _validate_rates(cls, value: dict[str, Any]) -> dict[str, Any]:
         rates = value.get("rate_schedule")
-        for year, rate in (rates.items() if isinstance(rates, dict) else ()):
+        for year, rate in rates.items() if isinstance(rates, dict) else ():
             if isinstance(rate, bool) or not isinstance(rate, int | float) or not math.isfinite(rate):
                 raise ValueError(
                     Text(
@@ -173,10 +181,19 @@ class MemoryCheckRequest(BaseModel):
     population_id: str | None = None
 
 
+# Tenths of households ("decile"), a column of the results, or several to cross them, each once
+GroupBy = Annotated[
+    list[str],
+    BeforeValidator(
+        lambda given: [given] if isinstance(given, str) else given, json_schema_input_type=str | list[str]
+    ),
+    AfterValidator(lambda columns: [*dict.fromkeys(columns)] or ["decile"]),
+]
+
+
 class EffectsRequest(BaseModel):
     run_id: str
-    # Tenths of households ("decile"), a column of the results, or several to cross them
-    group_by: str | list[str] = "decile"
+    group_by: GroupBy = ["decile"]
 
 
 class IndicatorRequest(BaseModel):
@@ -184,6 +201,19 @@ class IndicatorRequest(BaseModel):
     group_by: str = "decile"  # tenths of households, or a column of the results
     income_field: str = "income"
     by_year: bool = False
+
+
+class ViewRequest(BaseModel):
+    """A chart of a run: what it shows, and the groups of households, two at most."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str
+    view: Literal["means", "spread", "distribution", "points", "budget"]
+    by: list[str] = []
+    year: int | None = None
+    # Width of the bands of a distribution: that of another run, to compare both
+    step: float | None = Field(default=None, gt=0)
 
 
 # ---------------------------------------------------------------------------

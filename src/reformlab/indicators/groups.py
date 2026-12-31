@@ -128,7 +128,8 @@ def group_households(panel: pa.Table, columns: Sequence[str] = ()) -> pa.Table:
     possible = group_columns(panel.schema)
     for column in columns:
         if column not in possible:
-            raise ValueError(_not_by([column]))
+            no, kept = _not_by([column]), listed([DECILE, *possible])
+            raise ValueError(Text(f"{no.en}, only by {kept.en}", f"{no.fr}, seulement par {kept.fr}"))
         if len(pc.unique(panel[column])) > MAX_VALUES:
             raise ValueError(
                 Text(

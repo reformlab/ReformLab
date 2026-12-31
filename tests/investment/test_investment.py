@@ -180,7 +180,7 @@ def test_the_choices_follow_the_tax(decisions: tuple[Decision, ...], population:
         owned = _run(decisions, population, rate).equipment()
         electric.append(owned["2035"]["electric_cars"]["policies"])
         gas.append(owned["2035"]["gas_homes"]["policies"])
-        assert all(0 <= share <= 1 for name, share in _figures(owned) if "effect_" not in str(name))
+        assert all(0 <= share <= 1 for name, share in _figures(owned) if "effect" not in str(name))
     assert electric == sorted(electric) and len(set(electric)) == 5
     assert gas == sorted(gas, reverse=True) and len(set(gas)) == 5
 

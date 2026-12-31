@@ -255,8 +255,8 @@ def _investment_run(
         "Les décisions d'investissement des ménages ne peuvent pas être simulées",
     )
     fix = Text(
-        f"Choose the population '{BEST_DOCUMENTED.en}', or run without these decisions",
-        f"Choisissez la population « {BEST_DOCUMENTED.fr} », ou simulez sans ces décisions",
+        f"Choose the population {BEST_DOCUMENTED.en}, or run without these decisions",
+        f"Choisissez la population {BEST_DOCUMENTED.fr}, ou simulez sans ces décisions",
     )
     if population_path is None:
         raise Refusal(what, Text("No population was chosen", "Aucune population n'a été choisie"), fix)
