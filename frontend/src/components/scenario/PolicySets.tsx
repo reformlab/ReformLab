@@ -37,7 +37,7 @@ export function SavePolicySet({ onClose }: { onClose: () => void }) {
       const content = { description: set.description, policies: policiesRequest(policies) };
       await (update ? updatePortfolio(set.name, content) : createPortfolio(set.name, content));
       // Policies changed in the meantime are not in the set: they stay unsaved
-      setScenario((now) => (now.policies === policies ? { ...now, savedSet: set, policiesChanged: false } : now));
+      setScenario((now) => (now.policies === policies ? { ...now, savedSet: { ...set, policies }, policiesChanged: false } : now));
       void refetchPolicySets();
       toast.success(t.sets.isSaved(set.name));
       onClose();

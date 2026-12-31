@@ -113,6 +113,8 @@ describe("the policies of step 1", () => {
     fireEvent.change(screen.getByLabelText("2026"), { target: { value: "60" } });
     await expectShown("Saved tax €60", "Saved set (modified)");
     expect(scenarioPolicies().getByText("Saved set (modified)")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("2026"), { target: { value: "50" } });
+    await expectShown("Saved tax €50", "Saved set");
   });
 
   it("stay when the set they come from is deleted, and are then saved nowhere", async () => {
