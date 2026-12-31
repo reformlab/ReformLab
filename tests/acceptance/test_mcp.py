@@ -137,7 +137,7 @@ def test_an_energy_voucher_is_tried_with_a_tax_and_says_who_is_entitled() -> Non
         ours = "our calculation" in check["source"]
         assert ("our_other_calculation" in check, "published" in check) == (ours, not ours)
 
-    assert "spending_by_policy" not in everyone  # one policy pays
+    assert everyone["spending_by_policy"] == {"Cost of the vouchers": everyone["spending"]}
     given_back = _TAX | {"parameters": _TAX["parameters"] | {"redistribution_type": "lump_sum"}}
     run = ask("simulate", **_STUDY | {"policies": [given_back, double]})["runs"][0]["run_id"]
     everyone = ask("read_run", run_id=run)["all_households"]["2026"]

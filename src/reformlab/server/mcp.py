@@ -325,10 +325,10 @@ async def read_run(
 
     In million EUR a year, `revenue` is what the taxes collect, `spending` what all the policies pay to
     households, what a carbon tax gives back included, and `budget` what the State gains, compared with the
-    law. `spending_by_policy` divides `spending` when several policies pay. Other amounts are in EUR a year
-    for one household, or tax household. Winners and losers are those who gain or lose more than one cent a
-    year. `entitled`: those who have a right to an energy voucher. `equipment` is in % of cars and of homes,
-    and its `effect` in points. A figure is [result, lowest, highest].
+    law. `spending_by_policy` says what each of them pays. Other amounts are in EUR a year for one household,
+    or tax household. Winners and losers are those who gain or lose more than one cent a year. `entitled`:
+    those who have a right to an energy voucher. `equipment` is in % of cars and of homes, and its `effect`
+    in points. A figure is [result, lowest, highest].
     """
     run = await anyio.to_thread.run_sync(read, run_id, group_by, limiter=_ONE_BY_ONE)
     first, last = run.about["years"]

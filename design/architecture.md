@@ -105,12 +105,12 @@ Each household is split between its possible situations (`situations.py`): nobod
 **A type of policy.** `templates/energy_voucher.py` is the example to follow. Each amount needs a source.
 
 1. A class with its values and its name in `templates/schema.py`. Files, saved sets and manifests then know it.
-2. Its record in `POLICIES` of `templates/household_policies.py`: its name, its formula, the law in force with its source, the columns that the State receives and pays, and the inputs that change its results. The comparison with the law, the budget, the range, the refusals and the sentences of the screen read this record: none has the name of a type in it. A formula is a function `(households, policy, year) -> (results, assumptions)`. A policy computed elsewhere has neither formula nor law here: it comes with its own comparison, as the reform of the income tax does. A type without a record is refused.
+2. Its record in `POLICIES` of `templates/household_policies.py`: its name, its formula, the law in force with its source, the column that the State receives, the one that it pays to households with the name of this amount, and the inputs that change its results. The comparison with the law, the budget, the range, the refusals and the sentences of the screen read this record: none has the name of a type in it. What each policy pays to households has its own line, with its range, on the page of a run, in the comparison and for an assistant. A total follows when several policies pay. A formula is a function `(households, policy, year) -> (results, assumptions)`. A policy computed elsewhere has neither formula nor law here: it comes with its own comparison, as the reform of the income tax does. A type without a record is refused.
 3. The text of the class says the unit, the bounds and the possible values of each value: an assistant reads it to use the policy.
 4. The columns it needs from a population, in `population/table.py`.
 5. An example in `templates/packs/`: the catalogue of the screen shows it.
 6. What a user can change: `can_change`, a list of `Parameter` (`templates/parameters.py`), and `changes`, the new values by name, in the class. The form on screen needs no more code: `/api/templates` gives the list and `ParametersForm.tsx` draws it.
-7. On screen, nothing: the names come from the record, and the sentences are composed from them.
+7. On screen, nothing: the names come from the record, and the sentences are composed from them. The words of a carbon tax, such as "before VAT", only show when a run has one.
 
 ```python
 @dataclass(frozen=True)

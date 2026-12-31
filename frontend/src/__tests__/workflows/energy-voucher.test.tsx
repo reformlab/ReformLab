@@ -104,7 +104,7 @@ it("a tax paid back with and without a voucher: only one of them pays for vouche
   });
   await openApp("#results");
   for (const box of await screen.findAllByRole("checkbox")) await userEvent.click(box);
-  const line = (name: string) => within(screen.getByRole("cell", { name }).closest("tr")!).getAllByRole("cell").slice(1, 3).map((cell) => cell.textContent);
+  const line = (name: string) => within(screen.getByRole("cell", { name }).closest("tr")!).getAllByRole("cell").slice(1, 3).map((cell) => cell.textContent?.replace("\n", " "));
   expect((await screen.findAllByRole("cell", { name: "Cost of the vouchers" })).length).toBe(1);
   expect(line("Cost of the vouchers")).toEqual(["—", "€765 Mfrom €656 M to €816 M"]);
   const [without, both] = line("Carbon tax given back to households");

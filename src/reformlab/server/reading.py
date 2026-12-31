@@ -65,7 +65,7 @@ class Reading:
         figures = {group: self._figures(row) for group, row in rows.items()}
         whole = rows[EVERYONE]
         money: Answer = {name: _figure(whole, name, 1e6) for name in ("revenue", "spending", "budget")}
-        if len(self.payments) > 1:
+        if self.payments:
             each = {name: _figure(whole, column, 1e6) for column, name in self.payments.items()}
             money["spending_by_policy"] = each
         return figures.pop(EVERYONE) | money, figures
