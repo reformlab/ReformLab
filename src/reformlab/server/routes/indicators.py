@@ -474,7 +474,10 @@ def save_range(
                     "variant": outcome.variant.name,
                     "label": outcome.variant.label,
                     "source": outcome.variant.source,
-                    "revenue": outcome.revenue if taxed else None,
+                    # Not the tax in force, that the run also has when households decide
+                    "revenue": sum(paid for type_, paid in outcome.collected.items() if type_ in asked)
+                    if taxed
+                    else None,
                     "budget": outcome.budget,
                     "entitled_households": outcome.entitled_households,
                     "mean_tax": outcome.mean_tax,

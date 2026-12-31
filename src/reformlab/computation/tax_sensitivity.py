@@ -38,7 +38,7 @@ def tax_reform_sensitivity(
     results = [
         outcome(
             CENTRAL,
-            numbers(of_run, "income_tax") / households,
+            {policy.policy.policy_type: numbers(of_run, "income_tax") / households},
             _gain(of_run) / households,
             households,
             numbers(of_run, "decile").astype(int),
@@ -48,7 +48,8 @@ def tax_reform_sensitivity(
         table = read_table(folder / variant.data).households
         result = adapter.compute(PopulationData.from_table(table), policy, year).output_fields
         weights, tenths = household_weights(table), household_tenths(table)
-        results.append(outcome(variant, numbers(result, "income_tax"), _gain(result), weights, tenths))
+        taxes = {policy.policy.policy_type: numbers(result, "income_tax")}
+        results.append(outcome(variant, taxes, _gain(result), weights, tenths))
     return results
 
 
