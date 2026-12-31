@@ -46,6 +46,8 @@ export const en = {
   save: "Save",
   delete: "Delete",
   notKnown: "not known",
+  /** Instead of a part of a page that met an error. */
+  partFailed: "This part of the page could not be shown. Your policies and your runs are safe: open something else, or load the page again.",
   source: "Source",
   sourcesAndChecks: "Sources and checks",
   firstAPopulation: "Choose a population first.",
@@ -283,10 +285,10 @@ export const en = {
     inRows: "This column is counted in rows.",
     empty: "This column is empty.",
     same: (value: string) => `The value is the same everywhere: ${value}.`,
-    distribution: "Distribution",
-    histogram: (column: string) => `Histogram for ${column}`,
+    histogram: (column: string) => `Distribution of ${column}`,
     percentiles: "Percentiles",
-    box: "Box: middle half. Line: median. Small marks: 10% are below the first, 10% above the second.",
+    box: "The line covers 80%: 10% are below it and 10% above. The box covers the middle half, and the thick line inside is the median.",
+    column: "Column",
     number: "count",
     min: "min",
     max: "max",
@@ -294,9 +296,8 @@ export const en = {
     median: "median",
     deviation: "std",
     nulls: "nulls",
-    values: "Value counts",
     valuesOf: (column: string) => `Value counts for ${column}`,
-    unique: (count: string) => `${count} unique`,
+    unique: (count: string) => `${count} different values. The chart shows the most frequent, 20 at most.`,
     crossWith: "Cross-tabulate with",
     crossColumn: "Cross-tab column selector",
     selectColumn: "Select column…",
@@ -439,6 +440,8 @@ export const en = {
     onlyGroups: "only groups kept",
     notFinished: "did not finish",
     gone: "results no longer on the server",
+    more: (count: number) => `and ${count} more`,
+    fewer: "Show less",
   },
 
   results: {
@@ -460,32 +463,28 @@ export const en = {
     standard_of_living: {
       lowest: "lowest standard of living",
       highest: "highest standard of living",
-      whoIsWho: (first: number, last: number) => `Tenth ${first} has the lowest standard of living, tenth ${last} the highest.`,
       fromTo: (first: number, last: number) => `from the lowest standard of living (${first}) to the highest (${last})`,
       note: "Standard of living is the income divided by the consumption units of the household, so that large and small households can be compared.",
     },
     income_per_part: {
       lowest: "lowest income per part",
       highest: "highest income per part",
-      whoIsWho: (first: number, last: number) => `Tenth ${first} has the lowest income per part, tenth ${last} the highest.`,
       fromTo: (first: number, last: number) => `from the lowest income per part (${first}) to the highest (${last})`,
       note: "Tax households are sorted by their reference tax income divided by their number of tax parts, so that large and small families can be compared.",
     },
     income: {
       lowest: "lowest incomes",
       highest: "highest incomes",
-      whoIsWho: (first: number, last: number) => `Tenth ${first} has the lowest incomes, tenth ${last} the highest.`,
       fromTo: (first: number, last: number) => `from the lowest incomes (${first}) to the highest (${last})`,
       note: "Households are sorted by income whatever their size: this population does not give their consumption units.",
     },
-  } as Record<TenthsBy, Record<"lowest" | "highest" | "note", string> & Record<"whoIsWho" | "fromTo", (first: number, last: number) => string>>,
+  } as Record<TenthsBy, Record<"lowest" | "highest" | "note", string> & Record<"fromTo", (first: number, last: number) => string>>,
 
   effects: {
     title: "Who pays?",
     notAvailable: (why: string) => `The effect on households is not available: ${why}.`,
     loading: "Loading the effect on households…",
     by: "By",
-    tenthOfHouseholds: "Tenth of households",
     tenth: "Tenth",
     year: "Year shown",
     tax: "Tax paid by households, before VAT",
@@ -519,39 +518,30 @@ export const en = {
     laterRises: "Later rises of the excise on heating fuels are not counted.",
 
     uneven: "The ten groups do not hold a tenth of the households each: this population has few rows, or many equal incomes.",
-    chart: (under: string, groups: string) =>
-      `Income with this policy minus income ${under}, in euros per household and year, ${groups}`,
-    byTenth: (fromTo: string) => `by tenth of households, ${fromTo}`,
-    byGroup: (name: string) => `for each group of households: ${name}`,
-    perHousehold: (amount: string) => `${amount} per household and year`,
-    groupsNotShown: (why: string) => `These groups cannot be shown: ${why}.`,
-    loadingGroups: "Loading the groups…",
 
     whatRange: "The range runs from the lowest to the highest result when one documented input changes at a time. It is not a confidence interval.",
     noRange: (why: string) => `No uncertainty range: ${why}.`,
-    loadingRange: "Loading the uncertainty range…",
-    noGroupRange: "There is no range by group: it is computed by tenth only.",
-    averages: (households: string, byGroup: boolean) =>
-      `Averages of ${households} households: they hide winners and losers within a ${byGroup ? "group" : "tenth"}.`,
+    loadingRange: "Range being computed…",
+    averages: (households: string) => `Averages of ${households} households: they hide winners and losers within a group.`,
     leftOut: "VAT on the tax is not counted, nor the tax paid by firms and administrations.",
     population: (name: string) => `Population: ${name}.`,
     estimates: (years: string, purchases: boolean) =>
       `${purchases ? "Incomes, distances driven and needs for heating" : "Incomes and energy use"} are estimates for ${years}, ` +
       "whatever the year simulated: the range does not cover what changed since.",
 
-    figures: (byGroup: boolean) => `Figures by ${byGroup ? "group" : "tenth"}`,
-    households: "Households",
     income: (under: string) => `Income ${under}`,
     effect: "Effect",
     share: "Share of income",
     range: "Range",
+    howToRead: "How to read these figures",
     whereRange: "Where the range comes from",
     inYear: (year: number) => `In ${year}`,
     lowest: "Lowest result, and the input that gives it",
     highest: "Highest result, and the input that gives it",
     taxByInput: "Tax paid by households with each input",
     listed: "The sources are listed in step 2, under Sources and checks.",
-    official: (gap: string, amount: string) => `Compared with an official costing, gap of ${gap}: ${amount}. Source:`,
+    official: (amount: string, gap: string, above: boolean, outside: boolean) =>
+      `Official costing: ${amount}${outside ? ", outside the range" : ""}. This result is ${gap} ${above ? "above" : "below"} it. Source:`,
     notVerified: "Not verified: ReformLab has no official costing to compare this result with.",
   },
 
@@ -560,6 +550,7 @@ export const en = {
     /** Instead of the same ones of `effects`. */
     effects: {
       title: "Who gains, who loses?",
+      loadingRange: "Range being computed, about 30 s…",
       income: (under: string) => `Reference tax income minus tax, ${under}`,
       leftOut: "Income is the reference tax income minus the income tax: benefits and tax credits are not counted.",
       taxByInput: "Cost to the State with each input",
@@ -620,8 +611,104 @@ export const en = {
     columns: "Columns",
   },
 
+  charts: {
+    colours: "What the colours stand for",
+    image: "Image",
+    figures: "Show the figures",
+    hide: "Hide the figures",
+    moreLines: (shown: number) => `The first ${shown} lines. The CSV file has them all.`,
+    noImage: "This browser could not make the image",
+    failed: "This chart could not be drawn: choose something else to look at. The rest of the page is not affected.",
+  },
+  views: {
+    look: "Look at",
+    then: "then by",
+    colour: "Colours by",
+    nothing: "nothing else",
+    loading: "Loading the chart…",
+    notShown: "This view cannot be shown",
+    year: "Year",
+    tenth: "Tenth of households",
+    run: "Run",
+    others: "Other values",
+
+    looks: {
+      effect: "Effect in euros",
+      winners: "Winners and losers",
+      share: "Effect as a share of income",
+      spread: "Spread",
+      distribution: "Number by amount",
+      points: "One point per row",
+      budget: "State budget",
+    },
+    questions: {
+      effect: (byYear: boolean): string => (byYear ? "Does the average effect change over the years?" : "Who gains and who loses, on average?"),
+      winners: (byYear: boolean): string => (byYear ? "Does the number of losers change over the years?" : "How many gain, and how many lose?"),
+      share: (byYear: boolean): string => (byYear ? "Does the effect weigh more on incomes over the years?" : "Is the effect large next to their income?"),
+      spread: () => "Within a group, is the effect the same for all?",
+      distribution: () => "How many gain or lose each amount?",
+      points: (_byYear: boolean, sorted: TenthsBy): string =>
+        `With the same ${{ standard_of_living: "standard of living", income: "income", income_per_part: "income per part" }[sorted]}, is the effect the same?`,
+      budget: () => "What does the State receive, and what does it gain or lose?",
+    },
+
+    effect: (under: string) => `Income with the policies minus income ${under}, in euros per household and year.`,
+    share: (under: string) => `What each group gains or loses, in % of its income ${under}.`,
+    winners: (under: string) => `Share of households whose income falls, stays the same or rises, compared with their income ${under}.`,
+    losers: (under: string) => `Share of households whose income falls, compared with their income ${under}. The table of figures also gives those who gain.`,
+    spread:
+      "Change in income, in euros per household and year. The line covers 80% of the households of the group: 10% are below it and 10% above. " +
+      "The box covers the middle half, and the thick line inside is the median.",
+    distribution: "Share of households, by what they gain or lose in a year.",
+    points: (from: string) =>
+      `Each point is a row of the population, and its area follows the number of households that it stands for. Above zero, income rises; from left to right, ${from}.`,
+    from: { standard_of_living: "the standard of living rises", income: "incomes rise", income_per_part: "the income per part rises" } as Record<TenthsBy, string>,
+    budget: (under: string, taxed: boolean, weighted: boolean) =>
+      `Totals of each year. The change in the budget is compared with the situation ${under}: above zero, the State gains.` +
+      (taxed ? " The State already receives a tax in that situation: only this change tells what the policies bring in or cost." : "") +
+      (weighted ? "" : " The population has no weights: these are the totals of its rows, not of a country."),
+
+    whom: (year: number | null, by: string | null, then: string | null) => {
+      const groups = [by, then].filter(Boolean).join(", then by ");
+      const said = [year === null ? "" : `in ${year}`, groups && `by ${groups}`].filter(Boolean).join(", ");
+      return said && `${said.charAt(0).toUpperCase()}${said.slice(1)}.`;
+    },
+    byTenth: (fromTo: string) => `tenth of households, ${fromTo}`,
+    merged: (values: number) => `The ${values} values that the fewest have are together, under "Other values".`,
+    someOnly: (column: string, values: string) => `${column}: only ${values} are drawn.`,
+    sampled: (drawn: string, rows: string) => `${drawn} rows of ${rows}, taken at regular steps from the lowest to the highest.`,
+    outside: (share: string) => `The most extreme, ${share} of all, are out of the frame.`,
+    noGroupRange: "There is no range by group: it is computed by tenth only.",
+    alone: "This population has a single row in each group: it cannot tell how much households of the same group differ.",
+
+    households: "Number of households",
+    ofAll: "Share of households",
+    lose: "Income falls",
+    same: "Income stays the same",
+    gain: "Income rises",
+    loses: "Loss",
+    gains: "Gain",
+    lowest: "Lowest",
+    highest: "Highest",
+    below: (share: string) => `${share} are below`,
+    half: "Median",
+    sortedBy: { standard_of_living: "Standard of living, in € per year", income: "Income, in € per year", income_per_part: "Income per part, in € per year" } as Record<TenthsBy, string>,
+    amount: "Change in income",
+    noChange: "No change",
+    losesMore: (amount: string) => `Loss of more than ${amount}`,
+    gainsMore: (amount: string) => `Gain of ${amount} or more`,
+    losesUpTo: (amount: string) => `Loss of up to ${amount}`,
+    gainsUpTo: (amount: string) => `Gain of up to ${amount}`,
+    losesBetween: (low: string, high: string) => `Loss of ${low} to ${high}`,
+    gainsBetween: (low: string, high: string) => `Gain of ${low} to ${high}`,
+    received: "Paid by households",
+    givenBack: "Given back to households",
+    change: "Change in the State budget",
+  },
+
   comparison: {
-    title: "Effect on household income",
+    title: "Runs side by side",
+    table: "Difference from the first run",
     notPossible: (why: string) => `These runs cannot be compared. ${why}.`,
     otherStart: (starts: string) =>
       `These runs do not have the same starting point, so their effects cannot be compared: ${starts}. Run them again with the same one.`,
@@ -636,10 +723,9 @@ export const en = {
       "These runs do not sort households in the same way, by income or by standard of living: compare all households, not tenth by tenth.",
     purchases: (runs: string) =>
       `Households buy cars and heating systems in ${runs} only: the differences do not come from the policies alone.`,
-    chart: (under: string, fromTo: string) =>
-      `Income with each policy minus income ${under}, in euros per household and year, by tenth of households ${fromTo}`,
     everyone: "All households",
     minus: (run: string, reference: string) => `${run} minus ${reference}`,
+    loadingRanges: "Ranges being computed: they will join the chart and the table.",
     ranges:
       "Ranges run from the lowest to the highest result when one documented input changes at a time. They are not confidence " +
       "intervals. For a difference, the same input changes in both runs.",
@@ -695,12 +781,13 @@ export const en = {
     results: {
       summary: "Above zero, income goes up. Below zero, it goes down.",
       tips: [
-        "Change the year above the chart. If the population says more of its households, group them by housing or heating too",
+        "Choose above the chart what it shows, and by which groups: by tenth, by year, or by what the population says of its households, such as their heating",
+        "Under each chart: its figures in a table, and the chart as an image or its figures as a CSV file",
         "Each run is kept: find it again in the list, and tick several to compare them",
       ],
       words: [
         { word: "Tenth", meaning: "Households are sorted by income, divided by their consumption units when the population gives them, and tax households by income per tax part. They are then split into ten groups of the same size, unless many have the same income." },
-        { word: "Range", meaning: "How far a figure moves when one documented input changes. It is not a confidence interval. Under the chart, a table names the input behind each end." },
+        { word: "Range", meaning: "How far a figure moves when one documented input changes. It is not a confidence interval. Lower on the page, a table names the input behind each end." },
       ],
     } as HelpEntry,
     onePopulation: {

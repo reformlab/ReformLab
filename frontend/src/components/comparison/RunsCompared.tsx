@@ -3,22 +3,10 @@
 /** Effects of several runs side by side, and how far each is from the first one. */
 
 import { useEffect, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { Download } from "lucide-react";
 
 import { getEffects, getSensitivity } from "@/api/indicators";
 import type { EffectsResponse, SensitivityResponse } from "@/api/types";
-import { AXIS_TICK, CHART_COLORS, fromZero, GRID_PROPS, TOOLTIP_STYLE } from "@/components/simulation/chart-theme";
 import {
   type RangeColumn,
   rangeOf,
@@ -30,6 +18,8 @@ import {
   startingPoint,
   wordsOf,
 } from "@/components/simulation/effects";
+import { Computed } from "@/components/simulation/Computed";
+import { RunViews } from "@/components/simulation/RunViews";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { say, t, textsOf } from "@/language";
@@ -43,25 +33,16 @@ export interface ComparedRun {
   label: string;
   /** Its policies, with their rates and their fuels: the label can be a name that says something else. */
   computed: string;
+  /** The same, piece by piece. */
+  values: string[];
 }
 
-/** What the server gives for a run, whatever the language. */
-interface Figures {
-  effects: EffectsResponse;
+/** Null until it comes, which can take a minute. `noRange` is why it will not. */
+interface KnownRange {
   sensitivity: SensitivityResponse | null;
-  /** Why there is no range, when there is none. */
   noRange: unknown;
 }
-type LoadedRun = ComparedRun & Figures;
-
-async function load(id: string): Promise<Figures> {
-  let noRange: unknown = null;
-  const [effects, sensitivity] = await Promise.all([
-    getEffects(id),
-    getSensitivity(id).catch((error: unknown) => { noRange = error; return null; }),
-  ]);
-  return { effects, sensitivity, noRange };
-}
+type LoadedRun = ComparedRun & KnownRange & { effects: EffectsResponse };
 
 /** What a run gives in one year for one line: the revenue, or the mean effect on a tenth (0 = all). */
 function valueOf(run: LoadedRun, column: RangeColumn, year: number): number | null {
@@ -127,7 +108,8 @@ function exportCsv(runs: LoadedRun[], years: number[]) {
 }
 
 export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
-  const [figures, setFigures] = useState<Record<string, Figures>>({});
+  const [effects, setEffects] = useState<Record<string, EffectsResponse>>({});
+  const [ranges, setRanges] = useState<Record<string, KnownRange>>({});
   const [problem, setProblem] = useState<{ id: string; error: unknown } | null>(null);
   const [chosenYear, setChosenYear] = useState<number | null>(null);
 
@@ -136,9 +118,13 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
     let current = true;
     setProblem(null);
     for (const id of ids.split(" ")) {
-      load(id)
-        .then((one) => { if (current) setFigures((others) => ({ ...others, [id]: one })); })
+      const keep = (range: KnownRange) => { if (current) setRanges((others) => ({ ...others, [id]: range })); };
+      getEffects(id)
+        .then((one) => { if (current) setEffects((others) => ({ ...others, [id]: one })); })
         .catch((error: unknown) => { if (current) setProblem((first) => first ?? { id, error }); });
+      getSensitivity(id)
+        .then((sensitivity) => { keep({ sensitivity, noRange: null }); })
+        .catch((noRange: unknown) => { keep({ sensitivity: null, noRange }); });
     }
     return () => { current = false; };
   }, [ids]);
@@ -151,7 +137,8 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
       </p>
     );
   }
-  const loaded = runs.flatMap((run): LoadedRun[] => (run.id in figures ? [{ ...run, ...figures[run.id] }] : []));
+  const loaded = runs.flatMap((run): LoadedRun[] => (
+    run.id in effects ? [{ ...run, effects: effects[run.id], ...(ranges[run.id] ?? { sensitivity: null, noRange: null }) }] : []));
   if (loaded.length < runs.length) return <p role="status" className="text-xs text-slate-500">{t.results.loading}</p>;
 
   if (new Set(loaded.map((run) => run.effects.metadata.unit)).size > 1) {
@@ -173,34 +160,31 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
   const year = chosenYear !== null && years.includes(chosenYear) ? chosenYear : years[0];
   const [reference, ...others] = loaded;
   const populations = new Set(loaded.map((run) => say(run.effects.metadata.population_name ?? "")));
-  const { tenths_by: sortedBy, compared_with: point } = reference.effects.metadata;
+  const { tenths_by: sortedBy } = reference.effects.metadata;
   const words = textsOf(reference.effects.metadata.unit).comparison;
   const purchases = new Set(loaded.map((run) => run.effects.metadata.investment_decisions));
-  const bars = TENTHS.map((tenth) => ({
-    tenth,
-    ...Object.fromEntries(loaded.map((run) => [run.id, valueOf(run, `mean_effect_d${tenth}`, year)])),
-  }));
-  const effects = loaded.flatMap((run) => TENTHS.map((tenth) => valueOf(run, `mean_effect_d${tenth}`, year) ?? 0));
+  const waiting = loaded.some((run) => !(run.id in ranges));
+  /** What tells a run apart comes first: a long list shows it, and folds the values that all the runs share. */
+  const ownFirst = ({ values }: LoadedRun) => {
+    const [own, shared] = [false, true].map((is) => values.filter((value) => loaded.every((run) => run.values.includes(value)) === is));
+    return { values: [...own, ...shared], first: Math.min(2, Math.max(1, own.length)) };
+  };
 
   return (
     <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold text-slate-900">{words.title}</p>
-        <div className="flex items-center gap-2">
-          <Select
-            aria-label={t.comparison.year}
-            className="w-24"
-            value={String(year)}
-            onChange={(event) => { setChosenYear(Number(event.target.value)); }}
-          >
-            {years.map((value) => <option key={value} value={value}>{value}</option>)}
-          </Select>
-          <Button variant="outline" size="sm" onClick={() => { exportCsv(loaded, years); }}>
-            <Download className="mr-1 h-3.5 w-3.5" />
-            {t.comparison.export}
-          </Button>
-        </div>
+        <p className="text-sm font-semibold text-slate-900">{t.comparison.title}</p>
+        <Select
+          aria-label={t.comparison.year}
+          className="w-24"
+          value={String(year)}
+          onChange={(event) => { setChosenYear(Number(event.target.value)); }}
+        >
+          {years.map((value) => <option key={value} value={value}>{value}</option>)}
+        </Select>
       </div>
+
+      {waiting ? <p role="status" className="text-xs text-slate-500">{t.comparison.loadingRanges}</p> : null}
 
       {populations.size > 1 ? (
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
@@ -222,34 +206,20 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
         <p role="alert" className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">{wordsOf(reference.effects.metadata).uneven}</p>
       )}
 
-      <p className="text-xs text-slate-700">{startingPoint(reference.effects.metadata)}</p>
-      <p className="text-xs text-slate-500">
-        {words.chart(t.under[point], t.sorted[sortedBy].fromTo(1, 10))}
-      </p>
-      <div className="h-64">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={bars} margin={{ top: 4, bottom: 0 }} barGap={2}>
-            <CartesianGrid {...GRID_PROPS} vertical={false} />
-            <XAxis dataKey="tenth" tick={AXIS_TICK} tickLine={false} axisLine={false} />
-            <YAxis domain={fromZero(effects)} tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={signed} width={56} />
-            <ReferenceLine y={0} stroke={AXIS_TICK.fill} />
-            <Tooltip
-              contentStyle={TOOLTIP_STYLE}
-              labelFormatter={(tenth) => t.effects.oneTenth(Number(tenth), null)}
-              formatter={(value) => signed(Number(value))}
-            />
-            <Legend
-              itemSorter={null}
-              wrapperStyle={{ fontSize: 12 }}
-              formatter={(label: string) => <span className="text-slate-700">{label}</span>}
-            />
-            {loaded.map((run, i) => (
-              <Bar key={run.id} dataKey={run.id} name={run.label} fill={CHART_COLORS[i]} maxBarSize={16} isAnimationActive={false} />
-            ))}
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+      <RunViews
+        runs={loaded.map(({ id, label, effects }) => ({ id, label, metadata: effects.metadata }))}
+        years={years}
+        year={year}
+        source={[...loaded.map(({ label, computed }) => (label.includes(computed) ? label : `${label}${t.colon}${computed}`)), "ReformLab"].join(" · ")}
+        rangeOf={(id, column, one) => rangeOf(ranges[id]?.sensitivity ?? null, column, one)}
+      />
 
+      <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
+        <h3 className="text-base font-semibold text-slate-900">{t.comparison.table}</h3>
+        <Button variant="outline" size="sm" disabled={waiting} onClick={() => { exportCsv(loaded, years); }}>
+          <Download className="h-3.5 w-3.5" aria-hidden />{t.comparison.export}
+        </Button>
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full text-right text-xs tabular-nums">
           <thead className="align-bottom text-slate-500">
@@ -258,7 +228,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
               {loaded.map((run) => (
                 <th key={run.id} className="pl-3 font-medium">
                   {run.label}
-                  {run.label.includes(run.computed) ? null : <span className="block font-normal">{run.computed}</span>}
+                  {run.label.includes(run.computed) ? null : <span className="block font-normal"><Computed text={run.computed} {...ownFirst(run)} /></span>}
                 </th>
               ))}
               {others.map((run) => (
@@ -292,6 +262,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
 
       <p className="text-xs text-slate-500">
         {[
+          startingPoint(reference.effects.metadata),
           t.comparison.ranges,
           t.sorted[sortedBy].note,
           ...loaded.flatMap((run) => (run.noRange ? [t.comparison.noRange(run.label, reasonOf(run.noRange))] : [])),

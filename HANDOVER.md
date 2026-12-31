@@ -341,7 +341,7 @@ Choix faits en l'absence de Lucas, à revoir s'il le souhaite :
 
 Brancher un assistant sur l'outil : lister les populations et les politiques, lancer une ou plusieurs combinaisons, lire les effets, leur fourchette et leurs limites, comparer. Il utilise l'API Python sur la machine de l'utilisateur : il n'attend pas la mise en ligne. L'accès à distance, lui, demande d'abord un accès par utilisateur.
 
-**Fait** : un assistant neuf a répondu juste à neuf questions, dont une parmi 22 combinaisons, avec les fourchettes et les limites. Taxe carbone : 20 combinaisons en 2 s environ. Impôt sur le revenu : 35 s chacune, parce que la loi en vigueur est recalculée à chaque fois. Jamais essayé dans Claude Desktop, Cursor ni VS Code.
+**Fait** : un assistant neuf a répondu juste à neuf questions, dont une parmi 22 combinaisons, avec les fourchettes et les limites. Taxe carbone : 20 combinaisons en 2 s environ. Impôt sur le revenu : 35 s chacune, parce que la loi en vigueur est recalculée à chaque fois. Jamais essayé dans Claude Desktop, sur un Mac ni sous Windows : à Lucas de suivre une fois `docs/src/content/docs/mcp.mdx` sur son ordinateur. Piste pour les administrations : un fichier `.mcpb`, qui s'installe en un clic selon le guide de Claude, reste à étudier.
 
 ## Avant la première mise en ligne, avec Lucas
 
