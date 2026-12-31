@@ -157,8 +157,8 @@
         "fr": "Changement du choix quand une voiture coûte 1 000 euros de plus"
       },
       "unit": {
-        "en": "log-odds",
-        "fr": "log des chances"
+        "en": "change in log-odds",
+        "fr": "variation du logit"
       },
       "value": -0.05,
       "source": {
