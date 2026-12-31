@@ -13,7 +13,7 @@ import pyarrow as pa
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 import pytest
-from census_2020_tax_households import homes, read_persons
+from census_2020_tax_households import count_homes, read_homes, read_persons
 from energy_voucher_recipe import RANGE
 
 from reformlab.data.weights import household_tenths
@@ -51,7 +51,8 @@ def test_the_census_says_which_tax_household_has_the_contract_and_what_homes_are
         persons = persons.append_column(name, pa.array([value] * len(_PERSONS)))
     pq.write_table(persons, tmp_path / "census.parquet")
 
-    counted, tables = homes(tmp_path / "census.parquet", read_persons(tmp_path / "census.parquet"))
+    census = tmp_path / "census.parquet"
+    counted, tables = count_homes(census, read_homes(census, read_persons(census)))
 
     found = {line["age"]: line for line in counted.to_pylist()}
     assert sorted(found) == ["30 to 39", "40 to 49", "65 to 74"]

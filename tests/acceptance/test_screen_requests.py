@@ -119,10 +119,10 @@ def test_the_example_shows_who_gains_and_who_loses(api: TestClient) -> None:
 
     by_year = view("means", ["year"])["data"]
     assert by_year["mean_effect"] == by_year["share_of_income"] == [0] * 5
-    # In billions of euros: 10.7 paid, 5.9 given back, 4.8 that households already pay today
+    # In billions of euros: 10.75 paid, 5.96 given back, 4.79 that households already pay today
     state = view("budget", [])["data"]
     parts = [state[name][0] / 1e9 for name in ("received", "paid_carbon_tax", "replaced", "change")]
-    assert parts == pytest.approx([10.73, -5.95, -4.79, 0], abs=0.01) and abs(sum(parts)) < 1e-6
+    assert parts == pytest.approx([10.75, -5.96, -4.79, 0], abs=0.01) and abs(sum(parts)) < 1e-6
     # The effect depends more on the cars of a household than on its tenth, and the answer says so
     by_cars = view("means", ["cars"])["data"]["mean_effect"]
     assert view("means", ["decile"])["metadata"]["depends_more_on"] == {

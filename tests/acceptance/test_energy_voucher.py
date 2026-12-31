@@ -161,11 +161,11 @@ def test_the_chart_of_the_state_budget_sets_a_tax_and_a_voucher_against_those_of
     """In billions of EUR: 4.79 of tax that the State already receives, and 0.76 of vouchers that it pays."""
     given = _tax(100) | _PAID_BACK
     for policies, expected in (
-        ((given, _voucher()), {"received": 10.73, "paid_carbon_tax": -10.73, "paid_energy_voucher": -0.76,
-                               "replaced": -4.79 + 0.76, "change": -4.79}),
-        ((given,), {"received": 10.73, "paid_carbon_tax": -10.73, "replaced": -4.79, "change": -4.79}),
+        ((given, _voucher()), {"received": 10.75, "paid_carbon_tax": -10.75, "paid_energy_voucher": -0.76,
+                               "replaced": -4.04, "change": -4.79}),
+        ((given,), {"received": 10.75, "paid_carbon_tax": -10.75, "replaced": -4.79, "change": -4.79}),
         ((_voucher(),), {"received": 0, "paid_energy_voucher": -0.76, "replaced": 0.76, "change": 0}),
-        ((_voucher(2),), {"received": 0, "paid_energy_voucher": -1.53, "replaced": 0.76, "change": -0.76}),
+        ((_voucher(2),), {"received": 0, "paid_energy_voucher": -1.51, "replaced": 0.76, "change": -0.76}),
     ):  # fmt: skip
         data = _view(api, _run(api, "fr-types-2019", *policies), "budget")["data"]
         bars = {name: amount / 1e9 for name, (amount,) in data.items() if name != "year"}
@@ -274,7 +274,7 @@ def test_a_tax_paid_back_is_not_counted_in_the_cost_of_the_vouchers(api: TestCli
         }
 
     both, tax_alone, voucher_alone = paid(tax, _voucher()), paid(tax), paid(_voucher())
-    assert both["Coût des chèques"] == pytest.approx((0.7645, 0.6562, 0.8164), abs=1e-4)
+    assert both["Coût des chèques"] == pytest.approx((0.7552, 0.6444, 0.8090), abs=1e-4)
     assert both["Coût des chèques"] == voucher_alone["Coût des chèques"] == voucher_alone["Versé aux ménages"]
     assert both["Taxe carbone rendue aux ménages"] == tax_alone["Taxe carbone rendue aux ménages"]
     assert [*tax_alone] == ["Versé aux ménages", "Taxe carbone rendue aux ménages"]

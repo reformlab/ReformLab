@@ -264,6 +264,34 @@ def test_amounts_added_in_a_row_go_together_only_as_the_link_says(
     assert found[0, 2] == pytest.approx(0, abs=0.05)
 
 
+def test_an_amount_can_be_linked_with_two_others_at_once(tmp_path: Path) -> None:
+    """Rents rise with savings and fall with income, as much as asked, and keep their published limits."""
+
+    def change(description: dict[str, Any], tables: dict[str, str]) -> None:
+        for name in ("savings", "rent"):
+            tables[f"{name}.csv"] = tables["income.csv"]
+            description["sources"][0]["tables"].append(f"{name}.csv")
+            description["steps"].append({"add": name, "tables": [f"{name}.csv"], "shape": "logistic"})
+        links = {"savings": 0.5, "income": -0.3}
+        description["steps"][-1]["link"] = [{"to": to, "strength": f"with_{to}"} for to in links]
+        numbers = [{"name": f"with_{to}", "value": value, **_NUMBER} for to, value in links.items()]
+        description["assumptions"] += numbers
+
+    built = build(read_description(_region(tmp_path, change)))
+    homes = built.table
+    found = np.corrcoef(
+        [np.argsort(np.argsort(homes[name].to_numpy())) for name in ("rent", "savings", "income")]
+    )
+    # Three independent amounts, weighed by 0.5, -0.3 and the 0.2 left: 0.5 / 0.62 and -0.3 / 0.62
+    assert found[0, 1:] == pytest.approx([0.81, -0.49], abs=0.03)
+    assert (homes["rent"].to_numpy() < 15_000).mean() == pytest.approx(0.25, abs=0.001)
+    linked = {pair.columns: pair.strength for pair in built.pairs if pair.strength is not None}
+    assert {frozenset(columns): strength for columns, strength in linked.items()} == {
+        frozenset(("rent", "savings")): 0.5,
+        frozenset(("rent", "income")): -0.3,
+    }
+
+
 @pytest.mark.parametrize("strength", [-1, -0.4, 0, 0.7])
 def test_a_table_of_persons_holds_by_person_even_when_large_households_are_poorer(
     strength: float, tmp_path: Path
@@ -497,7 +525,20 @@ REFUSED = {
             _step(3, link={"to": "income", "strength": "strength", "order": ["gas", "electricity"]}),
             _number("strength", 4),
         ),
-        ("The strength of its link is 4", "from -1 to 1"),
+        ("The strengths of its links add up to 4", "from -1 to 1"),
+    ),
+    "two links too strong together": (
+        _both(
+            _step(
+                3,
+                link=[
+                    {"to": "income", "strength": "strength", "order": ["gas", "electricity"]},
+                    {"to": "persons", "strength": "strength"},
+                ],
+            ),
+            _number("strength", -0.6),
+        ),
+        ("The strengths of its links add up to 1.2", "add up to 1 at most"),
     ),
     "a share in % among fractions": (
         _table("income.csv", _TABLES["income.csv"].replace("0.5", "50")),

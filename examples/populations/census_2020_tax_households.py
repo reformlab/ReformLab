@@ -3,6 +3,7 @@
 """Read the French census of 2020 once, for the populations that need to know who declares with whom.
 
 - ``fr-foyers-2019/census_2020.csv`` counts the tax households, by type;
+- ``fr-households-2019`` starts from the homes one by one, see ``read_homes``;
 - ``fr-types-2019/inputs/homes_2020.parquet`` counts the homes, with the tax household that holds the
   electricity contract: the energy voucher depends on it. The tables next to it count the same homes two
   columns at a time: ``size_cars.csv``, ``dwelling_heating.csv``...
@@ -22,8 +23,9 @@ first time, into ``~/.reformlab/downloads``, needs 4 GB of memory and takes one 
 from __future__ import annotations
 
 import sys
+from collections.abc import Mapping
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import numpy as np
 import pyarrow as pa
@@ -194,7 +196,7 @@ FAMILIES = ("man alone", "woman alone", "couple", "couple with children", "one p
 AGES = {"under 30": 0, "30 to 39": 30, "40 to 49": 40, "50 to 59": 50, "60 to 64": 60, "65 to 74": 65,
         "75 or more": 75}  # fmt: skip
 TENURES = ("owner", "social tenant", "private tenant", "free of charge")
-# The equipment of a home: column of the census, words of its codes
+# What the census says of the home itself: column of the census, words of its codes
 EQUIPMENT = {
     "cars": ("VOIT", {0: 0, 1: 1, 2: 2, 3: 3}),  # 3 or more
     "dwelling": ("TYPL", {1: "house"} | dict.fromkeys(range(2, 7), "flat")),
@@ -216,16 +218,33 @@ PAIRS = (
 )  # fmt: skip
 
 
-def homes(path: Path, persons: Persons) -> tuple[pa.Table, dict[str, pa.Table]]:
-    """Count the main homes of mainland France, with what decides who is entitled to an energy voucher.
+class Homes(NamedTuple):
+    """The main homes of mainland France, one by one."""
+
+    row: np.ndarray  # line of the reference person in the census
+    weight: np.ndarray
+    columns: dict[str, np.ndarray]  # whole numbers, or places in FAMILIES and TENURES
+
+    def words(self, path: Path, column: str, meaning: Mapping[int, Any]) -> tuple[np.ndarray, np.ndarray]:
+        """Return the words of a column of the census, and which one each home has."""
+        words, place = np.unique(list(meaning.values()), return_inverse=True)
+        of_code = np.full(max(meaning) + 1, -1)
+        of_code[list(meaning)] = place
+        found = of_code[_numbers(path, column)[self.row]]
+        if found.min() < 0:
+            raise ValueError(f"{column} has codes without a word")
+        return words, found
+
+
+def read_homes(path: Path, persons: Persons) -> Homes:
+    """Read each main home, with what decides who is entitled to an energy voucher.
 
     The contract is supposed to be held by the reference person of the census. A home where only
     students of 25 or less live is left out: they are on the declaration of their parents.
 
-    Returns:
-        The homes, by family, age, tenure and persons, with the tax units of the holder of the contract, the
-        tax parts of all the tax households of the home, and the part of the income that the others have; and
-        the homes counted two columns at a time, by the name of the table.
+    The columns are the family, the age, the tenure and the persons, then the tax units of the holder of the
+    contract, the tax parts of all the tax households of the home, and the part of the income that the others
+    have.
     """
     household, outside, age, weight, link, status, activity, family_number, sex = persons
     count = int(household[-1]) + 1
@@ -281,15 +300,24 @@ def homes(path: Path, persons: Persons) -> tuple[pa.Table, dict[str, pa.Table]]:
     row, weight = row[kept], weight[row[kept]]
     columns = {
         "family": kind,
-        "age": np.digitize(age, list(AGES.values()))[row] - 1,
+        "age": age[row],
         "tenure": tenure,
         "persons": np.minimum(size, 8),
+        "dependent_children": np.minimum(by_home((link == 3) & (age <= 20)), 6),
         "consumption_units": np.round(units * 10),
         "tax_units": np.round(tax_units(np.minimum(by_home(declared_with), 8)) * 10),
         "home_parts": np.round(parts * 2),
         "others_part": np.round(np.where(declarations > 1, others, 0) * 100),
     }
     columns = {name: values if len(values) == len(row) else values[kept] for name, values in columns.items()}
+    return Homes(row, weight, columns)
+
+
+def count_homes(path: Path, homes: Homes) -> tuple[pa.Table, dict[str, pa.Table]]:
+    """Return the homes counted by type, and two columns at a time, by the name of the table."""
+    _, weight, columns = homes
+    columns = {name: values for name, values in columns.items() if name != "dependent_children"}
+    columns["age"] = np.digitize(columns["age"], list(AGES.values())) - 1
     found, number = _count(columns, weight)
     counted = pa.table(
         {
@@ -307,10 +335,7 @@ def homes(path: Path, persons: Persons) -> tuple[pa.Table, dict[str, pa.Table]]:
     words = {"size": np.arange(6), "tenure": np.array(TENURES)}
     codes = {"size": np.minimum(columns["persons"], 5), "tenure": columns["tenure"]}
     for name, (column, meaning) in EQUIPMENT.items():
-        words[name], place = np.unique(list(meaning.values()), return_inverse=True)
-        of_code = np.full(max(meaning) + 1, -1)
-        of_code[list(meaning)] = place
-        codes[name] = of_code[_numbers(path, column)[row]]
+        words[name], codes[name] = homes.words(path, column, meaning)
     tables = {}
     for pair in PAIRS:
         of_pair, number = _count({name: codes[name] for name in pair}, weight)
@@ -336,7 +361,7 @@ def main(
     target = foyers / "census_2020.csv"
     pa_csv.write_csv(counted, target, pa_csv.WriteOptions(quoting_style="none"))
     print(f"{counted.num_rows} types of tax households written to {target}")
-    counted, tables = homes(source.path, persons)
+    counted, tables = count_homes(source.path, read_homes(source.path, persons))
     types.mkdir(parents=True, exist_ok=True)
     pq.write_table(counted, types / HOMES_FILE, compression="zstd")
     for name, table in tables.items():
