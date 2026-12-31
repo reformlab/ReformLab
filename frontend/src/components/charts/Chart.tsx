@@ -34,6 +34,8 @@ export interface ChartProps {
   drawing: Drawing;
   /** A chart for each value of this column, all with the same scale. */
   panels?: Parts;
+  /** These charts are not to be compared with each other: each has its own scale. */
+  ownScales?: boolean;
   /** Figures that only the table shows. */
   more?: Column[];
   /** Said below the image. */
@@ -45,7 +47,7 @@ export interface ChartProps {
 /** An error in what it draws does not reach the rest of the page. */
 export const Chart = (props: ChartProps) => <Safe chart><Figure {...props} /></Safe>;
 
-function Figure({ title, note = "", lines, drawing, panels, more = [], source = "", file }: ChartProps) {
+function Figure({ title, note = "", lines, drawing, panels, ownScales, more = [], source = "", file }: ChartProps) {
   const body = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
   const [open, setOpen] = useState(false);
@@ -94,7 +96,7 @@ function Figure({ title, note = "", lines, drawing, panels, more = [], source = 
           {shown.map((panel) => (
             <div key={panel.name} role="group" aria-label={panel.name ? `${title} ${panel.name}` : title} style={{ width: size }}>
               {panel.name ? <p data-ink className="truncate text-xs font-semibold text-slate-900">{panel.name}</p> : null}
-              <Drawn drawing={drawing} lines={panel.lines} panels={shown.map((one) => one.lines)} width={size} />
+              <Drawn drawing={drawing} lines={panel.lines} panels={(ownScales ? [panel] : shown).map((one) => one.lines)} width={size} />
             </div>
           ))}
         </div>

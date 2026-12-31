@@ -24,6 +24,7 @@ from pydantic import (
     model_validator,
 )
 
+from reformlab.orchestrator.runner import years_kept
 from reformlab.templates.current_law import ComparisonPoint
 from reformlab.text import Refusal, Text, Written, said
 
@@ -104,7 +105,7 @@ class RunRequest(BaseModel):
     policy: dict[str, Any] = {}
     start_year: int = 2026  # first year of the shipped carbon taxes
     end_year: int = 2031
-    # The results have one year in so many. Households that decide what they buy still choose every year
+    # The results keep one year in so many, and the last one. Households decide every year all the same
     step_years: Literal[1, 2, 5, 10] = 1
     population_id: str | None = None
     seed: int | None = None
@@ -162,22 +163,12 @@ class RunRequest(BaseModel):
                     f"la première année, {self.start_year}, est après la dernière, {self.end_year}",
                 )
             )
-        if left := (self.end_year - self.start_year) % self.step_years:
-            last = self.end_year - left
-            raise ValueError(
-                Text(
-                    f"one year in {self.step_years} from {self.start_year} on does not reach "
-                    f"{self.end_year}: end in {last} or in {last + self.step_years}",
-                    f"une année sur {self.step_years} à partir de {self.start_year} ne tombe pas sur "
-                    f"{self.end_year} : terminez en {last} ou en {last + self.step_years}",
-                )
-            )
         return self
 
     @property
-    def years(self) -> range:
+    def years(self) -> tuple[int, ...]:
         """The years of the results."""
-        return range(self.start_year, self.end_year + 1, self.step_years)
+        return years_kept(self.start_year, self.end_year, self.step_years)
 
 
 # Tenths of households ("decile"), a column of the results, or several to cross them, each once

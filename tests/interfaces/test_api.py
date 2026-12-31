@@ -188,8 +188,7 @@ class TestRunScenario:
             ({"start_year": 2030}, "scenario.end_year", ">= 2030"),
             ({"start_year": 1800}, "scenario.start_year", "1900"),
             ({"end_year": 2300}, "scenario.end_year", "2200"),
-            ({"step_years": 0}, "scenario.step_years", "1 year or more"),
-            ({"end_year": 2029, "step_years": 5}, "scenario.step_years", "whole number of times"),
+            ({"step_years": 0}, "scenario.step_years", ">= 1"),
             ({"population_path": "/nonexistent/population.csv"}, "scenario.population_path", "file"),
         ],
     )
@@ -261,13 +260,41 @@ class TestRunScenario:
         (warning,) = warnings(2045)
         assert "covers 21 years" in warning["en"]
 
-    def test_a_run_can_give_one_year_in_five(self) -> None:
-        scenario = {**SCENARIO, "end_year": SCENARIO["start_year"] + 10, "step_years": 5}
-        result = run_scenario(scenario, adapter=MockAdapter())
-        first = SCENARIO["start_year"]
-        assert [*result.yearly_states] == [first, first + 5, first + 10]
-        (warning,) = result.manifest.warnings
-        assert "one year in 5" in warning["en"]
+    def test_a_run_can_keep_one_year_in_five_and_the_last_one(self) -> None:
+        """Every year is simulated: a total since the first year, and what a step carries, count them all."""
+
+        def count(year: int, state: YearState) -> YearState:
+            return replace(state, data={**state.data, "years": state.data.get("years", 0) + 1})
+
+        household = {"household_id": 1, "income": 20_000.0, "carbon_emissions": 4.0}
+        table = pa.Table.from_pylist([household | {"household_weight": 1000.0}])
+        rates = {year: float(year - 2024) for year in range(2025, 2038)}
+        config = SCENARIO | {"policy": {"rate_schedule": rates}, "end_year": 2037}
+        every, some = (
+            run_scenario(
+                config | {"step_years": step},
+                SimpleCarbonTaxAdapter(),
+                population=PopulationData(tables={"default": table}, metadata={}),
+                steps=(count,),
+            )
+            for step in (1, 5)
+        )
+        assert [*some.yearly_states] == [2025, 2030, 2035, 2037]
+        assert some.yearly_states[2037].data["years"] == 13
+        assert some.manifest.step_years == 5 and every.manifest.step_years == 1
+        (warning,) = some.manifest.warnings
+        assert "Les ménages décident chaque année ; les résultats sont gardés tous les 5 ans" in warning["fr"]
+        ours, theirs = (
+            {
+                (row["year"], row["metric"]): row["value"]
+                for row in result.indicators("fiscal").table.to_pylist()
+            }
+            for result in (some, every)
+        )
+        assert {year for year, _ in ours} == {2025, 2030, 2035, 2037}
+        assert ours == {key: pytest.approx(theirs[key]) for key in ours}
+        # 4 tonnes for each of 1,000 households, at 1 EUR in 2025, 2 in 2026, up to 13 in 2037
+        assert ours[2037, "cumulative_revenue"] == pytest.approx(4000 * sum(range(1, 14)))
 
     def test_the_manifest_describes_the_file_as_it_was_before_the_run(self, tmp_path: Path) -> None:
         path = tmp_path / "population.csv"

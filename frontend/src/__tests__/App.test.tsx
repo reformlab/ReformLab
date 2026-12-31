@@ -93,6 +93,20 @@ describe("step 3", () => {
     expect(button("Run the simulation")).toBeDisabled();
   });
 
+  it("keeps the results of some years only, and says that households decide every year", async () => {
+    await openRun();
+    const every = () => screen.queryByLabelText("Keep the results");
+    await userEvent.selectOptions(every()!, "every 5 years");
+    for (const [last, kept] of [["2036", "2026, 2031 and 2036"], ["2035", "2026, 2031 and 2035"]]) {
+      fireEvent.change(screen.getByLabelText("Last year"), { target: { value: last } });
+      expect(screen.getByText(`Households decide every year; the results are kept for ${kept}.`)).toBeInTheDocument();
+    }
+    // Both ends are always kept
+    fireEvent.change(screen.getByLabelText("Last year"), { target: { value: "2027" } });
+    expect(every()).not.toBeInTheDocument();
+    expect(screen.queryByText(/Households decide every year/)).not.toBeInTheDocument();
+  });
+
   it("sends every choice it offers", async () => {
     answer({
       "GET /api/decisions": serverAnswers["GET /api/decisions"],
@@ -102,6 +116,7 @@ describe("step 3", () => {
     for (const [label, year] of [["First year", "2027"], ["Last year", "2029"]]) {
       fireEvent.change(screen.getByLabelText(label), { target: { value: year } });
     }
+    await userEvent.selectOptions(screen.getByLabelText("Keep the results"), "every 2 years");
     await userEvent.selectOptions(screen.getByLabelText("Effects compared with"), "No carbon tax");
     await userEvent.click(await screen.findByRole("checkbox", { name: "Solar panels" }));
     await userEvent.click(screen.getByLabelText("Keep groups only"));
@@ -110,7 +125,7 @@ describe("step 3", () => {
     expect(sentTo("POST /api/runs")).toEqual([{
       ...exampleRun,
       portfolio_name: { en: expect.stringMatching(/^Carbon tax in force today/), fr: expect.stringMatching(/^Taxe carbone en vigueur/) },
-      start_year: 2027, end_year: 2029, compare_with: "none", decisions: ["solar_panels"], keep: "groups", group_by: ["dwelling"],
+      start_year: 2027, end_year: 2029, step_years: 2, compare_with: "none", decisions: ["solar_panels"], keep: "groups", group_by: ["dwelling"],
     }]);
   });
 

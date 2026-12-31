@@ -121,6 +121,7 @@ export function runRequest(scenario: Scenario, templates: Template[], decisions:
     policies: policiesRequest(policies),
     start_year: settings.startYear,
     end_year: settings.endYear,
+    step_years: settings.stepYears ?? 1,
     population_id: populationId,
     compare_with: settings.compareWith,
     decisions: decisionsRequest(scenario, decisions),

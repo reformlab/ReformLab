@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
+import answers from "@/__tests__/fixtures/server-answers.json";
 import recorded from "@/__tests__/fixtures/view-answers.json";
 import type { AboutRun } from "@/api/types";
 import { RunViews, type RunViewsProps } from "@/components/simulation/RunViews";
@@ -85,6 +86,40 @@ it.each(["Effect in euros", "Effect as a share of income"])("draws no bar by yea
   await choose("Look at", look);
   await waitFor(async () => { expect(await figures()).toHaveLength(4); });
   expect(heights().every((height) => height === 0)).toBe(true);
+});
+
+it("shows what households own year after year, one chart for each thing", async () => {
+  const about = answers["POST /api/indicators/effects"].metadata as AboutRun;
+  vi.stubGlobal("fetch", vi.fn(async (_address: string, options: RequestInit) => {
+    const asked = JSON.stringify({ ...JSON.parse(options.body as string) as object, run_id: undefined });
+    return Response.json(answers[`POST /api/views ${asked}` as keyof typeof answers]);
+  }));
+  const run = { ...RUN, metadata: about };
+  const { unmount } = show({ runs: [run] });
+  await choose("Look at", "What households own");
+  await question("Does what households own change over the years?");
+  const charts = () => screen.getAllByRole("group").map((chart) => chart.textContent?.match(/^(Electric cars|Homes heated with (gas|oil))/)?.[0]);
+  expect(charts()).toEqual(["Electric cars", "Homes heated with gas", "Homes heated with oil"]);
+  const colours = within(screen.getByRole("list", { name: "What the colours stand for" })).getAllByRole("listitem");
+  expect(colours.map((item) => item.textContent)).toEqual(["With today's law", "With the policies"]);
+  // Out of how many cars or homes, then the share under the law, with the policies, and its range
+  const [first, next, gas] = await figures();
+  expect(first.slice(-5)).toEqual(["32.2 million", "2.81%", "2.81%", "2.81%", "2.93%"]);
+  expect(next).toEqual(["Electric cars, among cars owned", "2027", "10", "29,478,400", "1.1 million", "+4,900", "32.2 million", "3.34%", "3.35%", "3.35%", "3.55%"]);
+  expect(gas.slice(0, 2)).toEqual(["Homes heated with gas", "2026"]);
+  await choose("By", "Tenth of households");
+  await question("What do households own?");
+  await waitFor(async () => { expect(await figures()).toHaveLength(30); });
+  expect(screen.getByText(/the range is only known for all households/)).toBeInTheDocument();
+  await choose("Look at", "Effect in euros"); // the tenths stay: the reader chose them
+  expect(screen.getByLabelText("By")).toHaveValue("decile");
+  unmount();
+
+  show({ runs: [run, { ...run, id: "run-2", label: "Another tax" }] });
+  await choose("Look at", "What households own");
+  await waitFor(async () => { expect(await figures()).toHaveLength(12); });
+  expect(charts()).toHaveLength(3);
+  expect(within(screen.getByRole("list", { name: "What the colours stand for" })).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Tax", "Another tax"]);
 });
 
 it("names the three cases even when all households are in the same one", async () => {

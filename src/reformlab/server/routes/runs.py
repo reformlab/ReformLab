@@ -344,6 +344,11 @@ def _persist_run_outputs(
             store.save_groups(run_id, result.groups)
         except Exception:
             logger.exception("event=groups_save_failed run_id=%s", run_id)
+    if result is not None and result.left_out is not None:
+        try:
+            store.save_left_out(run_id, result.left_out)
+        except Exception:
+            logger.exception("event=left_out_save_failed run_id=%s", run_id)
     if result is not None:
         try:
             store.save_manifest(run_id, result.manifest.with_integrity_hash().to_json())

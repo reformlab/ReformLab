@@ -10,7 +10,7 @@ import { Chart } from "@/components/charts/Chart";
 import { signed } from "@/components/simulation/effects";
 import { ErrorAlert } from "@/components/simulation/ErrorAlert";
 import {
-  type Answer, chartOf, type Choice, columnOf, type Look, LOOKS, looksOf, NOTHING, type RangeOf, requestOf, TENTH, YEAR,
+  type Answer, chartOf, type Choice, columnOf, firstGroupOf, type Look, LOOKS, looksOf, NOTHING, type RangeOf, requestOf, TENTH, YEAR,
 } from "@/components/simulation/views";
 import { Choose, CHOICES } from "@/components/ui/choose";
 import { Safe } from "@/components/ui/safe";
@@ -51,7 +51,7 @@ export function RunViews({ runs, looking: [chosen, setChosen], years, year, rang
     .map(({ name }) => columnOf(name, metadata));
   const firstGroups = [columnOf(TENTH, metadata), ...(years.length > 1 ? [columnOf(YEAR, metadata)] : []), ...columns];
   // Another run may not have the column of the last one
-  const by = firstGroups.some(({ key }) => key === chosen.by) ? chosen.by : TENTH;
+  const by = firstGroups.some(({ key }) => key === chosen.by) ? chosen.by : firstGroupOf(look, years);
   const others = LOOKS[look].by ? firstGroups.filter(({ key }) => key !== by) : columns;
   const then = others.some(({ key }) => key === chosen.then) ? chosen.then : NOTHING;
   const choice: Choice = { look, by, then, year };

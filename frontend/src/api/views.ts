@@ -12,7 +12,7 @@ type Bands = [low: number, high: number, step: number];
 
 /** `by` takes `year`, `decile` and columns of the population: two at most, the second one for the colours. */
 export interface ViewRequest {
-  view: "means" | "spread" | "distribution" | "points" | "aid" | "budget";
+  view: "means" | "spread" | "distribution" | "points" | "aid" | "owned" | "budget";
   by: string[];
   year: number;
   bands?: Bands;
@@ -41,6 +41,8 @@ export interface ViewResponse {
     averages?: boolean;
     /** The column on which the effect depends more than on the tenth, and the lowest and highest means of its groups. */
     depends_more_on?: { column: string; lowest: number; highest: number };
+    /** What households own, such as electric cars: the names of the values of the column `thing`. */
+    things?: Record<string, Written>;
     /** The columns of the State budget that policies pay to households. */
     payments?: Payments;
     /** Those that come from today's law: what the policies replace, and what new choices change in the rest. */

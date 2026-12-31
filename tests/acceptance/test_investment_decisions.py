@@ -105,6 +105,10 @@ def test_what_each_household_owns_is_in_the_results(api: TestClient, keep: str) 
             assert row["share"] == pytest.approx(share[f"policies{tenth}"], rel=1e-9)
             assert row["share_by_law"] == pytest.approx(share[f"current_law{tenth}"], rel=1e-9)
             assert row["share"] == pytest.approx(100 * row["own"] / row["out_of"])
+            if by == "year":  # a tenth has no range
+                ends = (row.pop("share_lowest"), row.pop("share_highest"))
+                assert ends == pytest.approx((share["lowest"], share["highest"]))
+            assert "share_lowest" not in row
 
     file = api.get(f"/api/results/{run_id}/export/csv")
     if keep == "groups":
@@ -119,37 +123,38 @@ def test_what_each_household_owns_is_in_the_results(api: TestClient, keep: str) 
     assert "own_gas_homes" in rows.column_names and "own_gas_homes_out_of" not in rows.column_names
 
 
-def test_the_results_can_have_one_year_in_five(api: TestClient) -> None:
+def test_the_results_can_keep_one_year_in_five(api: TestClient) -> None:
     """Households still choose every year: each figure of these years is that of the whole run."""
     every, some = (
-        _run(api, 150.0, 2026, 2036, decisions=["car", "heating"], step_years=step) for step in (1, 5)
+        _run(api, 150.0, 2026, 2035, decisions=["car", "heating"], step_years=step) for step in (1, 5)
     )
     owned, theirs = _equipment(api, some), _equipment(api, every)
-    assert {year for _, year in owned} == {2026, 2031, 2036}
+    assert {year for _, year in owned} == {2026, 2031, 2035}
     for thing, row in owned.items():
         assert row == pytest.approx(theirs[thing])
     for kind in ("effects", "sensitivity"):
         ours, all_years = (_indicator(api, kind, run_id)["data"] for run_id in (some, every))
-        kept = [i for i, year in enumerate(all_years["year"]) if year in (2026, 2031, 2036)]
+        kept = [i for i, year in enumerate(all_years["year"]) if year in (2026, 2031, 2035)]
         assert len(ours["year"]) == len(kept) > 0
         for name, values in ours.items():
             assert values == [pytest.approx(all_years[name][i]) for i in kept], name
 
+    # What the State received since the first year counts the years left out, once the run is saved too
+    saved = [deps.get_result_store().load_from_disk(run_id) for run_id in (some, every)]
+    budgets = [run.indicators("fiscal").table.to_pylist() for run in saved if run is not None]
+    ours, theirs = (
+        {row["metric"]: row["value"] for row in budget if row["year"] == 2035} for budget in budgets
+    )
+    assert ours == pytest.approx(theirs) and ours["cumulative_revenue"] > 9 * ours["revenue"] > 0
+
     detail = api.get(f"/api/results/{some}").json()
-    assert (detail["start_year"], detail["end_year"], detail["step_years"]) == (2026, 2036, 5)
+    assert (detail["start_year"], detail["end_year"], detail["step_years"]) == (2026, 2035, 5)
     assert detail["row_count"] == 30  # ten average households, over three years
-    said = [deps.get_result_cache().get(run_id).manifest.warnings for run_id in (some, every)]
-    assert ["one year in 5" in str(warnings) for warnings in said] == [True, False]
+    said = [run.manifest.warnings for run in saved if run is not None]
+    assert ["kept every 5 years" in str(warnings) for warnings in said] == [True, False]
 
-
-@pytest.mark.parametrize(
-    ("asked", "where"),
-    [({"step_years": 5}, "end in 2031 or in 2036"), ({"step_years": 3}, "Input should be 1, 2, 5 or 10")],
-)
-def test_a_step_that_no_run_can_take_is_refused(api: TestClient, asked: dict[str, int], where: str) -> None:
-    response = api.post("/api/runs", json=_request(100.0, 2026, 2034) | asked)
-    assert response.status_code == 422, response.text
-    assert where in response.text
+    response = api.post("/api/runs", json=_request(100.0, 2026, 2034, step_years=3))
+    assert response.status_code == 422 and "Input should be 1, 2, 5 or 10" in response.text
 
 
 def test_the_effect_has_its_own_range(api: TestClient) -> None:

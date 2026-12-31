@@ -21,9 +21,12 @@ from typing import TYPE_CHECKING, Any, Literal
 import yaml
 
 from reformlab.interfaces.result import SimulationResult
+from reformlab.orchestrator.runner import years_kept
 from reformlab.text import Refusal, Text, Written, read_written, said
 
 if TYPE_CHECKING:
+    import pyarrow as pa
+
     from reformlab.computation.adapter import ComputationAdapter
     from reformlab.computation.types import PopulationData
     from reformlab.governance.manifest import AssumptionEntry
@@ -49,8 +52,8 @@ class ScenarioConfig:
         policy: Parameters of the policy. They replace those of the template: see ``resolve_policy``.
         start_year: First year simulated.
         end_year: Last year simulated.
-        step_years: Years from one of the results to the next: 5 for one year in five. Households that decide
-            what they buy still choose every year.
+        step_years: The results keep one year in so many, and the last one. Every year is simulated all the
+            same: households that decide do so each year, and totals since the first year are complete.
         population_path: File of the population, CSV or Parquet.
         seed: Seed of random draws.
         population_id: Name of the population, for the manifest.
@@ -71,9 +74,9 @@ class ScenarioConfig:
     step_years: int = 1
 
     @property
-    def years(self) -> range:
+    def years(self) -> tuple[int, ...]:
         """The years of the results."""
-        return range(self.start_year, self.end_year + 1, self.step_years)
+        return years_kept(self.start_year, self.end_year, self.step_years)
 
 
 @dataclass(frozen=True)
@@ -360,7 +363,6 @@ def compare_with_current_law(
 
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.panel import PanelOutput
-    from reformlab.orchestrator.runner import step_between
     from reformlab.templates.current_law import (
         CURRENT_LAW_INCOME,
         comparison_entry,
@@ -382,14 +384,14 @@ def compare_with_current_law(
     years = sorted(result.yearly_states)
     policy = result.manifest.policy
     types = [recorded.get("policy_type", "") for recorded in policy.get("policies", [policy])]
-    laws = laws or law_in_force(types, years)
+    laws = laws or law_in_force(types, range(years[0], years[-1] + 1))
     in_force = tuple(PolicyConfig(law, f"{law.policy_type} in force") for law in laws)
     law = run_policy_set(
         PolicyPortfolio("current-law", in_force),
         adapter or create_adapter(),
         start_year=years[0],
         end_year=years[-1],
-        step_years=step_between(years),
+        step_years=result.manifest.step_years,
         population_path=population_path,
         seed=seed,
         skip_memory_check=True,
@@ -480,11 +482,15 @@ def _simulate(
     initial_state: dict[str, Any] | None = None,
 ) -> SimulationResult:
     """Run the steps for each year, and write the manifest. ``scenario.policy`` is recorded as it is."""
+    import pyarrow as pa
+
     from reformlab import __version__
     from reformlab.computation.result_normalizer import NormalizationError
+    from reformlab.data.weights import WEIGHT_COLUMN
     from reformlab.governance.capture import long_horizon_warning, years_left_out
     from reformlab.governance.hashing import hash_file
     from reformlab.governance.manifest import RunManifest
+    from reformlab.indicators.tables import sums
     from reformlab.interfaces.errors import SimulationError
     from reformlab.orchestrator.panel import PanelOutput, describe_households
     from reformlab.orchestrator.runner import StepError, run_years, step_name
@@ -498,12 +504,26 @@ def _simulate(
         data_hashes["recipe"] = hash_file(path.parent / RECIPE_FILE)
         warnings = list(dict.fromkeys([*warnings, *map(read_written, recipe.get("warnings", []))]))
 
+    households = population.tables.get("default")
+    left_out: list[pa.Table] = []
+
+    def record(state: YearState) -> YearState | None:
+        if state.year in scenario.years:
+            return state
+        table = PanelOutput.from_years({state.year: state}).table
+        if households is not None:
+            known = {"household_id", WEIGHT_COLUMN} & {*households.column_names}
+            table, _ = describe_households(table, households.select(sorted(known)))
+        left_out.append(sums(table))
+        return None
+
     try:
         states = run_years(
-            scenario.years,
+            range(scenario.start_year, scenario.end_year + 1),
             steps,
             seed=scenario.seed,
             initial_data=initial_state,
+            record=record,
         )
         panel = PanelOutput.from_years(states).table
     except StepError as exc:
@@ -512,7 +532,7 @@ def _simulate(
         raise SimulationError(exc.what, exc.why, exc.fix) from exc
 
     renamed: list[Text] = []
-    if (households := population.tables.get("default")) is not None:
+    if households is not None:
         panel, renamed = describe_households(panel, households)
 
     manifest = RunManifest(
@@ -526,10 +546,11 @@ def _simulate(
         warnings=[
             *warnings,
             *long_horizon_warning(scenario.end_year - scenario.start_year + 1),
-            *years_left_out(scenario.step_years),
+            *years_left_out(scenario.step_years if left_out else 1),
             *renamed,
         ],
         step_pipeline=[step_name(step) for step in steps],
+        step_years=scenario.step_years,
         data_hashes=data_hashes,
         population_id=scenario.population_id or "",
         population_source=scenario.population_source or "",
@@ -540,6 +561,7 @@ def _simulate(
         yearly_states=states,
         panel_output=PanelOutput(panel),
         manifest=manifest,
+        left_out=pa.concat_tables(left_out, promote_options="permissive") if left_out else None,
     )
 
 
@@ -647,9 +669,8 @@ def _check_before_run(scenario: ScenarioConfig, skip_memory_check: bool) -> list
             refuse(
                 f"scenario.{name}", "year in range [1900, 2200]", year, "Provide a year between 1900 and 2200"
             )
-    if (step := scenario.step_years) < 1 or (start <= end and (end - start) % step):
-        fix = f"Set end_year to {start} plus a whole number of times step_years"
-        refuse("scenario.step_years", "a step of 1 year or more that reaches end_year", step, fix)
+    if (step := scenario.step_years) < 1:
+        refuse("scenario.step_years", ">= 1", step, "Set step_years to 1 to keep every year")
     if path is not None and not path.exists():
         refuse("scenario.population_path", "existing file", str(path), f"Ensure the file exists at {path}")
     if issues:

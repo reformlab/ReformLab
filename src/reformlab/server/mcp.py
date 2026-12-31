@@ -42,6 +42,7 @@ from reformlab.investment import (
     reader,
     values_of,
 )
+from reformlab.orchestrator.runner import years_kept
 from reformlab.server.dependencies import (
     get_population_library,
     get_result_cache,
@@ -264,8 +265,8 @@ async def simulate(
     step_years: Annotated[
         Literal[1, 2, 5, 10],
         Field(
-            description="Give the results of one year in so many, up to `end_year`: lighter over many years. "
-            "Households that decide still choose every year, so the results of these years do not change"
+            description="Keep the results of one year in so many, and of the last one: lighter over many "
+            "years. Households decide every year all the same, so the results of these years do not change"
         ),
     ] = 1,
     vary: Annotated[
@@ -337,7 +338,8 @@ async def simulate(
     names = [policy.name or policy.policy for policy in policies]
     parameters = [(name, policy.parameters) for name, policy in zip(names, policies, strict=True)]
     combinations = _combinations(parameters, vary)
-    rows = int(found.recipe["output"]["rows"]) * len(every_year[::step_years]) * len(combinations)
+    years = years_kept(start_year, last, step_years)
+    rows = int(found.recipe["output"]["rows"]) * len(years) * len(combinations)
     asked = [
         (
             tried,

@@ -10,15 +10,15 @@ TESTED_MAX_HORIZON_YEARS = 20
 
 
 def years_left_out(step: int) -> list[Text]:
-    """Say that the results have one year in so many; nothing when they have them all."""
+    """Say that the results keep one year in so many; nothing when they keep them all."""
     if step == 1:
         return []
     return [
         Text(
-            f"The results have one year in {step}. Between two of them, households that decide what they buy "
-            "still choose every year, with the prices and the policies of that year.",
-            f"Les résultats ont une année sur {step}. Entre deux d'entre elles, les ménages qui décident de "
-            "leurs achats choisissent quand même chaque année, avec les prix et les politiques de l'année.",
+            f"Households decide every year; the results are kept every {step} years, and for the last year. "
+            "Totals since the first year count every year.",
+            f"Les ménages décident chaque année ; les résultats sont gardés tous les {step} ans, et pour la "
+            "dernière année. Les totaux depuis la première année comptent toutes les années.",
         )
     ]
 

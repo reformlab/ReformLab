@@ -362,6 +362,9 @@ export const en = {
     years: "Years to simulate",
     firstYear: "First year",
     lastYear: "Last year",
+    keep: "Keep the results",
+    every: (step: number) => (step === 1 ? "every year" : `every ${step} years`),
+    keptFor: (years: string) => `Households decide every year; the results are kept for ${years}.`,
     onlyYear: (year: number) => `${year} only: the population has the incomes of that year.`,
     comparedWith: "Effects compared with",
     todaysLaw: (laws: string) => `Today's law${laws && `: ${laws}`}`,
@@ -827,6 +830,7 @@ export const en = {
       distribution: "Number by amount",
       points: "One point per row",
       aid: "Who receives the aid?",
+      owned: "What households own",
       budget: "State budget",
     },
     questions: {
@@ -838,6 +842,7 @@ export const en = {
       points: (_byYear: boolean, sorted: TenthsBy): string =>
         `With the same ${{ standard_of_living: "standard of living", income: "income", income_per_part: "income per part" }[sorted]}, is the effect the same?`,
       aid: (byYear: boolean): string => (byYear ? "Does the aid paid change over the years?" : "Who receives the aid?"),
+      owned: (byYear: boolean): string => (byYear ? "Does what households own change over the years?" : "What do households own?"),
       budget: () => "What does the State receive, and what does it gain or lose?",
     },
 
@@ -883,13 +888,20 @@ export const en = {
     households: "Number of households",
     paidBy: "Paid by",
     aidNote: (payers: string, law: boolean) => `Aid paid by ${payers}${law ? ": with today's law (pale) and with the policies" : ""}.`,
-    aidByLaw: "With today's law",
-    aidWithPolicies: "With the policies",
+    withLaw: "With today's law",
+    withPolicies: "With the policies",
     aided: "Households that receive it",
     aidedMore: "Change in this number",
     meanAid: "Mean aid of those who receive it",
     aidChange: "Change",
     aidShare: "Part of the aid of the year",
+    thing: "What they own",
+    ownedNote: (law: boolean) =>
+      `What households own on 1 January, in % of all their cars, or of all homes${law ? ": with today's law (pale) and with the policies" : ", with the policies"}. ` +
+      "What is bought in a year counts from the next one.",
+    owned: "How many, with the policies",
+    ownedMore: "Change in this number",
+    outOf: "Out of",
     ofAll: "Share of households",
     losing: "Households whose income falls",
     many: (count: string) => `${count} households`,

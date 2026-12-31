@@ -9,7 +9,7 @@ import {
   COLORS, type Column, GAIN, type Line, linesOf, LOSS, type Measure, type Parts, partsOf, SAME, type Value,
 } from "@/components/charts/table";
 import { type Range, type RangeColumn, signed, signedCount, signedShare, signedTotal, together as aboutAll, wordsOf } from "@/components/simulation/effects";
-import { say, t, textsOf } from "@/language";
+import { say, t, textsOf, type Written } from "@/language";
 import { formatCount, formatCurrency, formatMark, formatNumber, formatPercent, formatTotal } from "@/utils/formatters";
 import { listText, onlyAids, underText } from "@/utils/policies";
 import { labelOf } from "@/utils/population";
@@ -30,18 +30,24 @@ export const LOOKS = {
   distribution: { view: "distribution", by: false, then: true },
   points: { view: "points", by: false, then: true },
   aid: { view: "aid", by: true, then: false },
+  owned: { view: "owned", by: true, then: false },
   budget: { view: "budget", by: false, then: false },
 } as const satisfies Record<string, { view: ViewRequest["view"]; by: boolean; then: boolean }>;
 export type Look = keyof typeof LOOKS;
 
 /** What these runs can show. With aids alone, the effect on incomes is zero for all. */
 export function looksOf(runs: AboutRun[]): Look[] {
-  const looks = Object.keys(LOOKS) as Look[];
-  const aids = runs.every((run) => Object.keys(run.aid_paid_by).length > 0);
-  return onlyAids(runs) ? looks.filter((look) => look === "budget" || (look === "aid" && aids)) : looks.filter((look) => look !== "aid" || aids);
+  const some: Partial<Record<Look, boolean>> = {
+    aid: runs.every((run) => Object.keys(run.aid_paid_by).length > 0),
+    owned: runs.every((run) => run.investment_decisions),
+  };
+  return (Object.keys(LOOKS) as Look[]).filter((look) => some[look] ?? (look === "budget" || !onlyAids(runs)));
 }
 
-/** What is looked at, by which groups and in which year. `then` can be `NOTHING`. */
+/** What households own is first read year after year, the rest by tenth. */
+export const firstGroupOf = (look: Look, years: number[]): string => (look === "owned" && years.length > 1 ? YEAR : TENTH);
+
+/** What is looked at, by which groups and in which year. `then` can be `NOTHING`, and `by` until the reader chooses. */
 export interface Choice {
   look: Look;
   by: string;
@@ -49,7 +55,7 @@ export interface Choice {
   year: number;
 }
 
-export const FIRST_CHOICE: Omit<Choice, "year"> = { look: "effect", by: TENTH, then: NOTHING };
+export const FIRST_CHOICE: Omit<Choice, "year"> = { look: "effect", by: NOTHING, then: NOTHING };
 
 /** The groups that this choice reads. */
 export function groupsOf({ look, by, then }: Choice): string[] {
@@ -117,7 +123,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
       const range = ranged ? rangeOf(id, column, (line[YEAR] as number | undefined) ?? year) : null;
       if (!range) return {};
       const [low, high] = below ? [0 - range[1], 0 - range[0]] : range;
-      return { [`${name}_low`]: low, [`${name}_high`]: high };
+      return { [`${name}_lowest`]: low, [`${name}_highest`]: high };
     };
     return {
       ...(several ? { run: named[i] } : {}),
@@ -132,10 +138,13 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
   }));
   // The first and the last bands of amounts, where nobody is in any run, say nothing
   const used = all.filter((line) => (line.share as number) > 0).map((line) => line.band as number);
-  const lines = look === "distribution" ? all.filter(({ band }) => (band as number) >= Math.min(...used) && (band as number) <= Math.max(...used)) : all;
+  // Each thing that households own has its own chart, and its lines follow each other in the table
+  const names = Object.assign({}, ...answers.map(({ view }) => view.metadata.things)) as Record<string, Written>;
+  const lines = look === "distribution" ? all.filter(({ band }) => (band as number) >= Math.min(...used) && (band as number) <= Math.max(...used))
+    : look === "owned" ? Object.keys(names).flatMap((thing) => all.filter((line) => line.thing === thing)) : all;
   const range = (name: string, write: Column["text"]): Pick<Measure, "range"> =>
-    (lines.some((line) => line[`${name}_low`] !== undefined)
-      ? { range: [{ key: `${name}_low`, name: words.lowest, text: write }, { key: `${name}_high`, name: words.highest, text: write }] }
+    (lines.some((line) => line[`${name}_lowest`] !== undefined)
+      ? { range: [{ key: `${name}_lowest`, name: words.lowest, text: write }, { key: `${name}_highest`, name: words.highest, text: write }] }
       : {});
 
   // An aid is told apart by who pays it, when several do
@@ -145,6 +154,7 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
   const colours = second === undefined ? payers : partsOf(columnOf(second, metadata), lines, known);
   const runs: Parts | undefined = several ? partsOf({ key: "run", name: words.run, text }, lines) : undefined;
   const together = runs !== undefined && colours === undefined && LOOKS[look].by;
+  const things = look === "owned" ? partsOf({ key: "thing", name: t.views.thing, text: (thing) => say(names[thing as string]) }, lines) : undefined;
   const parts = together ? runs : colours;
 
   const rows: Column = { key: "rows", name: words.rows, text: number(formatNumber) };
@@ -213,8 +223,8 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
     }),
     aid: () => {
       const count = number(formatCount);
-      const aid: Measure = { key: "aid", name: t.views.aidWithPolicies, text: number(formatTotal), color: COLORS[3] };
-      const byLaw: Measure = { key: "aid_by_law", name: t.views.aidByLaw, text: number(formatTotal), color: COLORS[3], pale: true };
+      const aid: Measure = { key: "aid", name: t.views.withPolicies, text: number(formatTotal), color: COLORS[3] };
+      const byLaw: Measure = { key: "aid_by_law", name: t.views.withLaw, text: number(formatTotal), color: COLORS[3], pale: true };
       // Side by side, runs share the law: their colours are for the policies of each
       const law = !together && lines.some((line) => line.aid_by_law !== 0);
       return {
@@ -226,6 +236,22 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
           { key: "aided_change", name: t.views.aidedMore, text: number(signedCount) },
           { key: "mean_aid", name: t.views.meanAid, text: number(formatCurrency) },
           ...(by === YEAR ? [] : [{ key: "share", name: t.views.aidShare, text: share }]),
+        ],
+      };
+    },
+    owned: () => {
+      const percent = number((value) => formatPercent(value / 100, { decimals: 2 }));
+      const own: Measure = { key: "share", name: t.views.withPolicies, text: percent, color: COLORS[0], ...range("share", percent) };
+      const byLaw: Measure = { key: "share_by_law", name: t.views.withLaw, text: percent, color: COLORS[0], pale: true };
+      const count = number(formatCount);
+      return {
+        note: t.views.ownedNote(!together),
+        drawing: { form: "bars", by: across!, parts, values: together ? [own] : [byLaw, own] },
+        more: [
+          rows, households, ...(together ? [byLaw] : []),
+          { key: "own", name: t.views.owned, text: count },
+          { key: "own_change", name: t.views.ownedMore, text: number(signedCount) },
+          { key: "out_of", name: t.views.outOf, text: count },
         ],
       };
     },
@@ -263,7 +289,8 @@ export function chartOf(choice: Choice, answers: Answer[], rangeOf: RangeOf): Om
     note: [note, whom(choice, lines, metadata, across, colours), ...(lined ? [words.blackLine] : []), ...remarks(answers, lines, look, colours), ...(look === "effect" && !ranged && rangeOf(answers[0].id, "mean_effect_d0", year) ? [words.noGroupRange] : [])].filter(Boolean).join(" "),
     lines,
     ...drawing,
-    panels: together ? undefined : runs,
+    panels: things ?? (together ? undefined : runs),
+    ownScales: things !== undefined,
     file: [look, ...groups, ...(by === YEAR || look === "budget" ? [] : [String(year)])].join("-"),
   };
 }
@@ -318,7 +345,7 @@ function whom(choice: Choice, lines: Line[], metadata: ViewResponse["metadata"],
 function remarks(answers: Answer[], lines: Line[], look: Look, colours: Parts | undefined): string[] {
   const { put_together: merged, shown, rows, drawn, outside, no_range, averages, few_rows: few = 0, unit } = answers[0].view.metadata;
   const alone = lines.length > 0 && lines.every((line) => line.rows === 1);
-  const groups = lines.filter((line) => line.paid_by === lines[0].paid_by);
+  const groups = lines.filter((line) => line.paid_by === lines[0].paid_by && line.thing === lines[0].thing);
   const small = averages ? 0 : groups.filter((line) => (line.rows as number) < few).length;
   return [
     ...(no_range ? [say(no_range)] : []),

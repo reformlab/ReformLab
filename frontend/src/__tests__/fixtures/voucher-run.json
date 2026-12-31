@@ -33,6 +33,7 @@
   ],
   "start_year": 2026,
   "end_year": 2026,
+  "step_years": 1,
   "population_id": "fr-types-2019",
   "compare_with": "current_law",
   "decisions": [],

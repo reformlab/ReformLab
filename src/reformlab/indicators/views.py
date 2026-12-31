@@ -108,6 +108,11 @@ def view_of(
         draw = partial(_budget, asked=asked)
     by = tuple(by) or ((YEAR,) if name in _BY_YEAR else ())
     _check_groups(result, name, by, most_groups)
+    if name == "owned" and by == (YEAR,):
+        from reformlab.investment import recorded_investment  # it reads the groups of this package
+
+        recorded = recorded_investment(result.manifest.assumptions)
+        draw = partial(_owned, of_all=recorded["equipment"] if recorded else None)
     whole = _table_of(result)
     if YEAR in by or name == "budget":
         year = None
@@ -384,11 +389,12 @@ def _aid(groups: pa.Table, by: Sequence[str]) -> View:
     return View(pa.concat_tables(lines), {"few_rows": FEW_ROWS, "no_range": no_range})
 
 
-def _owned(groups: pa.Table, by: Sequence[str]) -> View:
+def _owned(groups: pa.Table, by: Sequence[str], of_all: Mapping[str, Any] | None = None) -> View:
     """Say how many of each thing the households of each group own on 1 January, out of how many.
 
     With the policies, under today's law, and the change. Shares are in %, their change in points. A car is
-    counted among cars, a heat pump among homes: see ``own_columns``.
+    counted among cars, a heat pump among homes: see ``own_columns``. ``of_all`` is what the manifest says of
+    all households, year by year: only they have a range.
     """
     table = put_together(groups, *by)
     lines = []
@@ -407,6 +413,10 @@ def _owned(groups: pa.Table, by: Sequence[str]) -> View:
             "share_by_law": _over(100 * by_law, all_),
             "share_change": _over(100 * (own - by_law), all_),
         }
+        if of_all:
+            years = [of_all[str(year)][thing] for year in table[YEAR].to_pylist()]
+            for end in ("lowest", "highest"):
+                figures[f"share_{end}"] = [100 * one[end] for one in years]
         lines.append(_table(table.select([*by, "rows"]), figures))
     if not lines:
         raise ValueError(
@@ -419,7 +429,7 @@ def _owned(groups: pa.Table, by: Sequence[str]) -> View:
         "These are central values: the range is only known for all households.",
         "Ce sont des valeurs centrales : la fourchette n'est connue que pour l'ensemble des ménages.",
     )
-    return View(pa.concat_tables(lines), {"few_rows": FEW_ROWS, "no_range": no_range})
+    return View(pa.concat_tables(lines), {"few_rows": FEW_ROWS} | ({} if of_all else {"no_range": no_range}))
 
 
 def _over(amounts: np.ndarray, counts: np.ndarray) -> pa.Array:

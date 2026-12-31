@@ -161,6 +161,10 @@ export function policiesRequest(policies: Policy[]): PortfolioPolicyRequest[] {
 export const yearsOf = ({ startYear, endYear }: Years): number[] =>
   Array.from({ length: Math.max(0, endYear - startYear + 1) }, (_, i) => startYear + i);
 
+/** The years that the results keep: one in so many from the first one, and always the last one. */
+export const yearsKept = ({ stepYears = 1, ...years }: RunSettings): number[] =>
+  yearsOf(years).filter((year, i) => i % stepYears === 0 || year === years.endYear);
+
 /** The years simulated for which a policy gives no rate: the server refuses such a run. */
 export const missingRates = (policy: Policy, years: Years): number[] =>
   yearsOf(years).filter((year) => policy.rate_schedule[year] === undefined);

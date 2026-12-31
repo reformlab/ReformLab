@@ -108,6 +108,16 @@ Each household is split between its possible situations (`situations.py`): nobod
 
 Memory does not grow with the variants, and little with the years. The model gives one year at a time and forgets it, decisions that cannot change each other are followed one after the other, and of each variant only sums by group are kept: the effects, the choices and what households own. They are computed in one pass and saved with the run (`range.json`, `choices.parquet`), for every column that can group the results: a page of results never follows households again. A run that keeps every household also has, for each one and each year, what it can expect to own on 1 January, with the policies and under the law (`own_…`, see `orchestrator/panel.py`). `governance/memory.py` counts this pass before a run.
 
+A run can keep one year in 2, 5 or 10 (`step_years`), and always the last one. Every year is simulated all the same, for each decision and each policy, then the years between are reduced to one row of sums (`left_out`), which only totals since the first year read. Households could have chosen once in five years instead, with a rate of 1 - (1 - rate)^5: it was tried from 2026 to 2046 with a tax of 100 EUR and an aid of 3,000 EUR from the State for electric cars, on 2,500 rows of `fr-types-2019` and, for homes on gas, with the tax alone on the ten households of `fr-deciles-2017`. It gives other results.
+
+| In 2046, with the policies | Every year | Once in 2 years | In 5 years | In 10 years |
+|---|---|---|---|---|
+| Electric cars, % of cars | 23.89 | 21.99 | 17.52 | 12.86 |
+| Effect of the policies on them, points | +1.70 | +1.57 | +1.23 | +0.86 |
+| Homes on gas, % | 22.86 | 22.87 | 22.89 | 22.91 |
+
+Homes barely move, but almost half of the electric cars are missing with one choice in ten years: many cars are replaced within ten years, and the share that is electric rises each year (we did not check how much each of the two explains). A trial on solar panels gave a small fraction of the installations, because "nothing" then counted as the choice of the whole step. Keeping fewer results has none of these gaps.
+
 Two kinds of policy change what is chosen: a carbon tax, through the price of energy, and a `purchase_aid`, which gives new values to a `cost` or to a `barrier` of one decision: an aid, a price, better informed households. The route of runs takes the aids out of the set and gives them to `InvestmentRun`; the other policies are computed on the table of households, with the energy that these then burn. Without a carbon tax among them, the one in force stays on both sides. A decision is off unless the user turns it on or an aid changes it.
 
 On screen, an aid is a card of step 1 and a decision a line of step 3. Both use the same table, one block by option, which `POST /api/runs/options` fills with today's amounts. `DecisionEditor.tsx` writes the JSON object itself, and `POST /api/decisions` reads it at each change: the screen has no rule of its own, and shows each refusal beside its field. It leaves out the energy used after each option, several markets and barriers: a copy keeps them, a file can hold them.

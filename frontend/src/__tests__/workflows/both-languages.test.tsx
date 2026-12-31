@@ -147,12 +147,12 @@ const PAGES: Record<string, () => Promise<unknown>> = {
     await screen.findByText(en.equipment.leftOut);
     await screen.findByText(en.details.started);
   },
-  ...Object.fromEntries((["effect", "winners", "share", "spread", "distribution", "points", "budget"] as const).map((look) => [
+  ...Object.fromEntries((["effect", "winners", "share", "spread", "distribution", "points", "owned", "budget"] as const).map((look) => [
     `the view "${en.views.looks[look]}" of a run`,
     async () => {
       await openApp("#results/run-1");
       await userEvent.selectOptions(await screen.findByLabelText(en.views.look), en.views.looks[look]);
-      await screen.findByRole("heading", { name: en.views.questions[look](false, TENTHS_BY) });
+      await screen.findByRole("heading", { name: en.views.questions[look](look === "owned", TENTHS_BY) });
       await click(en.charts.figures);
     },
   ])),
