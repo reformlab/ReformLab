@@ -56,18 +56,21 @@ Table = tuple[str, list[str], Rows]  # its name, its columns and its lines
 
 
 def check_files(folder: Path, sources: Mapping[str, Source]) -> None:
-    """Stop if a file is not there, or is not the one that this script was written for."""
+    """Stop if files are not there, or are not those that this script was written for. Name them all."""
+    wrong = []
     for name, letter in FILES.items():
         source, path = sources[letter], folder / name
         if not path.is_file():
-            sys.exit(
-                f"{folder} has no {name}. It is {source.title}. Take it from {source.url} ({source.file})"
+            wrong.append(
+                f"{name} is missing. It is {source.title}. Take it from {source.url} ({source.file})"
             )
-        if hash_file(path) != source.sha256:
-            sys.exit(
-                f"{path} is not the file read on {source.downloaded}: the publisher may have replaced it. "
+        elif hash_file(path) != source.sha256:
+            wrong.append(
+                f"{name} is not the file read on {source.downloaded}: the publisher may have replaced it. "
                 f"Compare them, then write its SHA-256 in the description, source {letter}"
             )
+    if wrong:
+        sys.exit("\n- ".join([f"The files in {folder} are not enough:", *wrong]))
 
 
 def write_inputs(files: Path, inputs: Path) -> None:
@@ -124,6 +127,10 @@ def census_homes(path: Path) -> pa.Table:
     for name, code in (("department", "DEPT"), ("region", "REGION")):
         column = pq.read_table(path, columns=[code])[code].cast(pa.string())
         columns[name] = pc.dictionary_encode(column.take(pa.array(homes.row)).combine_chunks())
+    # Only the municipalities that INSEE divides into districts, called IRIS, have more than Zs here
+    in_town = pc.invert(pc.starts_with(pq.read_table(path, columns=["IRIS"])["IRIS"], "Z"))
+    in_town = in_town.combine_chunks().to_numpy(zero_copy_only=False)[homes.row]
+    columns["municipality"] = _in_words(np.array(["village", "town"]), in_town)
     of_homes = homes.columns
     columns["family"] = _in_words(np.array(FAMILIES), of_homes["family"])
     columns["tenure"] = _in_words(np.array(TENURES), of_homes["tenure"])
@@ -155,7 +162,7 @@ def donors(path: Path) -> pa.Table:
     counts as part petrol, part diesel, like the others.
     """
     with zipfile.ZipFile(path) as archive:
-        of_homes = "ident_men pond_menC decile_rev_uc NPERS DEP_RES AGEPR"
+        of_homes = "ident_men pond_menC decile_rev_uc NPERS DEP_RES AGEPR DENSITECOM_RES"
         of_cars = "IDENT_MEN pond_veh energie_agrege energie_fin KVROUL KVKM1ANV KVCONS ANNEE_acq"
         homes = _read(archive, "tcm_men_public_V3.csv", ",", of_homes.split())
         cars = _read(archive, "q_voitvul_public_V3.csv", ";", of_cars.split())
@@ -191,6 +198,8 @@ def donors(path: Path) -> pa.Table:
             "weight": _numbers(homes["pond_menC"])[with_car],
             "cars": np.minimum(np.bincount(owner)[with_car], 3),
             "income_decile": _numbers(homes["decile_rev_uc"])[with_car].astype(np.int64),
+            # 1 is dense and 2 intermediate: see the assumption 'towns'
+            "municipality": np.where(_text(homes["DENSITECOM_RES"])[with_car] < "3", "town", "village"),
             "age_of_driver": np.select([age >= 65, age >= 40], ["65 or more", "40 to 64"], "under 40"),
             "size": np.minimum(_numbers(homes["NPERS"])[with_car], 5).astype(np.int64),
             "paris_region": np.where(np.isin(_text(homes["DEP_RES"])[with_car], PARIS_REGION), "yes", "no"),
@@ -393,7 +402,7 @@ AGES_OF_WEALTH = {
     "Moins de 30 ans": "under 30", "30 à 39 ans": "30 to 39", "40 à 49 ans": "40 to 49",
     "50 à 59 ans": "50 to 59", "60 à 69 ans": "60 to 69", "70 ans ou plus": "70 or more",
 }  # fmt: skip
-_OF_WEALTH = {
+OF_WEALTH = {
     "occupation": ("Tableau complémentaire 1", {
         "Agriculteur": "farmer", "Artisan, commerçant, chef d'entreprise": "shopkeeper or craftsman",
         "Cadre": "manager", "Profession intermédiaire": "intermediate", "Employé": "employee",
@@ -408,10 +417,14 @@ _OF_WEALTH = {
 
 
 def wealth(path: Path) -> Iterator[Table]:
-    """Give the gross wealth of households at the start of 2021: for all, and by group."""
+    """Give the gross wealth of households at the start of 2021: for all, and by group.
+
+    The census puts doctors, lawyers and other professionals with managers. The source gives them apart, and
+    they are left out: see the assumption 'wealth_of_professionals'.
+    """
     limits = [float(line[1]) for line in sheet(path, "Figure 1")[3:14]]  # nine deciles, then 95 and 99 %
     yield "wealth_all", list(_LIMITS), _between(limits, [0.1] * 9 + [0.05, 0.04, 0.01])
-    for key, (name, groups) in _OF_WEALTH.items():
+    for key, (name, groups) in OF_WEALTH.items():
         named = {str(line[0]): line for line in sheet(path, name) if line}
         yield (
             f"wealth_{key}",

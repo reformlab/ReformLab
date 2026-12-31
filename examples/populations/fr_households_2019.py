@@ -12,8 +12,11 @@ The choice of a heating system, in ``fr-households-2019/decisions``, goes with i
 
 Run: ``uv run python examples/populations/fr_households_2019.py FOLDER FILES``
 
-FILES is a folder where you put the public files. Nothing is downloaded: the script says which one is missing,
-and the page to take it from. It needs about 4 GB of memory and 20 minutes.
+FILES is a folder where you put the public files. Nothing is downloaded: the script says which ones are
+missing, and the pages to take them from. It needs about 4 GB of memory and 20 minutes.
+
+``check_sources.py`` says each week if a file changed. It cannot read those of www.insee.fr and
+static.data.gouv.fr, which refuse automated readers: open their pages from time to time.
 """
 
 from __future__ import annotations
@@ -31,8 +34,13 @@ from fr_households_tables import check_files, write_inputs
 from reformlab.population.pipeline import build, read_description
 
 DESCRIPTION = Path(__file__).with_name("fr-households-2019") / "description.yaml"
-# No table gives them with the tax income, so they say little about who is entitled to the voucher
-SAYS_LITTLE = (*types.SAYS_LITTLE, "occupation", "built", "energy_label", "main_car_energy")
+SAYS_LITTLE = {
+    # No table gives them with the tax income, which decides who is entitled to the voucher
+    "energy_voucher": (*types.SAYS_LITTLE["energy_voucher"],
+                       "occupation", "built", "energy_label", "main_car_energy", "parking", "municipality"),
+    # The energy burnt was given without them: no insulation, no climate, no distance to work
+    "carbon_tax": ("energy_label", "built", "occupation", "department", "region"),
+}  # fmt: skip
 
 
 def complete_description() -> dict[str, Any]:

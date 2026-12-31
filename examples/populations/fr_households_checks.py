@@ -30,6 +30,7 @@ from fr_households_tables import (
     INCOMES,
     LABELS,
     OCCUPATIONS,
+    OF_WEALTH,
     WEALTH,
     budget,
     lines,
@@ -52,6 +53,23 @@ _NO_OCCUPATION = Text(
     "donc ici le revenu des ménages semblables par l'âge, la famille, le statut d'occupation et la taille, "
     "et dépense comme eux.",
 )
+_THREE_LIMITS = Text(
+    "Known error, not corrected. The source gives three limits by group: the first decile, the median and "
+    "the last decile. Above the median, and above all after the last decile, the curve that goes through "
+    "them gives too much to the under 30s, employees and workers, and too little to farmers, craftsmen and "
+    "shopkeepers.",
+    "Erreur connue, non corrigée. La source donne trois limites par groupe : le premier décile, la médiane "
+    "et le dernier décile. Au-dessus de la médiane, et surtout après le dernier décile, la courbe qui passe "
+    "par elles donne trop aux moins de 30 ans, aux employés et aux ouvriers, et trop peu aux agriculteurs, "
+    "artisans et commerçants.",
+)
+_ONLY_BY_REGION = Text(
+    "Known error, not corrected. The label of a home comes from its region, kind, surface, period, heating, "
+    "tenure and income. What makes a department different from the others of its region is not known here.",
+    "Erreur connue, non corrigée. L'étiquette d'un logement vient de sa région, de son type, de sa surface, "
+    "de sa période, de son chauffage, de son occupant et du revenu. Ce qui distingue un département des "
+    "autres de sa région n'est pas connu ici.",
+)
 # What is known of the gap of a check that fails, by its English name
 EXPLANATIONS = {
     ENERGY_AT_HOME: known_gaps()[ENERGY_AT_HOME],
@@ -63,14 +81,10 @@ EXPLANATIONS = {
         "presque autant dans tous les dixièmes, sauf le premier. L'hypothèse sur le lien entre revenu et "
         "chauffage place le fioul juste avant le gaz, donc en donne trop aux plus aisés.",
     ),
-    "Mean wealth, under 30": Text(
-        "Known error, not corrected. The source gives three limits by age: the first decile, the median and"
-        " the last decile. The curve that goes through them rises too high above the last one for the "
-        "youngest.",
-        "Erreur connue, non corrigée. La source donne trois limites par âge : le premier décile, la médiane"
-        " et le dernier décile. La courbe qui passe par elles monte trop haut au-delà du dernier pour les "
-        "plus jeunes.",
-    ),
+    **{
+        f"Mean wealth, {group}": _THREE_LIMITS
+        for group in ("under 30", "farmers", "shopkeepers and craftsmen", "employees", "workers")
+    },
     **{
         f"Mean spending, {group}": _NO_OCCUPATION for group in ("farmers", "managers", "employees", "workers")
     },
@@ -128,12 +142,14 @@ def checks_of(table: pa.Table, files: Path) -> list[Check]:
         *_voucher_of_the_types(table),
         *_energy_and_cars(homes, files),
         *_labels(homes, files),
+        *(departments := _worst_departments(homes, files)),
         *_wealth(homes, files),
         *_spending(homes, files),
         *_rents(homes, files),
         *_low_incomes(homes, files),
     ]
-    return explained(figures, EXPLANATIONS, _NOT_EXPLAINED)
+    by_department = {figure.name.en: _ONLY_BY_REGION for figure in departments}
+    return explained(figures, {**EXPLANATIONS, **by_department}, _NOT_EXPLAINED)
 
 
 class Households:
@@ -255,23 +271,61 @@ def _labels(homes: Households, files: Path) -> list[Compared]:
     return figures
 
 
-def _wealth(homes: Households, files: Path) -> list[Compared]:
-    """Compare the mean wealth by age. The deciles by age are given, and not these means."""
-    means = {str(line[0]): float(line[1]) for line in sheet(files / WEALTH, "Figure 2a")[3:] if len(line) > 4}
-    wealth, ages = homes["wealth"], homes.ages(AGES_OF_WEALTH.values(), 30)
-    source = Text.same("W, figure 2a, 2021")
-    figures = [
-        Compared(
-            Text(f"Mean wealth, {ours}", f"Patrimoine moyen, {theirs.lower()}"),
-            *(round(homes.mean(wealth, ages == ours)), means[theirs], Text("EUR", "€"), source, 0.15),
+def _worst_departments(homes: Households, files: Path) -> list[Compared]:
+    """Compare the homes labelled F or G in the five departments that are furthest from the source.
+
+    The total by department hides them. They were added after the first build, with the tolerance by type.
+    """
+    leaking, figures = np.isin(homes["energy_label"], ["F", "G"]), []
+    for line in sheet(files / LABELS, "PassoiresDepartement"):
+        if not line or str(line[0])[2:5] != " - ":
+            continue
+        code, name = str(line[0]).split(" - ")[:2]
+        figures.append(
+            Compared(
+                Text(
+                    f"Homes labelled F or G, {name}, one of the five departments furthest from the source",
+                    f"Logements classés F ou G, {name}, un des cinq départements les plus loin de la source",
+                ),
+                round(100 * homes.mean(leaking, homes["department"] == code), 1),
+                round(100 * float(line[2]), 1),
+                Text("% of these homes", "% de ces logements"),
+                Text("T, by department", "T, par département"),
+                0.10,
+            )
         )
-        for theirs, ours in AGES_OF_WEALTH.items()
-    ]
-    everyone = Text("Mean wealth of all households", "Patrimoine moyen de tous les ménages")
-    return [
-        *figures,
-        Compared(everyone, round(homes.mean(wealth)), means["Ensemble"], Text("EUR", "€"), source, 0.15),
-    ]
+    return sorted(figures, key=lambda one: -abs(one.obtained - one.published))[:5]
+
+
+def _wealth(homes: Households, files: Path) -> list[Compared]:
+    """Compare the mean wealth by group. The deciles of each group are given, and not these means.
+
+    Those by occupation and by quarter of income were added after the first build, with the same tolerance.
+    """
+    wealth, income = homes["wealth"], homes["income"]
+    ages = {ours: Text(ours, theirs.lower()) for theirs, ours in AGES_OF_WEALTH.items()}
+    quarters = {n: Text(f"quarter {n} of income", f"quart {n} du revenu") for n in range(1, 5)}
+    groups_of = {
+        "age_of_wealth": (homes.ages(AGES_OF_WEALTH.values(), 30), ages),
+        "occupation": (homes["occupation"], _WORDS),
+        "income_quarter": (np.searchsorted(np.sort(income), income) * 4 // len(income) + 1, quarters),
+    }
+    unit, figures = Text("EUR", "€"), []
+    for key, (name, groups) in OF_WEALTH.items():
+        means = {str(line[0]): line[1] for line in sheet(files / WEALTH, name)[3:] if len(line) > 4}
+        of_home, words = groups_of[key]
+        who = {words[ours]: (of_home == ours, theirs) for theirs, ours in groups.items()}
+        if key == "age_of_wealth":
+            who[Text("all households", "tous les ménages")] = (np.ones(len(wealth), dtype=bool), "Ensemble")
+        figures += [
+            Compared(
+                Text(f"Mean wealth, {group.en}", f"Patrimoine moyen, {group.fr}"),
+                *(round(homes.mean(wealth, some)), float(means[theirs]), unit),
+                *(Text.same(f"W, {name}, 2021"), 0.15),
+            )
+            for group, (some, theirs) in who.items()
+        ]
+    return figures
 
 
 def _spending(homes: Households, files: Path) -> list[Compared]:
