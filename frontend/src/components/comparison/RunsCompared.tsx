@@ -31,6 +31,7 @@ import { say, t, textsOf } from "@/language";
 import { reasonOf } from "@/utils/errors";
 import { formatCount, formatRate, formatTotal } from "@/utils/formatters";
 import { kindsOf, onlyAids, pointText } from "@/utils/policies";
+import { notInTitle } from "@/utils/runs";
 import { saveCsv } from "@/utils/save-file";
 
 export interface ComparedRun {
@@ -189,7 +190,7 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
     runs: loaded.map(({ id, label, effects: { metadata: about } }) => ({ id, label, metadata: about })),
     years,
     year,
-    source: [...loaded.map(({ label, computed }) => (label.includes(computed) ? label : `${label}${t.colon}${computed}`)), "ReformLab"].join(" · "),
+    source: [...loaded.map(({ label, computed }) => [label, notInTitle(label, computed)].filter(Boolean).join(t.colon)), "ReformLab"].join(" · "),
   };
   /** What tells a run apart comes first: a long list shows it, and folds the values that all the runs share. */
   const ownFirst = ({ values }: LoadedRun) => {
@@ -274,7 +275,8 @@ export function RunsCompared({ runs }: { runs: ComparedRun[] }) {
               {loaded.map((run) => (
                 <th key={run.id} className="pl-3 font-medium">
                   {run.label}
-                  {run.label.includes(run.computed) ? null : <span className="block font-normal"><Computed text={run.computed} {...ownFirst(run)} /></span>}
+                  {/* The list above says the values of a run whose title is that of its policy */}
+                  {notInTitle(run.label, run.computed) !== run.computed ? null : <span className="block font-normal"><Computed text={run.computed} {...ownFirst(run)} /></span>}
                 </th>
               ))}
               {others.map((run) => (
