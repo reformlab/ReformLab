@@ -68,6 +68,22 @@ Restes locaux, hors de git : des fichiers BMAD dans `_bmad/`, `.agents/`, `.gemi
 - Un paquet de réplication ne reproduit que la simulation d'une seule politique ; pour plusieurs, il le refuse.
 - Les simulations d'un ensemble de politiques enregistrées avant ces changements n'ont pas de fourchette.
 
+## À faire avant l'epic 30 : `DESIGN.md`
+
+Proposé, pas commencé. `DESIGN.md` est un [format publié par Google Labs](https://github.com/google-labs-code/design.md), encore en version « alpha », qui décrit à un agent l'apparence d'un produit. L'epic 30 ne touche que l'interface : autant l'avoir avant.
+
+1. Créer un `DESIGN.md` court à la racine, en y **déplaçant** les règles d'écran de `branding/visual-identity-guide.md` (couleurs, typographie, mise en page, graphiques, composants). Le logo, les présentations et les textes de marque restent dans le guide. Ne pas copier le fichier d'une autre marque.
+2. Ajouter `.claude/rules/design.md`, limité par `paths:` à `frontend/` et `website/`, qui demande de lire `DESIGN.md`. Claude Code ne le lit pas de lui-même, et un import dans `CLAUDE.md` le chargerait à chaque session.
+3. Comparer avec `branding/theme.css`, qui garde les valeurs utilisées par l'application. En cas d'écart, le montrer à Lucas, ne pas choisir.
+4. Corriger l'ancienne adresse `_bmad-output/branding/visual-identity-guide.md` dans `branding/theme.css` et `design/ux-design-specification.md`.
+5. Vérifier avec `npx @google/design.md lint DESIGN.md`.
+
+L'apparence de l'application ne change pas.
+
+## À essayer plus tard
+
+- **Graphify** ([dépôt](https://github.com/Graphify-Labs/graphify), paquet `graphifyy`) : une carte du code que l'agent interroge. Essai prévu sur une copie de `src/`, hors du dépôt et sans `graphify install`. Poser trois questions du type « qu'est-ce qui dépend de ceci ? », avec et sans l'outil, et ne le garder que si les réponses sont nettement meilleures. Rien n'est installé.
+
 ## Avant le premier déploiement
 
 Fusionner une pull request dans `master` déploie, une fois les tests passés.
